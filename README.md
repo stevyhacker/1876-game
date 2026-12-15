@@ -8,6 +8,8 @@ Vuk, crnogorski borac, prenosi poruku preko Grahova. Put ga vodi preko Bišine d
 
 Igra je na crnogorskom jeziku, latinicom. Radi na uspravnom i vodoravnom ekranu, na dodir, mišem ili tastaturom.
 
+**[Odbrana · Vučji do 1876](https://odbrana-1876.stevyhacker.workers.dev/)** je zasebna igra u kojoj gradiš odbranu i vodiš Vuka kroz 26 talasa. [Uputstvo za drugu igru](v2/README.md)
+
 ## Pokretanje
 
 Za već izgrađenu igru dovoljan je [jedan HTML fajl](dist/index.html). Otvori ga u pregledaču koji dozvoljava JavaScript u lokalnim fajlovima. Na telefonu ga možeš otvoriti i preko običnog statičkog veb-servera. Grafika, slova, muzika i zvučni efekti su u istom fajlu. Samo otvaranje izvora iz istorijskih zapisa traži internet.
