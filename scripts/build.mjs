@@ -1,18 +1,16 @@
 // One offline file for an ordinary browser, including art, type and sound.
 import { build } from 'esbuild';
+import { notices } from './notices.mjs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const common = { bundle: true, minify: true, write: false, target: ['safari15.4', 'chrome100', 'firefox100'] };
-const [js, css, template, icon] = await Promise.all([
+const [js, css, template, icon, legal] = await Promise.all([
   build({ ...common, entryPoints: ['src/main.ts'], format: 'iife', loader: { '.svg': 'text' } }),
   build({ ...common, entryPoints: ['src/style.css'], loader: { '.woff2': 'dataurl' } }),
   readFile('index.html', 'utf8'),
   readFile('assets/barjak.svg'),
+  notices(),
 ]);
-const fonts = ['vollkorn', 'source-sans-3'];
-const licenses = await Promise.all(
-  fonts.map((name) => readFile(`node_modules/@fontsource-variable/${name}/LICENSE`, 'utf8')),
-);
 const html = template
   .replace('./assets/barjak.svg', `data:image/svg+xml;base64,${icon.toString('base64')}`)
   .replace(
@@ -23,10 +21,7 @@ const html = template
     /<script\s+type="module"\s+src="\.\/src\/main\.ts"\s*><\/script>/,
     () => `<script>${js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script>`,
   )
-  .replace(
-    '</body>',
-    () => `<script type="text/plain" id="font-licenses">\n${licenses.join('\n')}</script>\n</body>`,
-  );
+  .replace('</body>', () => legal + '</body>');
 if (
   !html.includes('<script>') ||
   !html.includes('<style>') ||

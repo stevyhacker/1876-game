@@ -1,20 +1,33 @@
-<img src="assets/barjak.svg" width="64" height="64" alt="Krstaš-barjak">
+# Crna Gora · 1876
 
-# Vučji do · 1876
+[**Sve igre**](https://stevan.bogosavljevic.me/games/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
 
-[Zaigraj u pregledaču](https://vucji-do-1876.stevyhacker.workers.dev/)
+Tri igre na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas, a muzika i zvuk iz Web Audio API-ja. Igre su napravljene uz pomoć OpenAI Codexa.
+
+| [![Vučji do](public/vucji-do-1876.png)](https://play.bogosavljevic.me/vucji-do) | [![Odbrana](v2/public/odbrana.png)](https://play.bogosavljevic.me/odbrana) | [![Galop](v3/public/galop.png)](https://play.bogosavljevic.me/galop) |
+| :---: | :---: | :---: |
+| [**Vučji do**](https://play.bogosavljevic.me/vucji-do) | [**Odbrana**](https://play.bogosavljevic.me/odbrana) | [**Galop**](https://play.bogosavljevic.me/galop) |
+| Trčanje i dvoboji | Odbrana u 26 talasa | Četiri konjičke trke |
+
+Za izradu sve tri igre pokreni `npm ci` pa `npm run play:verify` uz Node.js 22.18 ili noviji. Samostalne HTML fajlove i slike za dijeljenje naći ćeš u `play/dist/`. [Uputstvo za objavu](play/README.md)
+
+Izvorni kod, originalne ilustracije i muzika dostupni su pod [MIT licencom](LICENSE). Fontovi Vollkorn i Source Sans 3 imaju zasebne licence SIL OFL 1.1. Svako izdanje sadrži sva tri obavještenja.
+
+## Vučji do · 1876
+
+[Zaigraj u pregledaču](https://play.bogosavljevic.me/vucji-do)
 
 Vuk, crnogorski borac, prenosi poruku preko Grahova. Put ga vodi preko Bišine do logora kod Vrbice. U posljednjem poglavlju, u bici na Vučjem dolu, treba da stigne do barjaka.
 
 Igra je na crnogorskom jeziku, latinicom. Radi na uspravnom i vodoravnom ekranu, na dodir, mišem ili tastaturom.
 
-**[Odbrana · Vučji do 1876](https://odbrana-1876.stevyhacker.workers.dev/)** je zasebna igra u kojoj gradiš odbranu i vodiš Vuka kroz 26 talasa. [Uputstvo za drugu igru](v2/README.md)
+**[Odbrana · Vučji do 1876](https://play.bogosavljevic.me/odbrana)** je zasebna igra u kojoj gradiš odbranu i vodiš Vuka kroz 26 talasa. [Uputstvo za drugu igru](v2/README.md)
 
-**[Galop · Crna Gora 1876](https://galop-1876.stevyhacker.workers.dev/)** vodi Vuka kroz četiri konjičke trke. Izaberi konja, prestigni pet jahača i izazovi sopstveni rekord. [Uputstvo za treću igru](v3/README.md)
+**[Galop · Crna Gora 1876](https://play.bogosavljevic.me/galop)** vodi Vuka kroz četiri konjičke trke. Izaberi konja, prestigni pet jahača i izazovi sopstveni rekord. [Uputstvo za treću igru](v3/README.md)
 
 ## Pokretanje
 
-Za već izgrađenu igru dovoljan je [jedan HTML fajl](dist/index.html). Otvori ga u pregledaču koji dozvoljava JavaScript u lokalnim fajlovima. Na telefonu ga možeš otvoriti i preko običnog statičkog veb-servera. Grafika, slova, muzika i zvučni efekti su u istom fajlu. Samo otvaranje izvora iz istorijskih zapisa traži internet.
+Za već izgrađenu igru dovoljan je jedan HTML fajl (`dist/index.html`). Otvori ga u pregledaču koji dozvoljava JavaScript u lokalnim fajlovima. Na telefonu ga možeš otvoriti i preko običnog statičkog veb-servera. Grafika, slova, muzika i zvučni efekti su u istom fajlu. Samo otvaranje izvora iz istorijskih zapisa traži internet.
 
 Za izradu iz izvornog koda potrebni su Node.js 22.18 ili noviji i npm.
 

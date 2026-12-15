@@ -1,6 +1,6 @@
 # Galop · Crna Gora 1876
 
-[Zaigraj u pregledaču](https://galop-1876.stevyhacker.workers.dev/)
+[Zaigraj u pregledaču](https://play.bogosavljevic.me/galop) · [Sve igre](https://stevan.bogosavljevic.me/games/)
 
 Na startu je šest jahača. Izaberi **Konji** ako želiš da promijeniš Vukovog konja ili pritisni **Igraj** za početak trke. Završi među prva tri da otključaš sljedeću stazu.
 
@@ -47,7 +47,7 @@ npm ci
 npm run v3:verify
 ```
 
-Za razvoj pokreni `npm run dev` i otvori putanju `/v3/`. [Skripta za izradu](build.mjs) pakuje igru, muziku, slova i licence u samostalni [HTML fajl](dist/index.html). Igra radi i bez mreže. Otvaranje spoljnih izvora iz istorijskih zapisa traži internet.
+Za razvoj pokreni `npm run dev` i otvori putanju `/v3/`. [Skripta za izradu](build.mjs) pakuje igru, muziku, slova i licence u samostalni HTML fajl (`v3/dist/index.html`). Igra radi i bez mreže. Otvaranje spoljnih izvora iz istorijskih zapisa traži internet.
 
 Provjere koje otvaraju pregledač pokreću se na udaljenom računaru ili u CI okruženju sa instaliranim pregledačima za Playwright. Za izradu slike potreban je i `pngquant`.
 

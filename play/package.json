@@ -1,0 +1,12 @@
+{
+  "name": "igre-1876",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "art": "node render-art.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  },
+  "license": "MIT"
+}

@@ -1,5 +1,6 @@
 // Isolated static bundle. The root build and its Cloudflare project stay independent.
 import { build } from 'esbuild';
+import { notices } from '../scripts/notices.mjs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -11,14 +12,12 @@ const common = {
   write: false,
   target: ['safari15.4', 'chrome100', 'firefox100'],
 };
-const [script, style, template, icon, ...licenses] = await Promise.all([
+const [script, style, template, icon, legal] = await Promise.all([
   build({ ...common, entryPoints: ['src/main.ts'], format: 'iife', loader: { '.svg': 'text' } }),
   build({ ...common, entryPoints: ['src/style.css'], loader: { '.woff2': 'dataurl' } }),
   readFile('index.html', 'utf8'),
   readFile('../assets/barjak.svg'),
-  ...['vollkorn', 'source-sans-3'].map((name) =>
-    readFile('../node_modules/@fontsource-variable/' + name + '/LICENSE', 'utf8'),
-  ),
+  notices(),
 ]);
 const html = template
   .replace('../assets/barjak.svg', 'data:image/svg+xml;base64,' + icon.toString('base64'))
@@ -30,10 +29,7 @@ const html = template
     '<script type="module" src="./src/main.ts"></script>',
     () => '<script>' + script.outputFiles[0].text.replace(/<\/script/gi, '<\\/script') + '</script>',
   )
-  .replace(
-    '</body>',
-    () => '<script type="text/plain" id="font-licenses">' + licenses.join('\n') + '</script>\n</body>',
-  );
+  .replace('</body>', () => legal + '</body>');
 if (!script.outputFiles[0].text.includes('odbrana-1876:2') || !style.outputFiles[0].text.includes('.workshop'))
   throw Error('Unexpected game entry point');
 if (

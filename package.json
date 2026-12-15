@@ -30,7 +30,10 @@
     "v3:browser": "node v3/tests/browser.mjs",
     "v3:layout": "node v3/tests/layout.mjs",
     "v3:journey": "node v3/tests/journey.mjs",
-    "v3:deploy": "npm run v3:verify && node v3/deploy.mjs --publish"
+    "v3:deploy": "npm run v3:verify && node v3/deploy.mjs --publish",
+    "play:build": "npm run build && npm run v2:build && npm run v3:build && node play/build.mjs",
+    "play:verify": "npm run verify && npm run v2:verify && npm run v3:verify && node play/build.mjs",
+    "play:deploy": "npm run play:verify && node play/deploy.mjs --publish"
   },
   "devDependencies": {
     "@fontsource-variable/source-sans-3": "5.3.2",
@@ -43,5 +46,6 @@
   },
   "engines": {
     "node": ">=22.18"
-  }
+  },
+  "license": "MIT"
 }

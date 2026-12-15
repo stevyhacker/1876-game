@@ -1,6 +1,6 @@
 # Odbrana · Vučji do 1876
 
-[Zaigraj Odbranu](https://odbrana-1876.stevyhacker.workers.dev/) · [Prva igra](https://vucji-do-1876.stevyhacker.workers.dev/)
+[Zaigraj Odbranu](https://play.bogosavljevic.me/odbrana) · [Sve igre](https://stevan.bogosavljevic.me/games/)
 
 Odbrani barjak u 26 talasa na četiri mjesta. Na Grahovu pratiš jednu stazu, na Bišini čuvaš most, na Vrbici braniš logor, a na Vučjem dolu zatvaraš tri prilaza. Poslije posljednje pobjede možeš odabrati beskrajnu stražu na bilo kojoj mapi.
 
