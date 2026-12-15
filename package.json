@@ -22,7 +22,15 @@
     "v2:browser": "node v2/tests/browser.mjs",
     "v2:layout": "node v2/tests/layout.mjs",
     "v2:journey": "node v2/tests/journey.mjs",
-    "v2:deploy": "npm run v2:verify && node v2/deploy.mjs --publish"
+    "v2:deploy": "npm run v2:verify && node v2/deploy.mjs --publish",
+    "v3:build": "node v3/build.mjs",
+    "v3:card": "node v3/build.mjs --card",
+    "v3:test": "node --test v3/tests/*.test.ts",
+    "v3:verify": "tsc --noEmit -p v3 && npm run v3:test && npm run v3:build",
+    "v3:browser": "node v3/tests/browser.mjs",
+    "v3:layout": "node v3/tests/layout.mjs",
+    "v3:journey": "node v3/tests/journey.mjs",
+    "v3:deploy": "npm run v3:verify && node v3/deploy.mjs --publish"
   },
   "devDependencies": {
     "@fontsource-variable/source-sans-3": "5.3.2",

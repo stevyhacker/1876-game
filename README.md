@@ -10,6 +10,8 @@ Igra je na crnogorskom jeziku, latinicom. Radi na uspravnom i vodoravnom ekranu,
 
 **[Odbrana · Vučji do 1876](https://odbrana-1876.stevyhacker.workers.dev/)** je zasebna igra u kojoj gradiš odbranu i vodiš Vuka kroz 26 talasa. [Uputstvo za drugu igru](v2/README.md)
 
+**[Galop · Crna Gora 1876](https://galop-1876.stevyhacker.workers.dev/)** vodi Vuka kroz četiri konjičke trke. Izaberi konja, prestigni pet jahača i izazovi sopstveni rekord. [Uputstvo za treću igru](v3/README.md)
+
 ## Pokretanje
 
 Za već izgrađenu igru dovoljan je [jedan HTML fajl](dist/index.html). Otvori ga u pregledaču koji dozvoljava JavaScript u lokalnim fajlovima. Na telefonu ga možeš otvoriti i preko običnog statičkog veb-servera. Grafika, slova, muzika i zvučni efekti su u istom fajlu. Samo otvaranje izvora iz istorijskih zapisa traži internet.
