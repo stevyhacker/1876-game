@@ -1,5 +1,72 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/barjak.svg" width="64" height="64" alt="Krstaš-barjak">
 
-# 1876-game
+# Vučji do · 1876
 
-Created in [T3 Code](https://t3.codes).
+Vuk, crnogorski borac, prenosi poruku preko Grahova. Put ga vodi preko Bišine do logora kod Vrbice. U posljednjem poglavlju, u bici na Vučjem dolu, treba da stigne do barjaka.
+
+Igra je na crnogorskom jeziku, latinicom. Radi na uspravnom i vodoravnom ekranu, na dodir, mišem ili tastaturom.
+
+## Pokretanje
+
+Za već izgrađenu igru dovoljan je [jedan HTML fajl](dist/index.html). Otvori ga u pregledaču koji dozvoljava JavaScript u lokalnim fajlovima. Na telefonu ga možeš otvoriti i preko običnog statičkog veb-servera. Grafika, slova, muzika i zvučni efekti su u istom fajlu. Samo otvaranje izvora iz istorijskih zapisa traži internet.
+
+Za izradu iz izvornog koda potrebni su Node.js 22.18 ili noviji i npm.
+
+```sh
+npm ci
+npm run build
+```
+
+Za razvoj pokreni `npm run dev`. Prikaz se automatski osvježava nakon izmjena.
+
+### Igra na telefonu preko Wi-Fi mreže
+
+Poveži telefon i računar na istu privatnu Wi-Fi mrežu. Poslije `npm ci` pokreni `npm run phone` na računaru. Skeniraj QR kod kamerom telefona ili otvori ispisanu adresu u pregledaču. Drugim uređajima na toj mreži dostupan je samo gotov HTML fajl igre. Dijeljenje zaustavi pomoću `Ctrl+C`.
+
+Ako računar ima više mrežnih adresa, možeš odabrati njegovu privatnu IPv4 adresu. Na primjer, za računar s adresom `192.168.1.25` na macOS-u ili Linuxu pokreni `PHONE_HOST=192.168.1.25 npm run phone`. Za nastavak sačuvane igre koristi istu adresu i isti pregledač.
+
+## Kako igrati
+
+Vuk trči sam. Znak iznad prepreke najavljuje potez. Kada zasijaju zlatni obod i odgovarajuće dugme, pritisni ga. Igra usporava kod prvog susreta s novom preprekom dok je uspješno ne savladaš.
+
+| Potez | Na telefonu | Na tastaturi |
+| --- | --- | --- |
+| Skok | Lijeva polovina ekrana ili dugme sa strelicom. Zadrži za duži skok. | `Space`, `W`, `↑` |
+| Napad | Desna polovina ekrana ili crveno dugme | `J`, `X`, `Enter`, `→` |
+| Izmak | Plavo dugme s dvije strelice | `Shift`, `K`, `S`, `↓` |
+| Pauza | Dugme gore desno | `P`, `Esc` |
+| Zvuk | Zvučnik na naslovnoj strani ili meni pauze | `M` |
+| Cio ekran | Uglovi ekrana na naslovnoj strani, ako pregledač to podržava | `F` |
+
+U dvoboju prati znakove i odgovori prije isteka vremena. Svaki pečat vrijedi 250 bodova i vraća jedno srce. Svaki četvrti uspješan potez u nizu povećava množilac, do ×5. Oznaka ✦ označava precizan potez i dodatne bodove.
+
+U svakom poglavlju možeš osvojiti po tri zvjezdice. Prvu dobijaš za dolazak do barjaka, drugu za sva tri pečata, treću za prolazak bez povrede. Kada završiš bitku na Vučjem dolu, u meniju **Pohod** otključavaš **Junački** režim. Vuk tada ima dva srca, trči 16% brže, a okršaji i nizovi poteza u dvobojima mijenjaju se pri svakom pokušaju.
+
+Poglavlja, najbolji rezultati oba režima i postavka zvuka čuvaju se u pregledaču pod ključem `vucji-do:1`. Ako je čuvanje podataka zabranjeno, napredak važi do zatvaranja ili ponovnog učitavanja igre. Kada se igra prekine prelaskom na drugu karticu, ručno je nastavi preko menija pauze.
+
+## Istorijski zapisi
+
+Na naslovnoj strani otvori **Zapisi** ili izaberi **Zapis** na kraju poglavlja. [Izvori i autorske odluke](docs/istorija.md) objašnjavaju hronologiju, nošnju i barjak, kao i djelove priče koji su izmišljeni za igru.
+
+## Kako je napravljena
+
+- U [src/art](src/art) nalaze se ručno nacrtane SVG putanje, slojevi pejzaža, likovi, platno barjaka, čestice i ilustracije. Canvas 2D crta prizor i čuva samo potrebne djelove terena.
+- [Simulacija](src/game/simulation.ts) koristi korake od 1/120 sekunde i interpolira položaj između kadrova. Pri punom skoku gravitacija iznosi 9,81 m/s². Kraći dodir skraćuje uspon. [Animacija](src/game/pose.ts) računa položaje zglobova, oslonac stopala, nagib i doskok. [Poglavlja](src/game/chapters.ts) određuju ritam susreta.
+- [Web Audio](src/game/music.ts) sintetizuje originalnu muziku u taktu 7/8 i zvučne efekte. Zvuk se pokreće prvim korisničkim unosom.
+- [Skripta za izradu](scripts/build.mjs) pakuje igru bez spoljnih biblioteka u toku igranja. Vollkorn i Source Sans 3 stižu iz paketa Fontsource. Licence SIL OFL su u izlaznom HTML fajlu.
+
+## Provjera
+
+`npm run verify` provjerava TypeScript, izvršava testove bez grafičkog interfejsa i pravi samostalno izdanje. `npm test` pokreće samo testove simulacije.
+
+Testovi pregledača izvode se na udaljenoj Linux mašini ili u CI okruženju. Nakon `npm ci` i `npm run build`, na mašini s odgovarajućim Playwright pregledačima mogu se izvršiti ove provjere.
+
+```sh
+ENGINE=chromium SIZE=390x844 DPR=3 FAIL_RETRY=1 REPLAY=1 REACTION=180 npm run test:browser
+ENGINE=webkit SIZE=844x390 npm run test:browser
+ENGINE=firefox SIZE=1280x720 npm run test:browser
+ENGINE=chromium npm run test:mobile
+ENGINE=webkit npm run test:mobile
+```
+
+`ENGINE=chrome` bira instalirani Google Chrome. `REACTION` je kašnjenje u milisekundama od prikaza znaka do poteza. [Test pohoda](tests/browser.mjs) čita prikazane znakove i šalje dodire ili pritiske tastera, provjerava obje tabele i prijavljuje greške i neočekivane mrežne zahtjeve. [Test telefona](tests/mobile.mjs) provjerava i rotaciju, uvećanu gustinu piksela, rubove ekrana, zvuk i rad bez lokalne memorije. Snimci za provjeru nastaju u `.artifacts/`.
