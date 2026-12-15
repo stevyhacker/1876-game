@@ -2,6 +2,8 @@
 
 # Vučji do · 1876
 
+[Zaigraj u pregledaču](https://vucji-do-1876.stevyhacker.workers.dev/)
+
 Vuk, crnogorski borac, prenosi poruku preko Grahova. Put ga vodi preko Bišine do logora kod Vrbice. U posljednjem poglavlju, u bici na Vučjem dolu, treba da stigne do barjaka.
 
 Igra je na crnogorskom jeziku, latinicom. Radi na uspravnom i vodoravnom ekranu, na dodir, mišem ili tastaturom.
@@ -54,6 +56,12 @@ Na naslovnoj strani otvori **Zapisi** ili izaberi **Zapis** na kraju poglavlja. 
 - [Simulacija](src/game/simulation.ts) koristi korake od 1/120 sekunde i interpolira položaj između kadrova. Pri punom skoku gravitacija iznosi 9,81 m/s². Kraći dodir skraćuje uspon. [Animacija](src/game/pose.ts) računa položaje zglobova, oslonac stopala, nagib i doskok. [Poglavlja](src/game/chapters.ts) određuju ritam susreta.
 - [Web Audio](src/game/music.ts) sintetizuje originalnu muziku u taktu 7/8 i zvučne efekte. Zvuk se pokreće prvim korisničkim unosom.
 - [Skripta za izradu](scripts/build.mjs) pakuje igru bez spoljnih biblioteka u toku igranja. Vollkorn i Source Sans 3 stižu iz paketa Fontsource. Licence SIL OFL su u izlaznom HTML fajlu.
+
+## Dijeljenje igre
+
+Open Graph i X koriste [naslovnu ilustraciju](public/vucji-do-1876.png) veličine 1200 × 630 piksela. `npm run build` kopira sliku u `dist` pored samostalnog HTML fajla. Za objavu oba fajla koristi `cf deploy dist`. Ako mijenjaš javnu adresu, uskladi i adrese u [zaglavlju stranice](index.html).
+
+Poslije izmjena naslovne ilustracije pokreni `npm run build:card` na udaljenoj Linux mašini s instaliranim Google Chromeom i alatom `pngquant`. [Skripta](scripts/share-card.mjs) ponovo crta naslovnu stranu bez dugmadi i čuva PNG za dijeljenje.
 
 ## Provjera
 

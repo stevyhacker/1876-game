@@ -6,6 +6,7 @@
   "description": "Vučji do 1876 — akciona igra iz Crne Gore",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:card": "node scripts/build.mjs --share-card",
     "dev": "vite --host 127.0.0.1",
     "phone": "npm run build && node scripts/phone.mjs",
     "start": "npm run dev",

@@ -1,6 +1,6 @@
 // One offline file for an ordinary browser, including art, type and sound.
 import { build } from 'esbuild';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const common = { bundle: true, minify: true, write: false, target: ['safari15.4', 'chrome100', 'firefox100'] };
 const [js, css, template, icon] = await Promise.all([
@@ -39,3 +39,12 @@ if (
 await mkdir('dist', { recursive: true });
 await writeFile('dist/index.html', html);
 console.log(`dist/index.html · ${Math.round(Buffer.byteLength(html) / 1024)} KiB · offline`);
+
+// Sharing bots fetch a separate image. Playing the game only needs the HTML.
+const card = 'vucji-do-1876.png';
+if (process.argv.includes('--share-card')) {
+  const { renderCard } = await import('./share-card.mjs');
+  await mkdir('public', { recursive: true });
+  await renderCard('public/' + card);
+}
+await copyFile('public/' + card, 'dist/' + card);
