@@ -1,0 +1,572 @@
+@import '../../shared/shell.css';
+.e6 #cover {
+  --size: min(38vw, 65vh);
+}
+.e6 .date {
+  font-size: 0.642em;
+}
+.e6 .footshade {
+  background:
+    linear-gradient(0deg, #07141efd 0%, #0b1b24ab 11%, transparent 22%),
+    linear-gradient(20deg, #0917248c, transparent 30%);
+}
+.e6 .motes i {
+  background: #ffe79a;
+  border-radius: 50%;
+  box-shadow: 0 0 4px #fffac5;
+}
+@media (max-aspect-ratio: 103/100) {
+  .e6 #cover {
+    --size: min(78vw, 51vh);
+  }
+  .e6 .mast {
+    top: calc(15% + var(--safe-top) * 0.46);
+  }
+  .e6 .footshade {
+    background: linear-gradient(0deg, #0b1623fd, #0b1725cc 11%, transparent 29%);
+  }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 104/100) {
+  .e6 #cover {
+    --size: min(38vw, 65vh);
+  }
+  .e6 .start .primary {
+    min-height: 42px;
+  }
+}
+
+.e6 #game {
+  --side: clamp(10px, 1.7vw, 29px);
+  --gap: clamp(6px, 0.98vw, 18px);
+  --top: clamp(10px, 1.9vh, 23px);
+  --bheight: clamp(60px, 9vh, 98px);
+}
+.e6 .village-top {
+  display: flex;
+  pointer-events: none;
+  justify-content: space-between;
+  align-items: flex-start;
+  position: absolute;
+  inset: 0 0 auto;
+  padding: calc(var(--safe-top) + var(--top)) calc(var(--side) + var(--safe-right)) 0
+    calc(var(--side) + var(--safe-left));
+}
+.e6 .village-top button {
+  pointer-events: auto;
+}
+.e6 .good {
+  width: 1.58em;
+  height: 1.58em;
+  flex: none;
+}
+.e6 .larder {
+  height: clamp(44px, 6.2vh, 63px);
+  font: 780 clamp(15px, 1.51vw, 24px)/1 var(--sans);
+  gap: clamp(6px, 0.77vw, 14px);
+  padding: 0 0.84em;
+}
+.e6 .larder span,
+.e6 .bill span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.21em;
+  font-variant-numeric: tabular-nums;
+}
+.e6 .season {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: calc(var(--safe-top) + 0.58em) 2em 1em;
+  flex-direction: column;
+  gap: 0.2em;
+  background: linear-gradient(#182328, #31453c);
+  color: var(--cream);
+  clip-path: polygon(0 0, 100% 0, 96% 80%, 50% 100%, 4% 80%);
+  font: 680 clamp(14px, 1.31vw, 24px)/1.04 var(--sans);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.e6 .season strong {
+  font: 850 1.39em/1.02 var(--serif);
+  color: #feda8c;
+  letter-spacing: 0;
+}
+.e6 .season:active {
+  transform: translateX(-50%) translateY(2px);
+}
+.e6 .season-tools {
+  display: flex;
+  gap: var(--gap);
+}
+.e6 .season-tools button:first-child {
+  font-weight: 850;
+  font-size: clamp(17px, 1.8vw, 24px);
+}
+.e6 .village-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(6px, 1vh, 15px) calc(var(--safe-right) + var(--side))
+    calc(var(--safe-bottom) + clamp(6px, 1vh, 15px)) calc(var(--safe-left) + var(--side));
+  gap: clamp(14px, 2.54vw, 52px);
+  background: linear-gradient(#162c2be8, #101c24);
+  border-top: 2px solid #f7c875;
+  box-shadow: 0 -4px 20px #23231945;
+}
+.e6 .rural {
+  display: flex;
+  gap: var(--gap);
+  height: var(--bheight);
+}
+.e6 .rural button {
+  flex-direction: column;
+  gap: 0.2em;
+  font: 730 clamp(14px, 1.28vw, 23px)/1.03 var(--sans);
+  width: clamp(89px, 9.3vw, 178px);
+  white-space: nowrap;
+}
+.e6 .rural .good {
+  width: 2.05em;
+  height: 2.05em;
+}
+.e6 .rural .next-season {
+  background: linear-gradient(#cf4827, #8d1c11);
+  box-shadow:
+    inset 0 0 0 2px #5e2114,
+    inset 0 0 0 3px #fdce80;
+}
+.e6 .rural .next-season .good {
+  animation: sprout 0.9s ease-out alternate infinite;
+}
+.e6 .mission {
+  flex: none;
+  min-height: 46px;
+  gap: 0.6em;
+  font: 730 clamp(15px, 1.45vw, 23px)/1.1 var(--sans);
+  white-space: nowrap;
+}
+.e6 .mission .icon {
+  height: 1.18em;
+  width: 1.18em;
+  color: #ffd588;
+}
+.e6 .place-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.1em;
+  height: var(--bheight);
+  font: 720 clamp(15px, 1.45vw, 23px)/1.14 var(--serif);
+  color: #ffd38b;
+}
+.e6 .place-order .link {
+  font-family: var(--sans);
+  font-size: 0.96em;
+  color: var(--cream);
+  gap: 0.3em;
+  min-height: 44px;
+}
+.e6 .place-order .icon {
+  width: 1.11em;
+}
+.e6 .lots {
+  position: absolute;
+  inset: 0;
+}
+.e6 .lot {
+  position: absolute;
+  transform: translate(-50%, -66%);
+  width: max(calc(114px * var(--u)), 44px);
+  height: max(calc(103px * var(--u)), 48px);
+  font: 900 clamp(14px, calc(20px * var(--u)), 24px)/1 var(--sans);
+  border-radius: 40%;
+}
+.e6 .lot:active {
+  transform: translate(-50%, -66%) scale(0.94);
+}
+.e6 .lot i {
+  position: absolute;
+  top: 64%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: clamp(28px, calc(40px * var(--u)), 51px);
+  aspect-ratio: 1;
+  background: linear-gradient(145deg, #31443f, #152626);
+  box-shadow:
+    0 2px 3px #21180cd0,
+    inset 0 0 0 1px #171f29,
+    inset 0 0 0 2.5px #e2ae55;
+  pointer-events: none;
+}
+.e6 .lot i svg {
+  width: 76%;
+  height: 76%;
+}
+.e6 .lot.glow i,
+.e6 .lot.grazing i {
+  background: #80321e;
+  box-shadow:
+    0 0 0 2px #fff3b8,
+    0 0 11px 5px #ffd332b8;
+}
+.e6 .lot.glow i svg {
+  animation: sprout 0.75s ease-out alternate infinite;
+}
+@keyframes sprout {
+  to {
+    transform: translateY(-9%) scale(1.06);
+  }
+}
+.e6 .lot.build-here {
+  background: radial-gradient(
+    ellipse 50% 31% at 50% 60%,
+    #fed375a0 0%,
+    #ffe08b69 89%,
+    #fff4b8d1 94%,
+    transparent 100%
+  );
+}
+.e6 .lot.build-here span {
+  display: grid;
+  place-content: center;
+  margin-top: 15%;
+  font: 900 1.59em/1 var(--sans);
+  width: 1.37em;
+  height: 1.37em;
+  border-radius: 50%;
+  background: #13422eeb;
+  box-shadow:
+    inset 0 0 0 2px #ffecb2,
+    0 2px 4px #27190f6b;
+}
+.e6 .harvests {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.e6 .harvests strong {
+  display: flex;
+  align-items: center;
+  gap: 0.09em;
+  position: absolute;
+  font: 900 clamp(19px, 1.98vw, 30px)/1 var(--sans);
+  color: var(--cream);
+  text-shadow:
+    1px 2px 1px #102327,
+    -1px -1px #13232d;
+  animation: earn 1.38s ease-out both;
+  pointer-events: none;
+}
+@keyframes earn {
+  0% {
+    transform: translate(-50%, 0) scale(0.7);
+  }
+  20% {
+    transform: translate(-50%, -110%) scale(1.17);
+  }
+  77% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -245%);
+    opacity: 0;
+  }
+}
+.e6 .curtain {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  gap: 0.4em;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0818216b, #182529dc, #0818216b);
+  animation: light 1.56s both;
+  pointer-events: none;
+  color: #ffdea4;
+}
+.e6 .curtain b {
+  font: 900 clamp(33px, 5vw, 85px)/1.14 var(--serif);
+}
+.e6 .curtain span {
+  font: 680 clamp(18px, 2.1vw, 35px)/1.1 var(--sans);
+  color: var(--cream);
+}
+@keyframes light {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  68% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.e6 .photo :is(.village-top, .village-bottom, .lots, .harvests, .curtain) {
+  visibility: hidden;
+}
+.e6 .wide {
+  width: min(95vw, 640px);
+}
+.e6 .switch {
+  display: flex;
+  margin: 0 auto 0.5em;
+  border-block: 1px solid #663c222f;
+  justify-content: center;
+}
+.e6 .switch button {
+  padding: 0.49em 0.8em;
+  min-height: 42px;
+  font-weight: 760;
+}
+.e6 .switch button[aria-pressed='true'] {
+  background: #24332e;
+  color: #ffe4a9;
+}
+.e6 .catalogue {
+  margin-inline: -0.36em;
+}
+.e6 .catalogue button > span:nth-child(2) {
+  flex: 1;
+}
+.e6 .catalogue button > .bill {
+  flex: none;
+}
+.e6 .catalogue em {
+  margin-left: 0.45em;
+  font-size: 0.84em;
+  color: var(--red);
+  font-weight: 800;
+}
+.e6 .catalogue button > .good,
+.e6 .rows button > .good {
+  width: 2.1em;
+  height: 2.1em;
+}
+.e6 .bill {
+  display: inline-flex;
+  gap: 0.55em;
+  font-weight: 760;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-size: 0.96em;
+}
+.e6 .bill .good {
+  width: 1.3em;
+  height: 1.3em;
+}
+.e6 .winter-cost {
+  margin-inline: auto;
+  margin-block: 0.4em;
+}
+.e6 .upgrade {
+  gap: 0.52em;
+  padding: 0.41em 0.52em;
+  border: 1px solid #7a41286b;
+  border-radius: 0.25em;
+  font-weight: 750;
+  margin: 0.65em auto;
+}
+.e6 .upgrade:disabled {
+  opacity: 0.56;
+}
+.e6 .ledger {
+  max-width: 295px;
+  margin: 0 auto 1.2em;
+}
+.e6 .ledger .line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 810;
+  padding: 0.39em 0.49em;
+  border-bottom: 1px solid #633a2950;
+}
+.e6 .ledger strong {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.e6 .todo button:disabled {
+  opacity: 0.68;
+}
+.e6 .todo button:disabled .icon {
+  color: #27712b;
+}
+.e6 .todo button {
+  font-weight: 730;
+}
+@media (hover: hover) {
+  .e6 .lot:hover {
+    background: radial-gradient(
+      ellipse 51% 34% at 50% 64%,
+      #fed37536 0%,
+      #ffed973f 87%,
+      #fff2a9cf 94%,
+      transparent 100%
+    );
+  }
+  .e6 .lot:hover i {
+    filter: brightness(1.23);
+  }
+}
+@media (max-width: 975px), (max-height: 500px) {
+  .e6 #game {
+    --bheight: clamp(50px, 8.7vh, 76px);
+    --gap: 6px;
+    --top: 8px;
+    --side: 9px;
+  }
+  .e6 .village-top {
+    padding-bottom: 4px;
+  }
+  .e6 .larder {
+    padding-inline: 0.5em;
+    gap: 4px;
+    font-size: clamp(13px, 1.88vw, 16px);
+  }
+  .e6 .larder span {
+    gap: 0.13em;
+  }
+  .e6 .season {
+    left: 57%;
+    padding: 0.64em 1.45em 1em;
+  }
+  .e6 .season strong {
+    font-size: 1.21em;
+  }
+  .e6 .rural button {
+    width: clamp(74px, 10.9vw, 114px);
+    font-size: clamp(13px, 1.68vw, 17px);
+  }
+  .e6 .mission {
+    font-size: 14px;
+    white-space: normal;
+  }
+  .e6 .rural button:last-child {
+    white-space: normal;
+  }
+  .e6 .rural .good {
+    width: 1.78em;
+    height: 1.78em;
+  }
+}
+@media (max-width: 700px) and (min-aspect-ratio: 104/100) {
+  .e6 .season {
+    font-size: 12px;
+    gap: 0.22em;
+  }
+  .e6 #game {
+    --side: 5px;
+    --top: 5px;
+    --gap: 4px;
+  }
+  .e6 .village-bottom {
+    gap: 7px;
+  }
+  .e6 .mission {
+    max-width: 32vw;
+    gap: 0.21em;
+  }
+  .e6 .larder {
+    font-size: 12px;
+  }
+  .e6 .season {
+    left: 58%;
+  }
+  .e6 .larder .good {
+    width: 1.37em;
+  }
+}
+@media (max-aspect-ratio: 103/100) {
+  .e6 #game {
+    --side: 8px;
+    --bheight: clamp(55px, 7.5vh, 97px);
+  }
+  .e6 .village-top {
+    padding-bottom: 39px;
+  }
+  .e6 .larder {
+    flex: 1;
+    max-width: 23em;
+    justify-content: space-between;
+    margin-right: 8px;
+    font-size: clamp(14px, 3.8vw, 23px);
+  }
+  .e6 .season {
+    inset: auto auto 0 50%;
+    flex-direction: row;
+    gap: 0.6em;
+    padding: 0.46em 1.29em 0.5em;
+    clip-path: polygon(0 0, 100% 2%, 98% 50%, 100% 100%, 0 100%, 2% 50%);
+    font-size: clamp(13px, 3.28vw, 20px);
+  }
+  .e6 .season strong {
+    font-size: 1.15em;
+  }
+  .e6 .village-bottom {
+    flex-direction: column;
+    gap: 0;
+    padding-top: 0;
+  }
+  .e6 .mission {
+    min-height: 37px;
+    font-size: clamp(15px, 3.51vw, 23px);
+  }
+  .e6 .rural {
+    width: 100%;
+    max-width: 650px;
+  }
+  .e6 .rural button {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    white-space: normal;
+    font-size: clamp(13px, 3.5vw, 22px);
+    padding: 0 3px;
+  }
+  .e6 .place-order {
+    height: calc(var(--bheight) + 37px);
+    gap: 1em;
+  }
+  .e6 #game .season-tools .tool {
+    height: 44px;
+  }
+}
+@media (max-width: 373px) {
+  .e6 #game {
+    --side: 5px;
+    --gap: 4px;
+  }
+  .e6 .larder {
+    font-size: 12px;
+    padding: 0 5px;
+    margin-right: 6px;
+  }
+  .e6 .larder .good {
+    width: 1.35em;
+  }
+  .e6 .rural button {
+    font-size: 12px;
+  }
+  .e6 .catalogue button {
+    gap: 0.4em;
+  }
+  .e6 .catalogue .bill {
+    max-width: 4.4em;
+    gap: 0.3em;
+  }
+  .e6 .catalogue button > .good {
+    width: 1.8em;
+  }
+}

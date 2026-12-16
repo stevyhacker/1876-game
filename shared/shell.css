@@ -1,0 +1,329 @@
+@import '../src/style.css';
+.edition .date {
+  font-size: 0.58em;
+  letter-spacing: 0.125em;
+  white-space: nowrap;
+  margin-top: 0.38em;
+}
+.edition .date b {
+  font-size: 0.72em;
+}
+.edition .date:before,
+.edition .date:after {
+  width: clamp(8%, 15%, 18%);
+}
+.edition .crest {
+  width: 17.5%;
+  margin-bottom: 2%;
+}
+.edition .mast {
+  top: 34%;
+}
+.edition .start {
+  top: 62%;
+}
+.edition .start .primary {
+  letter-spacing: 0.08em;
+}
+.edition .start .primary span {
+  gap: 0.38em;
+}
+.edition .footshade {
+  background: linear-gradient(0deg, #07151ee8, transparent 20%);
+}
+.edition nav button {
+  min-width: clamp(96px, 13vw, 300px);
+  padding-inline: 0.57em;
+}
+.edition .tools {
+  z-index: 2;
+}
+.edition .portrait > div {
+  position: absolute;
+  inset: 0;
+}
+.edition .sheet {
+  max-height: calc(100dvh - 42px - var(--safe-top) - var(--safe-bottom));
+}
+.edition .sheet header {
+  margin-inline: 5px;
+}
+.edition .sheet .tool[data-action='close'] ~ header {
+  padding: 0 22px;
+}
+.edition .sheet small {
+  line-height: 1.15;
+}
+.edition dialog .primary {
+  font-size: clamp(17px, 1.65vw, 22px);
+  letter-spacing: 0.052em;
+}
+.edition .sheet .primary .icon {
+  width: 1em;
+}
+.edition dialog .link {
+  padding: 0.36em 0.58em;
+  gap: 0.36em;
+}
+.edition .mix,
+.edition .links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.edition .mix {
+  font-weight: 720;
+  margin: 0.35em auto;
+}
+.edition .mix button[data-action='score'] {
+  min-height: 42px;
+  min-width: 108px;
+}
+.edition .stats {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: stretch;
+  margin: 0.8em auto;
+  gap: 0.35em;
+}
+.edition .stats div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.05;
+  font-size: 0.86em;
+}
+.edition .stats div + div {
+  border-left: 1px solid #77471b60;
+}
+.edition .stats b {
+  font: 900 1.65em/1.2 var(--serif);
+  display: block;
+  color: #a1261e;
+}
+.edition .minor {
+  font-size: 0.86em;
+  line-height: 1.25;
+  color: #674327;
+  margin: 0.6em auto 0.2em;
+  text-wrap: pretty;
+}
+.edition .rows {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+.edition .rows button {
+  min-height: 50px;
+  justify-content: flex-start;
+  gap: 0.7em;
+  padding: 0.6em 0.35em;
+  border-top: 1px solid #75482845;
+  font-size: 1em;
+  text-align: left;
+}
+.edition .rows button:first-child {
+  border-top: 0;
+}
+.edition .rows button > span {
+  flex: 1;
+}
+.edition .rows b {
+  font: 800 1.16em/1.05 var(--serif);
+}
+.edition .rows small {
+  display: block;
+  font-size: 0.88em;
+}
+.edition .rows .icon {
+  color: var(--red);
+}
+.edition .rows button:disabled {
+  opacity: 0.58;
+}
+.edition .tips {
+  text-align: left;
+  max-width: 46ch;
+  margin: auto;
+}
+.edition .tips p {
+  margin: 0.46em 0;
+  line-height: 1.26;
+}
+.edition .tips b {
+  color: #90251a;
+}
+.edition .notice {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 95%;
+  padding: 0.5em 1.1em;
+  text-align: center;
+  color: var(--cream);
+  background: #14242bf2;
+  font: 700 clamp(14px, 1.3vw, 20px)/1.22 var(--sans);
+  pointer-events: none;
+  z-index: 12;
+  box-shadow: 0 1px #efb964;
+  animation: smoke-out 2.5s ease-out forwards;
+}
+@keyframes smoke-out {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  10%,
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -15px);
+  }
+}
+.edition #game canvas.world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.edition #game .tool {
+  height: clamp(42px, 5.65vh, 54px);
+  min-width: 42px;
+  flex: none;
+}
+.edition #game .tool .icon {
+  width: 56%;
+  height: auto;
+}
+.edition .right-tools {
+  position: absolute;
+  top: calc(var(--safe-top) + clamp(8px, 1.8vh, 21px));
+  right: calc(var(--safe-right) + clamp(8px, 1.38vw, 24px));
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.edition .brass {
+  background: linear-gradient(#344344, #162528);
+  color: var(--cream);
+  box-shadow:
+    inset 0 0 0 2px #16252b,
+    inset 0 0 0 3px #dcae6970,
+    0 2px 5px #1519105e;
+  border-radius: 6px;
+}
+.edition button:disabled {
+  cursor: default;
+}
+@media (hover: hover) {
+  .edition .rows button:enabled:hover {
+    background: #bd712e1c;
+    color: var(--red);
+  }
+  .edition #game .brass:enabled:hover {
+    filter: brightness(1.22);
+  }
+}
+@media (max-aspect-ratio: 103/100) {
+  .edition .mast {
+    top: calc(16% + var(--safe-top) * 0.46);
+  }
+  .edition .start {
+    top: 77.5%;
+  }
+  .edition nav {
+    bottom: max(2.3%, var(--safe-bottom));
+    font-size: clamp(14px, 3.75vw, 23px);
+  }
+  .edition nav button {
+    min-width: 29vw;
+    padding-inline: 0.36em;
+  }
+  .edition .footshade {
+    background: linear-gradient(0deg, #0a1320 1%, #0a1320a1 16%, transparent 32%);
+  }
+  .edition .crest {
+    width: 18%;
+  }
+}
+@media (max-height: 570px) and (min-aspect-ratio: 104/100) {
+  .edition nav button {
+    min-width: 13vw;
+    padding-inline: 0.5em;
+  }
+  .edition .mast {
+    top: 33%;
+  }
+  .edition .start {
+    top: 63%;
+  }
+  .edition #cover {
+    --size: min(42vw, 73vh);
+  }
+  .edition .tools .tool {
+    height: clamp(39px, 8.5vh, 48px);
+  }
+}
+@media (max-height: 600px), (max-width: 360px) {
+  .edition dialog {
+    font-size: 15px;
+  }
+  .edition .sheet {
+    padding: 19px 21px;
+  }
+  .edition .sheet header {
+    margin-bottom: 0.4em;
+  }
+  .edition .sheet header small {
+    font-size: 0.73em;
+  }
+  .edition .sheet header h2 {
+    font-size: clamp(24px, 5vh, 30px);
+  }
+  .edition .sheet header::after {
+    margin-top: 0.35em;
+  }
+  .edition .sheet .rows button {
+    padding: 0.3em;
+    min-height: 45px;
+  }
+  .edition .sheet .tool[data-action='close'] {
+    top: 10px;
+    right: 10px;
+  }
+  .edition dialog .primary {
+    margin: 6px auto;
+    width: min(91%, 230px);
+  }
+}
+@media (max-height: 480px) {
+  .edition .sheet header {
+    margin-bottom: 0.12em;
+  }
+  .edition .sheet .links {
+    gap: 0.2em;
+  }
+  .edition .sheet .mix,
+  .edition .sheet .stats {
+    margin-block: 0.15em;
+  }
+  .edition .sheet .stats b {
+    font-size: 1.3em;
+  }
+  .edition .sheet button.link {
+    min-height: 38px;
+  }
+  .edition .sheet .primary {
+    min-height: 45px;
+    width: 206px;
+  }
+}

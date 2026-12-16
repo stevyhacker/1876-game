@@ -2,6 +2,7 @@
 import { createCanvas, GlobalFonts, Path2D, loadImage } from '@napi-rs/canvas';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { editions } from './editions.mjs';
 import { panorama } from './panorama.ts';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
@@ -45,13 +46,13 @@ for (const [view, w, h, scale] of [['wide', 1800, 440, 1.5], ['narrow', 900, 650
     ctx.fillStyle = '#fff0cd';
     ctx.letterSpacing = '1px';
     ctx.font = '600 29px Source';
-    ctx.fillText('Vučji do    ·    Odbrana    ·    Galop', 600, 595);
+    ctx.fillText(editions.map((e) => e.name).join('   ·   '), 600, 595, 1080);
     await writeFile(dir + 'share.jpg', canvas.toBuffer('image/jpeg', 95));
   } else {
     await writeFile(dir + view + '.webp', canvas.toBuffer('image/webp', 92));
   }
 }
-for (const slug of ['vucji-do', 'odbrana', 'galop']) {
+for (const { slug } of editions) {
   const canvas = createCanvas(900, 473);
   const c = canvas.getContext('2d');
   c.imageSmoothingQuality = 'high';

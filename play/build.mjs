@@ -4,22 +4,18 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import config from './cloudflare.config.ts';
+import { editions } from './editions.mjs';
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const origin = 'https://' + config.worker.domains[0];
 const portfolio = 'https://stevan.bogosavljevic.me/games/';
 const license = await readFile('../LICENSE', 'utf8');
-const editions = [
-  ['..', 'vucji-do', 'vucji-do-1876.png'],
-  ['../v2', 'odbrana', 'odbrana.png'],
-  ['../v3', 'galop', 'galop.png'],
-];
 const assets = new Map([
   ['_redirects', '/ ' + portfolio + ' 302\n/games ' + portfolio + ' 302\n'],
   ['404.html', await readFile('404.html')],
 ]);
 
-for (const [dir, slug, file] of editions) {
+for (const { dir, slug, card: file = slug + '.png' } of editions) {
   const { name } = JSON.parse(await readFile(dir + '/package.json', 'utf8'));
   const oldBase = 'https://' + name + '.stevyhacker.workers.dev/';
   const source = await readFile(dir + '/dist/index.html', 'utf8');

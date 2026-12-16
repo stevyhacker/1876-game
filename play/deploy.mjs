@@ -19,5 +19,5 @@ for (const file of files) {
 }
 console.log('Checked ' + files.length + ' files for ' + prepared.domains[0]);
 if (process.argv.includes('--publish') && !process.argv.includes('--dry-run')) {
-  cf('deploy', '--prebuilt', '--message', 'Vučji do, Odbrana i Galop · Crna Gora 1876');
+  cf('deploy', '--prebuilt', '--message', 'Crna Gora 1876 · šest igara');
 }

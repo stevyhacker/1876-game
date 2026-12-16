@@ -1,15 +1,32 @@
 # Crna Gora · 1876
 
-[**Sve igre**](https://stevan.bogosavljevic.me/games/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
+[**Igraj svih šest igara**](https://play.bogosavljevic.me/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
 
-Tri igre na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas, a muzika i zvuk iz Web Audio API-ja. Igre su napravljene uz pomoć OpenAI Codexa.
+Šest igara na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas, a muzika i zvuk iz Web Audio API-ja. Igre su napravljene uz pomoć OpenAI Codexa.
+
+## Nova izdanja
+
+| [![Vojvoda](v4/public/vojvoda.png)](https://play.bogosavljevic.me/vojvoda) | [![Posljednji junak](v5/public/posljednji-junak.png)](https://play.bogosavljevic.me/posljednji-junak) | [![Katun](v6/public/katun.png)](https://play.bogosavljevic.me/katun) |
+| :---: | :---: | :---: |
+| [**Vojvoda**](https://play.bogosavljevic.me/vojvoda) | [**Posljednji junak**](https://play.bogosavljevic.me/posljednji-junak) | [**Katun**](https://play.bogosavljevic.me/katun) |
+| Šest bitaka na dva puta | Akcioni pohod u šest poglavlja | Gradnja sela i život na katunu |
+
+Uputstva za igranje prate svako novo izdanje. Pogledaj [Vojvodu](v4/README.md), [Posljednjeg junaka](v5/README.md) i [Katun](v6/README.md).
+
+## Prve tri igre
 
 | [![Vučji do](public/vucji-do-1876.png)](https://play.bogosavljevic.me/vucji-do) | [![Odbrana](v2/public/odbrana.png)](https://play.bogosavljevic.me/odbrana) | [![Galop](v3/public/galop.png)](https://play.bogosavljevic.me/galop) |
 | :---: | :---: | :---: |
 | [**Vučji do**](https://play.bogosavljevic.me/vucji-do) | [**Odbrana**](https://play.bogosavljevic.me/odbrana) | [**Galop**](https://play.bogosavljevic.me/galop) |
 | Trčanje i dvoboji | Odbrana u 26 talasa | Četiri konjičke trke |
 
-Za izradu sve tri igre pokreni `npm ci` pa `npm run play:verify` uz Node.js 22.18 ili noviji. Samostalne HTML fajlove i slike za dijeljenje naći ćeš u `play/dist/`. [Uputstvo za objavu](play/README.md)
+## Cijela zbirka
+
+Za izradu svih šest igara pokreni `npm ci` pa `npm run play:verify` uz Node.js 22.18 ili noviji. Samostalne HTML fajlove i slike za dijeljenje naći ćeš u `play/dist/`. [Uputstvo za objavu](play/README.md)
+
+Za zbirku sa zajedničkim menijem pokreni `npm run play:offline` uz instaliranu naredbu `zip`. Otvori `play/offline/dist/index.html` ili raspakuj `play/offline/dist/1876-igre.zip` na drugom uređaju i otvori `index.html`. Iz igre se vraćaš na izbor igara dugmetom za povratak u pregledaču.
+
+Za razvoj koristi `npm run dev`. Prva igra je na putanji `/`, a ostale na `/v2/`, `/v3/`, `/v4/`, `/v5/` i `/v6/`. Svako novo izdanje ima svoju simulaciju i crteže. [Zajednički kod](shared/) upravlja zvukom, pauzom, unosom i crtanjem dijela pejzaža.
 
 Izvorni kod, originalne ilustracije i muzika dostupni su pod [MIT licencom](LICENSE). Fontovi Vollkorn i Source Sans 3 imaju zasebne licence SIL OFL 1.1. Svako izdanje sadrži sva tri obavještenja.
 
@@ -40,7 +57,7 @@ Za razvoj pokreni `npm run dev`. Prikaz se automatski osvježava nakon izmjena.
 
 ### Igra na telefonu preko Wi-Fi mreže
 
-Poveži telefon i računar na istu privatnu Wi-Fi mrežu. Poslije `npm ci` pokreni `npm run phone` na računaru. Skeniraj QR kod kamerom telefona ili otvori ispisanu adresu u pregledaču. Drugim uređajima na toj mreži dostupan je samo gotov HTML fajl igre. Dijeljenje zaustavi pomoću `Ctrl+C`.
+Poveži telefon i računar na istu privatnu Wi-Fi mrežu. Poslije `npm ci` pokreni `npm run play:phone` za zbirku ili `npm run phone` samo za Vučji do. Skeniraj QR kod kamerom telefona ili otvori ispisanu adresu u pregledaču. Drugim uređajima na toj mreži dostupne su samo odabrane igre i pripadajuće slike. Dijeljenje zaustavi pomoću `Ctrl+C`.
 
 Ako računar ima više mrežnih adresa, možeš odabrati njegovu privatnu IPv4 adresu. Na primjer, za računar s adresom `192.168.1.25` na macOS-u ili Linuxu pokreni `PHONE_HOST=192.168.1.25 npm run phone`. Za nastavak sačuvane igre koristi istu adresu i isti pregledač.
 
