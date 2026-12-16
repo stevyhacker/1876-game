@@ -1,3 +1,4 @@
+import * as clips from '../../src/game/clips.ts';
 import { Stage, get, read, store, tool, text, link, icon, primary } from '../../shared/stage.ts';
 import { Pasture, menu } from './cover.ts';
 import { Meadow } from './land.ts';
@@ -183,7 +184,6 @@ function travel(next?: Season) {
   for (const e of entries) e.dataset.state = '';
   ui.resize();
   ui.save();
-  ui.sound.flourish();
   if (s.year > year) {
     const welcome =
       s.sheep.length === 28
@@ -203,7 +203,11 @@ function travel(next?: Season) {
         link('home', 'Glavni meni', 'home') +
         '</div>',
     );
+    ui.sound.flourish();
   } else if (s.season !== first) {
+    ui.sound.sample(clips.cloth, 0.16, { rate: 0.72 });
+    ui.sound.sample(clips.flock, 0.22, { wait: 0.136, rate: s.season === 1 ? 1.18 : 0.89 });
+    ui.sound.chime([2, 1.5, 1.12, 0.75][s.season], 0.25, 0.284);
     text(get('b', curtain), title());
     text(
       get('span', curtain),
@@ -295,18 +299,36 @@ function feedback(i: number, msg: string) {
   get('.harvests').append(el);
   floaters.set(el, ui.clock + 1.38);
 }
-function handleEvents() {
+const goods = {
+  wood: clips.knock,
+  stone: clips.stone,
+  hay: clips.straw,
+  milk: clips.pour,
+  cheese: clips.pluck,
+  sheep: clips.flock,
+};
+function handleEvents(manual = false) {
   for (const e of s.events) {
+    const pan = ((land.sites[e.i]?.x ?? ui.w * 0.5) / Math.max(1, ui.w) - 0.5) * 0.78;
     if (e.good === 'done') {
       feedback(e.i, icon('check'));
-      ui.sound.bell(698);
+      ui.sound.sample(clips.peg, 0.224, { pan, gap: 0.12 });
+      ui.sound.sample(clips.silver, 0.193, { pan, wait: 0.071, gap: 0.15 });
     } else if (e.good === 'fire') {
       feedback(e.i, token('fire'));
-      ui.sound.pluck(330, 0.32);
+      ui.sound.sample(clips.ember, 0.286, { pan });
     } else {
       feedback(e.i, (e.value ? '+' + e.value : '') + token(e.good));
-      if (e.good === 'milk' || e.good === 'cheese') ui.sound.bell(e.good === 'milk' ? 660 : 880, 0.045);
-      else ui.sound.pluck(e.good === 'wood' ? 196 : 293, 0.25);
+      // At 4× a whole hillside can produce at once. Keep the automatic
+      // harvest in the distance and let manual work be heard immediately.
+      const dairy = e.good === 'milk' || e.good === 'cheese';
+      const volume = manual ? (e.good === 'hay' ? 0.203 : 0.297) : dairy ? 0.138 : 0.096;
+      ui.sound.sample(goods[e.good], volume, {
+        pan,
+        rate: e.good === 'cheese' ? 1.5 : 1,
+        jitter: e.good === 'cheese' ? 0 : 0.095,
+        gap: manual ? 0 : 1.18,
+      });
     }
   }
   s.events.length = 0;
@@ -332,7 +354,7 @@ function selectBuild(k: Kind) {
   if (plot >= 0 && !board(s)[plot]) {
     build(s, k, plot);
     place(null);
-    ui.sound.drum(0.052);
+    ui.sound.sample(clips.knock, 0.3, { rate: 0.87, jitter: 0.051 });
   } else place({ kind: k, from: -1 });
 }
 function usePlot(i: number) {
@@ -340,7 +362,7 @@ function usePlot(i: number) {
   const q = board(s)[i];
   if (order) {
     if (order.from < 0 ? build(s, order.kind, i) : reposition(s, order.from, i)) {
-      ui.sound.drum(0.06);
+      ui.sound.sample(clips.knock, 0.3, { rate: 0.87, jitter: 0.051 });
       place(null);
     }
     return;
@@ -355,13 +377,12 @@ function usePlot(i: number) {
       const wait = Math.ceil(q.wait);
       ui.notice(wait ? wilds[q.kind].title + ' · još ' + wait + ' s' : 'Zimi nema paše. Stado je u selu.');
     } else if (q.kind === 'pasture') {
-      ui.sound.bell(513);
-      ui.sound.bell(607, 0.03, 0.2);
+      ui.sound.sample(clips.flock, 0.234, { rate: 1.08, jitter: 0.073 });
+      ui.sound.sample(clips.flock, 0.146, { wait: 0.23, rate: 0.87 });
     }
   } else if (q.build) {
     ui.notice('Gradnja · još ' + Math.ceil(q.build) + ' s');
-  } else if (winter(s, i)) ui.sound.flourish();
-  else detail(i);
+  } else if (!winter(s, i)) detail(i);
 }
 function inventory() {
   ui.sheet(
@@ -613,7 +634,6 @@ function actionGoal(a?: string) {
     const i = find(s, a === 'feed' ? 'barn' : 'home');
     if (i < 0) catalog();
     else if (!winter(s, i)) ui.notice('Dopuni zalihe na pazaru.');
-    else ui.sound.flourish();
     return;
   }
   if (a === 'dairy') {
@@ -746,11 +766,11 @@ ui.action = (a) => {
   else if (a.startsWith('salvage-') && salvage(s, n)) ui.close();
   else if (a.startsWith('upgrade-') && improve(s, n)) ui.close();
   else if (a.startsWith('exchange-') && exchange(s, n)) {
-    ui.sound.bell(590);
+    ui.sound.sample(clips.coin, 0.216, { rate: 0.863 });
     ui.close();
   } else if (a === 'cancel') place(null);
   if (ui.running) {
-    handleEvents();
+    handleEvents(true);
     refresh();
     ui.save();
   }

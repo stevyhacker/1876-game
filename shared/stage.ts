@@ -97,7 +97,7 @@ export class Stage {
     this.cover = new Frame(get('#cover'));
     this.game = get('#game');
     this.dialog = get('dialog');
-    this.sound = new Sound(edition, read('1876-effects', true), read('1876-melody', true));
+    this.sound = new Sound(edition, read('1876-effects', true));
     this.sync();
     this.dialog.oncancel = (e) => {
       e.preventDefault();
@@ -123,8 +123,7 @@ export class Stage {
         this.sound.level();
         this.sync();
       } else if (a === 'score') {
-        this.sound.score = !this.sound.score;
-        store('1876-melody', this.sound.score);
+        this.sound.toggleScore();
         this.sync();
       } else if (a === 'screen') void this.fullscreen();
       else if (a === 'close') this.back();
@@ -210,6 +209,7 @@ export class Stage {
   enter() {
     this.close();
     this.running = true;
+    this.sound.set('run');
     this.game.hidden = false;
     this.cover.el.hidden = true;
     this.speed = 1;
@@ -221,6 +221,7 @@ export class Stage {
   home(again = false) {
     this.close();
     this.running = false;
+    this.sound.set('menu');
     this.game.hidden = true;
     this.cover.el.hidden = false;
     get('.start', this.cover.el).innerHTML = primary('play', again ? 'Nastavi' : 'Igraj');
@@ -228,6 +229,7 @@ export class Stage {
   }
   close() {
     this.dialog.close();
+    if (this.running) this.sound.set('run');
     this.last = 0;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
@@ -238,6 +240,7 @@ export class Stage {
     back: (() => void) | null = () => this.close(),
     kind = '',
   ) {
+    if (this.sound.scene !== 'end') this.sound.set('quiet');
     this.back = back ?? (() => {});
     this.dialog.className = kind;
     this.dialog.innerHTML =

@@ -48,6 +48,7 @@
     "play:offline": "npm run play:build && node play/offline.mjs",
     "play:phone": "npm run play:offline && node scripts/phone.mjs --collection",
     "play:browser": "node play/offline/browser.mjs",
+    "play:audio": "node scripts/check-audio.mjs",
     "play:deploy": "npm run play:verify && node play/deploy.mjs --publish"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 import { icon, tool, primary } from '../../src/art/icons.ts';
 import type { SymbolName } from '../../src/art/icons.ts';
-import { bookPanel } from '../../src/panels.ts';
+import { audioOptions, bookPanel } from '../../src/panels.ts';
 import { illustrate } from '../../src/art/notes.ts';
 import { pine, poly, sky, skyline, sun, ridge } from '../../src/art/land.ts';
 import type { Point } from '../../src/art/land.ts';
@@ -97,12 +97,12 @@ export function history(page: number) {
   );
 }
 
-export function pause(game: Race, sound: boolean) {
+export function pause(game: Race, sound: boolean, score: boolean) {
   return `${heading(game.track.name + ' · ' + game.player.horse.name, 'Pauza')}
     <p class="lead">${game.trial ? 'Protiv sebe' : game.rank + '. mjesto'} · Još ${Math.ceil(game.remaining)} m</p>
     ${primary('close', 'Nastavi')}
     <div class="pause-options">${link('again', 'restart', 'Ponovo')}${link('help', 'gamepad', 'Kako igrati')}
-    ${link('sound', sound ? 'sound' : 'mute', sound ? 'Isključi zvuk' : 'Uključi zvuk')}${link('leave', 'home', 'Glavni meni')}</div>`;
+    ${audioOptions(sound, score)}${link('leave', 'home', 'Glavni meni')}</div>`;
 }
 
 export function confirm(again: boolean) {

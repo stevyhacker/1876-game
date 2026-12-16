@@ -2,7 +2,7 @@ import { clamp, lerp, mod, smooth, TAU } from '../../src/math.ts';
 import { oval, poly } from '../../src/art/land.ts';
 import type { Pen } from '../../src/art/land.ts';
 import { stroke } from '../../v2/src/stone.ts';
-import type { Rider } from './race.ts';
+import { hoofPhases, type Rider } from './race.ts';
 
 const ink = '#101c28',
   gold = '#ffce69',
@@ -88,7 +88,8 @@ function leg(
 ) {
   // Four distinct contacts followed by the suspension phase. The near
   // pair pushes back towards the viewer as the far pair reaches forward.
-  const t = mod(phase - (near ? (side < 0 ? 0 : 0.165) : side < 0 ? 0.407 : 0.585), 1);
+  const legIndex = (near ? 0 : 2) + (side < 0 ? 0 : 1);
+  const t = mod(phase - hoofPhases[legIndex], 1);
   const support = 0.255;
   const air = clamp((t - support) / (1 - support));
   const swing = Math.sin(air * Math.PI);

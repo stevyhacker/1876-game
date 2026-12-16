@@ -1,43 +1,51 @@
 import { Music } from '../../src/game/music.ts';
-import type { Cue, Race } from './race.ts';
+import * as s from '../../src/game/clips.ts';
+import { hoofbeats, type Cue, type Race } from './race.ts';
 import { clamp } from '../../src/math.ts';
+
+const hooves = [s.hoof1, s.hoof2, s.hoof3, s.hoof4];
+const pitch = [0.965, 1.11, 1.045, 0.927];
+const weight = [0.281, 0.173, 0.219, 0.263];
 
 export class Sound extends Music {
   previous = 0;
   count = 4;
   warned = false;
-  lastWind = 0;
   start(index: number) {
     this.previous = 0;
     this.count = 4;
     this.warned = false;
-    this.lastWind = 0;
     this.set('quiet', index);
   }
-  gallop(race: Race, ready: boolean) {
+  gallop(race: Race, ready: boolean, dt: number) {
     const p = race.player;
     const count = Math.ceil(-race.elapsed);
     if (count > 0 && count < this.count) {
-      this.tone(392, 392, 0.15, 0.16, 'triangle');
+      this.sample(s.peg, 0.325, { rate: 1.26 });
       this.count = count;
     }
-    if (ready && !this.warned) this.tone(630, 870, 0.13, 0.12, 'triangle');
-    this.warned = ready;
-    if (!p.height && p.speed > 1.2) {
-      const boards = race.track.bridges.some(([a, b]) => a < p.d && p.d < b);
-      for (const [i, at] of [0, 0.165, 0.407, 0.585].entries()) {
-        if (Math.floor(this.previous - at) >= Math.floor(p.stride - at)) continue;
-        const f = boards ? 1.66 : 1;
-        const v = (i === 0 || i === 3 ? 0.15 : 0.103) * clamp(p.speed / 15, 0.35, 1.18);
-        this.tone((118 + i * 14) * f, (52 + i * 4) * f, 0.102, v, 'sine');
-        this.tone(333 * f, 167 * f, 0.047, v * 0.53, 'triangle');
-        this.rustle(p.wet ? 1876 : 1140, 312, 0.09, v * (p.wet ? 1.9 : 0.94));
-        if (boards) this.tone(555, 386, 0.113, 0.049, 'triangle');
-      }
+    if (race.phase === 'finish') return;
+    if (ready && !this.warned) {
+      this.accent();
+      this.chime(2.245, 0.26);
     }
-    if (race.elapsed > this.lastWind + 0.42) {
-      this.rustle(505, 943, 0.69, clamp((p.speed - 9) * 0.006, 0.003, 0.062));
-      this.lastWind = race.elapsed;
+    this.warned = ready;
+    if (p.speed > 8) {
+      const air = clamp((p.speed - 8) / 9);
+      this.sample(s.wind, 0.049 * air, { rate: 0.87 + 0.09 * air, jitter: 0.12, gap: 0.614 });
+    }
+    // The landing already has a pair of contacts in the first 80 ms.
+    if (!p.height && p.landed < 0.18 && p.speed > 1.2) {
+      const boards = race.track.bridges.some(([a, b]) => a < p.d && p.d < b);
+      const pace = clamp(p.speed / 15, 0.35, 1.18);
+      hoofbeats(this.previous, p.stride, dt, (i, wait) => {
+        const pan = i % 2 ? 0.105 : -0.105;
+        const v = weight[i] * pace;
+        const rate = pitch[i] * (0.91 + pace * 0.085);
+        this.sample(boards ? s.board : hooves[i], v, { rate, jitter: 0.072, pan, wait });
+        if (p.wet && !boards && (i === 0 || i === 2))
+          this.sample(s.water, 0.12 * pace, { rate: 1.52, jitter: 0.13, pan, wait });
+      });
     }
     this.previous = p.stride;
   }
@@ -45,44 +53,46 @@ export class Sound extends Music {
     switch (cue) {
       case 'start':
         this.set('run', g.index);
-        this.tone(587, 587, 0.35, 0.21, 'triangle');
-        this.tone(878, 878, 0.45, 0.12, 'triangle', 0.07);
+        this.sample(s.bell, 0.334, { rate: 1.42 });
+        this.sample(s.skin, 0.28);
         break;
       case 'hit':
-        this.rustle(1544, 158, 0.35, 0.45);
-        this.tone(140, 44, 0.26, 0.23, 'triangle');
+        this.sample(s.knock, 0.46, { rate: 0.74, jitter: 0.08 });
+        this.sample(s.thump, 0.31, { wait: 0.053 });
         break;
       case 'clean':
-        this.effect('perfect', 1);
+        this.chime(2, 0.21);
         break;
       case 'jump':
+        this.sample(s.hoof4, 0.29, { rate: 0.85 });
+        this.sample(s.cloth, 0.254, { rate: 0.91 });
+        break;
       case 'land':
-        this.effect(cue, 0.92);
+        this.sample(s.thump, 0.29, { rate: 0.85 });
+        this.sample(s.hoof1, 0.268, { wait: 0.042, rate: 0.88 });
         break;
-      case 'shoe': {
-        const note = g.player.chain % 3 === 1 ? 880 : 1108;
-        this.tone(note, note, 0.27, 0.126);
-        this.tone(note * 1.51, note * 1.51, 0.23, 0.076, 'sine', 0.042);
+      case 'shoe':
+        this.sample(s.silver, 0.206, { rate: g.player.chain % 3 === 1 ? 1 : 1.26 });
         break;
-      }
       case 'streak':
-        this.effect('seal', 1);
+        this.flourish();
         break;
       case 'splash':
-        this.rustle(1900, 310, 0.45, 0.45);
-        this.rustle(260, 3500, 0.53, 0.23, 0.09);
+        this.sample(s.water, 0.37, { rate: 0.82 });
+        this.sample(s.water, 0.217, { wait: 0.127, rate: 1.27 });
         break;
       case 'pass':
-        this.rustle(763, 1669, 0.21, 0.086);
+        this.sample(s.cloth, 0.157, { pan: g.player.x > 0 ? -0.5 : 0.5, rate: 1.24, gap: 0.24 });
         break;
       case 'tired':
-        this.tone(164, 106, 0.3, 0.094, 'triangle');
+        this.sample(s.low, 0.23, { rate: 0.72 });
         break;
       case 'last':
-        [392, 494, 587].forEach((f, i) => this.tone(f, f, 0.31, 0.1, 'bow', 0.121 * i));
+        this.sample(s.bell, 0.315);
+        this.chime(1.5, 0.21, 0.15);
         break;
       case 'finish':
-        this.effect(g.rank <= (g.trial ? 1 : 3) ? 'win' : 'loss', 1);
+        this.finish(g.rank <= (g.trial ? 1 : 3));
         break;
     }
   }

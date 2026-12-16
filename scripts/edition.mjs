@@ -17,7 +17,7 @@ const common = {
   target: ['safari15.4', 'chrome100', 'firefox100'],
 };
 const [script, style, template, icon, legal] = await Promise.all([
-  build({ ...common, entryPoints: ['src/main.ts'], format: 'iife', loader: { '.svg': 'text' } }),
+  build({ ...common, entryPoints: ['src/main.ts'], format: 'iife', loader: { '.svg': 'text', '.wav': 'dataurl' } }),
   build({ ...common, entryPoints: ['src/style.css'], loader: { '.woff2': 'dataurl' } }),
   readFile('index.html', 'utf8'),
   readFile('../assets/barjak.svg'),

@@ -4,6 +4,23 @@ import { Trace } from './records.ts';
 import type { RecordRun } from './records.ts';
 import type { Route, Horse, Hurdle } from './courses.ts';
 
+// Normalized hoof contacts in one full stride, shared by the pose and the sound.
+export const hoofPhases = [0, 0.165, 0.407, 0.585] as const;
+
+// A slow frame may span two contacts. Play the first immediately, and
+// preserve the order of later contacts, including across a stride boundary.
+export function hoofbeats(from: number, to: number, dt: number, play: (leg: number, delay: number) => void) {
+  let first = -1;
+  for (let cycle = Math.floor(from); cycle <= Math.floor(to); cycle++) {
+    for (let leg = 0; leg < hoofPhases.length; leg++) {
+      const moment = cycle + hoofPhases[leg];
+      if (moment <= from || moment > to) continue;
+      if (first < 0) first = moment;
+      play(leg, Math.min(0.07, ((moment - first) / (to - from)) * dt));
+    }
+  }
+}
+
 export type Cue =
   | 'jump'
   | 'land'

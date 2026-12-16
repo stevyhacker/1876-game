@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { random } from '../../src/math.ts';
 import { course, tracks, STEP, COUNTDOWN, stable, LANE, clearsLane, formatTime } from '../src/courses.ts';
-import { Race, maxLeapTime, jumpWindow } from '../src/race.ts';
+import { Race, hoofbeats, maxLeapTime, jumpWindow } from '../src/race.ts';
 import { Trace, Records, validRun } from '../src/records.ts';
 import type { RecordRun } from '../src/records.ts';
 
@@ -292,4 +292,24 @@ test('Horses cut off in a pack cannot overlap, jump sideways or squeeze through 
     }
     assert.ok(g.player.finish);
   }
+});
+
+test('hoof contacts keep their order and do not repeat on the frame boundary', () => {
+  const hits: number[] = [],
+    delays: number[] = [];
+  const play = (leg: number, delay: number) => {
+    hits.push(leg);
+    delays.push(delay);
+  };
+  hoofbeats(0.98, 1.22, 0.093, play);
+  assert.deepEqual(hits, [0, 1]);
+  assert.equal(delays[0], 0);
+  assert.ok(delays[1] > 0.06 && delays[1] < 0.07);
+  hoofbeats(1.22, 1.407, 0.067, play);
+  hoofbeats(1.407, 1.407, 0, play);
+  hoofbeats(1.407, 1.6, 0.079, play);
+  hoofbeats(1.6, 1.99, 0.14, play);
+  assert.deepEqual(hits, [0, 1, 2, 3]);
+  assert.equal(delays[2], 0);
+  assert.equal(delays[3], 0);
 });

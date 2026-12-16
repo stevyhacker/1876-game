@@ -90,7 +90,7 @@ function present(keep = false) {
       html = sheets.history(page);
       break;
     case 'pause':
-      html = sheets.pause(run!.game, audio.enabled);
+      html = sheets.pause(run!.game, audio.enabled, audio.score);
       break;
     case 'again':
     case 'leave':
@@ -153,7 +153,6 @@ function start(index: number, solo = false) {
 function action(name: string, el?: HTMLElement) {
   const g = run?.game;
   audio.unlock();
-  if (name !== 'sound') audio.tap();
   switch (name) {
     case 'screen': {
       const request = document.fullscreenElement
@@ -162,13 +161,16 @@ function action(name: string, el?: HTMLElement) {
       void request.catch(() => {});
       break;
     }
+    case 'score':
+      audio.toggleScore();
+      if (active() === 'pause') present(true);
+      break;
     case 'sound':
       audio.enabled = !audio.enabled;
       store.data.sound = audio.enabled;
       store.save();
       audio.unlock();
       audio.level();
-      audio.tap();
       tools();
       if (active() === 'pause') present(true);
       break;
@@ -234,6 +236,7 @@ function action(name: string, el?: HTMLElement) {
       if (g) start(g.index);
       break;
   }
+  audio.tap();
 }
 root.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
@@ -363,7 +366,7 @@ function frame(now: number) {
   game.events.length = 0;
   scene.draw(dt);
   hud.paint();
-  audio.gallop(game, hud.buttons.jump.classList.contains('ready'));
+  audio.gallop(game, hud.buttons.jump.classList.contains('ready'), dt);
 }
 const clampDelta = (n: number) => Math.max(0, Math.min(0.14, n));
 tools();

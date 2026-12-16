@@ -5,7 +5,7 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const common = { bundle: true, minify: true, write: false, target: ['safari15.4', 'chrome100', 'firefox100'] };
 const [js, css, template, icon, legal] = await Promise.all([
-  build({ ...common, entryPoints: ['src/main.ts'], format: 'iife', loader: { '.svg': 'text' } }),
+  build({ ...common, entryPoints: ['src/main.ts'], format: 'iife', loader: { '.svg': 'text', '.wav': 'dataurl' } }),
   build({ ...common, entryPoints: ['src/style.css'], loader: { '.woff2': 'dataurl' } }),
   readFile('index.html', 'utf8'),
   readFile('assets/barjak.svg'),

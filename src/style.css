@@ -1325,6 +1325,13 @@ dialog kbd {
 .pause-options .link {
   justify-content: flex-start;
 }
+.pause-options .link:last-child {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+.pause-options [aria-pressed="false"] {
+  opacity: 0.74;
+}
 .stars {
   color: #a98559;
   gap: 0.24em;
@@ -1533,7 +1540,9 @@ dialog kbd {
   }
   .pause-options {
     display: flex;
-    gap: 1.56em;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.18em 1.05em;
     padding: 0.38em 0 0;
   }
   .stats {

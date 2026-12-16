@@ -5,18 +5,15 @@ import { random } from '../src/math.ts';
 // between them. Each edition has its own pulse, register and accompaniment.
 export class Sound extends Music {
   edition: number;
-  score = true;
   rng = random(1876);
   nextBeat = 0;
   beat = 0;
   prev = 3;
-  mutedUntil = 0;
-  constructor(n: number, effects: boolean, music: boolean) {
+  constructor(n: number, effects: boolean) {
     super(effects);
     this.edition = n;
-    this.score = music;
   }
-  pluck(root: number, gain = 0.075, wait = 0, ring = 1) {
+  private pluck(root: number, gain = 0.075, wait = 0, ring = 1) {
     const c = this.ctx;
     if (!c || !this.enabled || this.suspended || !this.output) return;
     // Damped, fractional-period delay line, excited with a short pick transient.
@@ -41,19 +38,7 @@ export class Sound extends Music {
     s.connect(g).connect(this.output);
     s.start(now);
   }
-  bell(p = 660, v = 0.05, t = 0) {
-    this.tone(p, p, 0.62, v, 'sine', t);
-    this.tone(p * 2.71, p * 2.7, 0.21, v * 0.3, 'sine', t);
-    this.tone(p * 1.5, p * 1.51, 0.35, v * 0.18, 'sine', t);
-  }
-  flourish(good = true) {
-    const line = good ? [293.66, 440, 587.3, 739.99, 880] : [311.13, 293.66, 220, 146.83];
-    line.forEach((p, i) => {
-      this.bell(p, 0.05, i * 0.105);
-      this.pluck(p / 2, 0.35, i * 0.105, 2);
-    });
-  }
-  drum(volume = 0.1) {
+  private drum(volume: number) {
     this.tone(132, 49, 0.18, volume, 'sine');
     this.rustle(240, 82, 0.17, volume * 0.45);
   }

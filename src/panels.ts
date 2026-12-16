@@ -158,11 +158,15 @@ export const pages = leaves.length;
 function link(action: string, sym: Parameters<typeof icon>[0], text: string) {
   return `<button class="link" data-action="${action}">${icon(sym)}${text}</button>`;
 }
-export function pausePanel(run: Run, sound: boolean) {
+export function audioOptions(sound: boolean, score: boolean) {
+  return `<button class="link" data-action="sound" aria-pressed="${sound}">${icon(sound ? 'sound' : 'mute')}Zvuk · ${sound ? 'da' : 'ne'}</button>
+    <button class="link" data-action="score" aria-pressed="${score}">${icon('music')}Muzika · ${score ? 'da' : 'ne'}</button>`;
+}
+export function pausePanel(run: Run, sound: boolean, score: boolean) {
   return `${heading((run.heroic ? 'Junački · ' : '') + run.chapter.numeral + ' · ' + run.chapter.name, 'Pauza')}
     <p class="lead">${run.chapter.mission}</p>
     ${primary('resume', 'Nastavi')}
-    <div class="pause-options">${link('restart', 'restart', 'Ispočetka')}${link('help', 'gamepad', 'Kako igrati')}${link('sound', sound ? 'sound' : 'mute', sound ? 'Isključi zvuk' : 'Uključi zvuk')}${link('menu', 'home', 'Glavni meni')}</div>`;
+    <div class="pause-options">${link('restart', 'restart', 'Ispočetka')}${link('help', 'gamepad', 'Kako igrati')}${audioOptions(sound, score)}${link('menu', 'home', 'Glavni meni')}</div>`;
 }
 
 const tips = {

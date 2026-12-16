@@ -1,6 +1,6 @@
 import { icon, primary, tool } from '../../src/art/icons.ts';
 import type { SymbolName } from '../../src/art/icons.ts';
-import { bookPanel } from '../../src/panels.ts';
+import { audioOptions, bookPanel } from '../../src/panels.ts';
 import { illustrate } from '../../src/art/notes.ts';
 import { buildings, kinds } from './battle.ts';
 import type { Battle } from './battle.ts';
@@ -141,13 +141,13 @@ export function history(page: number) {
   );
 }
 
-export function pause(b: Battle, sound: boolean) {
+export function pause(b: Battle, sound: boolean, score: boolean) {
   return (
     heading(b.field.roman + ' · ' + b.field.name, 'Pauza') +
     `
     <p class="lead">${b.endless ? 'Izdrži što više talasa.' : b.field.aim}</p>
     ${primary('close', 'Nastavi')}
-    <div class="pause-options">${link('again', 'restart', 'Ispočetka')}${link('help', 'gamepad', 'Kako igrati')}${link('sound', sound ? 'sound' : 'mute', sound ? 'Isključi zvuk' : 'Uključi zvuk')}${link('leave', 'home', 'Glavni meni')}</div>`
+    <div class="pause-options">${link('again', 'restart', 'Ispočetka')}${link('help', 'gamepad', 'Kako igrati')}${audioOptions(sound, score)}${link('leave', 'home', 'Glavni meni')}</div>`
   );
 }
 export function confirm(restart: boolean) {

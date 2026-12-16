@@ -36,7 +36,7 @@ Igra čuva izbor konja, zvuk, najbolji plasman i putanju najbrže trke u lokalno
 
 [Izvori i bilješke](../docs/istorija.md) opisuju pohod iz 1876. godine, nošnju i barjak. U igri otvori **Trke → Zapisi iz 1876.** Vuk, ostali jahači, trke i raspored staza su izmišljeni.
 
-Naslov, dorat, planinski vijenci, konji, jahači i staze nastaju iz SVG putanja i crteža na platnu. Simulacija radi u koracima od 1/120 sekunde. Položaj kopita, zamah repa i pokreti jahača prate korak konja. Web Audio stvara muziku, udarce kopita i zvučne znakove. [Slika za dijeljenje](public/galop.png) prikazuje naslovnu ilustraciju iz same igre.
+Naslov, dorat, planinski vijenci, konji, jahači i staze nastaju iz SVG putanja i crteža na platnu. Simulacija radi u koracima od 1/120 sekunde. Položaj kopita, zamah repa i pokreti jahača prate korak konja. Web Audio svira muziku. [Zvuk kopita](src/sound.ts) prati korak konja i mijenja se na mostu i u vodi. U meniju pauze možeš isključiti muziku i zadržati zvučne efekte. [Slika za dijeljenje](public/galop.png) prikazuje naslovnu ilustraciju iz same igre.
 
 ## Izrada i provjera
 

@@ -1,0 +1,37 @@
+// Named exports keep unrelated recordings out of each standalone game.
+// ?inline works in the Vite dev server. The release builds use esbuild's dataurl loader.
+export { default as bell } from '../../assets/foley/bell.wav?inline';
+export { default as board } from '../../assets/foley/board.wav?inline';
+export { default as cloth } from '../../assets/foley/cloth.wav?inline';
+export { default as coin } from '../../assets/foley/coin.wav?inline';
+export { default as crack } from '../../assets/foley/crack.wav?inline';
+export { default as ember } from '../../assets/foley/ember.wav?inline';
+export { default as flock } from '../../assets/foley/flock.wav?inline';
+export { default as hawk } from '../../assets/foley/hawk.wav?inline';
+export { default as hoof1 } from '../../assets/foley/hoof1.wav?inline';
+export { default as hoof2 } from '../../assets/foley/hoof2.wav?inline';
+export { default as hoof3 } from '../../assets/foley/hoof3.wav?inline';
+export { default as hoof4 } from '../../assets/foley/hoof4.wav?inline';
+export { default as iron1 } from '../../assets/foley/iron1.wav?inline';
+export { default as iron2 } from '../../assets/foley/iron2.wav?inline';
+export { default as iron3 } from '../../assets/foley/iron3.wav?inline';
+export { default as knock } from '../../assets/foley/knock.wav?inline';
+export { default as low } from '../../assets/foley/low.wav?inline';
+export { default as peg } from '../../assets/foley/peg.wav?inline';
+export { default as pour } from '../../assets/foley/pour.wav?inline';
+export { default as roll } from '../../assets/foley/roll.wav?inline';
+export { default as rumble } from '../../assets/foley/rumble.wav?inline';
+export { default as silver } from '../../assets/foley/silver.wav?inline';
+export { default as skin } from '../../assets/foley/skin.wav?inline';
+export { default as step1 } from '../../assets/foley/step1.wav?inline';
+export { default as step2 } from '../../assets/foley/step2.wav?inline';
+export { default as step3 } from '../../assets/foley/step3.wav?inline';
+export { default as step4 } from '../../assets/foley/step4.wav?inline';
+export { default as stone } from '../../assets/foley/stone.wav?inline';
+export { default as straw } from '../../assets/foley/straw.wav?inline';
+export { default as pluck } from '../../assets/foley/string.wav?inline';
+export { default as swing } from '../../assets/foley/swing.wav?inline';
+export { default as thump } from '../../assets/foley/thump.wav?inline';
+export { default as tile } from '../../assets/foley/tile.wav?inline';
+export { default as water } from '../../assets/foley/water.wav?inline';
+export { default as wind } from '../../assets/foley/wind.wav?inline';

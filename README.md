@@ -2,7 +2,7 @@
 
 [**Igraj svih šest igara**](https://play.bogosavljevic.me/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
 
-Šest igara na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas, a muzika i zvuk iz Web Audio API-ja. Igre su napravljene uz pomoć OpenAI Codexa.
+Šest igara na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas. Web Audio svira originalnu muziku i pušta kratke [zvučne efekte](assets/foley/) napravljene uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
 
 ## Nova izdanja
 
@@ -25,6 +25,8 @@ Uputstva za igranje prate svako novo izdanje. Pogledaj [Vojvodu](v4/README.md), 
 Za izradu svih šest igara pokreni `npm ci` pa `npm run play:verify` uz Node.js 22.18 ili noviji. Samostalne HTML fajlove i slike za dijeljenje naći ćeš u `play/dist/`. [Uputstvo za objavu](play/README.md)
 
 Za zbirku sa zajedničkim menijem pokreni `npm run play:offline` uz instaliranu naredbu `zip`. Otvori `play/offline/dist/index.html` ili raspakuj `play/offline/dist/1876-igre.zip` na drugom uređaju i otvori `index.html`. Iz igre se vraćaš na izbor igara dugmetom za povratak u pregledaču.
+
+U meniju pauze možeš isključiti **Muziku** i zadržati zvučne efekte. Dugme sa zvučnikom isključuje sav zvuk. Pregledač pamti izbor muzike pod ključem `1876-melody` ako je čuvanje podataka dozvoljeno.
 
 Za razvoj koristi `npm run dev`. Prva igra je na putanji `/`, a ostale na `/v2/`, `/v3/`, `/v4/`, `/v5/` i `/v6/`. Svako novo izdanje ima svoju simulaciju i crteže. [Zajednički kod](shared/) upravlja zvukom, pauzom, unosom i crtanjem dijela pejzaža.
 
@@ -88,7 +90,7 @@ Na naslovnoj strani otvori **Zapisi** ili izaberi **Zapis** na kraju poglavlja. 
 
 - U [src/art](src/art) nalaze se ručno nacrtane SVG putanje, slojevi pejzaža, likovi, platno barjaka, čestice i ilustracije. Canvas 2D crta prizor i čuva samo potrebne djelove terena.
 - [Simulacija](src/game/simulation.ts) koristi korake od 1/120 sekunde i interpolira položaj između kadrova. Pri punom skoku gravitacija iznosi 9,81 m/s². Kraći dodir skraćuje uspon. [Animacija](src/game/pose.ts) računa položaje zglobova, oslonac stopala, nagib i doskok. [Poglavlja](src/game/chapters.ts) određuju ritam susreta.
-- [Web Audio](src/game/music.ts) sintetizuje originalnu muziku u taktu 7/8 i zvučne efekte. Zvuk se pokreće prvim korisničkim unosom.
+- [Web Audio](src/game/music.ts) sintetizuje originalnu muziku u taktu 7/8. [Zvučni efekti](src/game/runner-sound.ts) prate korake, skok i doskok. Zvuk se pokreće prvim korisničkim unosom.
 - [Skripta za izradu](scripts/build.mjs) pakuje igru bez spoljnih biblioteka u toku igranja. Vollkorn i Source Sans 3 stižu iz paketa Fontsource. Licence SIL OFL su u izlaznom HTML fajlu.
 
 ## Dijeljenje igre
@@ -99,9 +101,9 @@ Poslije izmjena naslovne ilustracije pokreni `npm run build:card` na udaljenoj L
 
 ## Provjera
 
-`npm run verify` provjerava TypeScript, izvršava testove bez grafičkog interfejsa i pravi samostalno izdanje. `npm test` pokreće samo testove simulacije.
+`npm run verify` provjerava TypeScript, izvršava testove bez grafičkog interfejsa i pravi samostalno izdanje. `npm test` provjerava i format zvučnih zapisa, jačinu signala i rad miksera.
 
-Testovi pregledača izvode se na udaljenoj Linux mašini ili u CI okruženju. Nakon `npm ci` i `npm run build`, na mašini s odgovarajućim Playwright pregledačima mogu se izvršiti ove provjere.
+Testovi pregledača izvode se na udaljenoj Linux mašini ili u CI okruženju. Poslije izrade cijele zbirke, `npm run play:audio` provjerava zvuk u svih šest igara. Pregledač se bira promjenljivom `ENGINE` (`chromium`, `webkit` ili `firefox`). Nakon `npm ci` i `npm run build`, na mašini s odgovarajućim Playwright pregledačima mogu se izvršiti ove provjere.
 
 ```sh
 ENGINE=chromium SIZE=390x844 DPR=3 FAIL_RETRY=1 REPLAY=1 REACTION=180 npm run test:browser

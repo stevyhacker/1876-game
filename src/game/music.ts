@@ -1,10 +1,19 @@
-import type { Effect } from './simulation.ts';
+import * as clips from './clips.ts';
+import { Foley, type Playback, type Takes } from './foley.ts';
 import { random } from '../math.ts';
 
 type Scene = 'quiet' | 'menu' | 'run' | 'end';
 
 // A small original score. Regular accents in groups of 2 + 2 + 3, a low D
-// drone, short bowed phrases and footfalls are synthesised in the browser.
+// drone and short bowed phrases are synthesised in the browser.
+const melodyKey = '1876-melody';
+function readScore() {
+  try {
+    return localStorage.getItem(melodyKey) !== 'false';
+  } catch {
+    return true;
+  }
+}
 const tune = [0, 2, 3, 2, 0, -2, 0, 7, 5, 3, 2, 0, 2, -2, 0, 2, 3, 5, 7, 5, 7, 10, 7, 5, 3, 2, 0, -2];
 const note = (steps: number) => 146.83 * 2 ** (steps / 12);
 
@@ -12,7 +21,12 @@ export class Music {
   enabled: boolean;
   scene: Scene = 'quiet';
   ctx?: AudioContext;
+  /** The accompaniment can be turned down without losing game cues. */
   output?: GainNode;
+  private master?: GainNode;
+  private foley?: Foley;
+  private lastCue = -1;
+  score = readScore();
   noise?: AudioBuffer;
   strings?: PeriodicWave;
   step = 0;
@@ -24,17 +38,24 @@ export class Music {
     this.enabled = enabled;
   }
   unlock() {
-    if (!this.enabled || this.ctx?.state === 'running') return;
+    if (!this.enabled || this.suspended || this.ctx?.state === 'running') return;
     try {
       if (!this.ctx) {
-        const ctx = new AudioContext();
+        const ctx = new AudioContext({ latencyHint: 'interactive' });
         this.ctx = ctx;
-        this.output = ctx.createGain();
-        this.output.gain.value = 0.56;
+        this.master = ctx.createGain();
+        this.master.gain.value = 0.78;
         const compressor = ctx.createDynamicsCompressor();
-        compressor.threshold.value = -15;
-        compressor.ratio.value = 5;
-        this.output.connect(compressor).connect(ctx.destination);
+        compressor.threshold.value = -12;
+        compressor.knee.value = 9;
+        compressor.attack.value = 0.003;
+        compressor.release.value = 0.125;
+        compressor.ratio.value = 6;
+        this.master.connect(compressor).connect(ctx.destination);
+        this.foley = new Foley(ctx, this.master);
+        this.output = ctx.createGain();
+        this.output.gain.value = this.bed();
+        this.output.connect(this.master);
         const r = random(133);
         this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const frames = this.noise.getChannelData(0);
@@ -50,17 +71,60 @@ export class Music {
       /* An unsupported or blocked audio context must not prevent play. */
     }
   }
+  private bed() {
+    if (!this.score || this.scene === 'quiet' || this.scene === 'end') return 0;
+    return this.scene === 'menu' ? 0.59 : 0.43;
+  }
   level() {
-    if (!this.ctx || !this.output) return;
-    this.output.gain.setTargetAtTime(this.enabled && !this.suspended ? 0.56 : 0, this.ctx.currentTime, 0.018);
+    if (!this.ctx || !this.master || !this.output) return;
+    const now = this.ctx.currentTime;
+    const audible = this.enabled && !this.suspended;
+    if (!audible) this.foley?.stop();
+    this.master.gain.setTargetAtTime(audible ? 0.78 : 0, now, 0.007);
+    this.output.gain.cancelScheduledValues(now);
+    this.output.gain.setTargetAtTime(this.bed(), now, 0.026);
+  }
+  toggleScore() {
+    this.score = !this.score;
+    try {
+      localStorage.setItem(melodyKey, JSON.stringify(this.score));
+    } catch {
+      // Private browsing can block persistence. The current session still works.
+    }
+    this.level();
   }
   set(scene: Scene, stage = 0) {
+    if (scene === 'quiet' || scene === 'menu' || (this.scene === 'end' && scene !== 'end')) {
+      this.foley?.stop();
+      this.lastCue = -1;
+    }
     this.scene = scene;
     this.stage = stage;
     this.next = (this.ctx?.currentTime ?? 0) + 0.05;
     this.step = 0;
+    this.level();
   }
-  tone(hz: number, to: number, duration: number, volume: number, type: OscillatorType | 'bow' = 'sine', wait = 0) {
+  sample(takes: Takes, level: number, options?: Playback) {
+    if (this.enabled && !this.suspended && this.ctx && this.foley?.play(takes, level, options))
+      this.lastCue = this.ctx.currentTime;
+  }
+  /** Yield briefly to a gameplay signal. Only the score is ducked. */
+  accent() {
+    if (!this.ctx || !this.output || !this.enabled || this.suspended || !this.bed()) return;
+    const now = this.ctx.currentTime;
+    const g = this.output.gain;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(this.bed() * 0.38, now, 0.012);
+    g.setTargetAtTime(this.bed(), now + 0.16, 0.14);
+  }
+  tone(
+    hz: number,
+    to: number,
+    duration: number,
+    volume: number,
+    type: OscillatorType | 'bow' = 'sine',
+    wait = 0,
+  ) {
     if (!this.ctx || !this.output || !this.enabled || this.suspended) return;
     const c = this.ctx,
       at = c.currentTime + Math.max(0, wait);
@@ -72,7 +136,11 @@ export class Music {
     voice.frequency.setValueAtTime(hz, at);
     voice.frequency.exponentialRampToValueAtTime(to, at + duration * (bow ? 0.23 : 0.8));
     if (bow) {
-      voice.detune.setValueCurveAtTime(new Float32Array([-13, -4, 0, 7, -7, 5, -5, 8, -5, 4, 0]), at, duration);
+      voice.detune.setValueCurveAtTime(
+        new Float32Array([-13, -4, 0, 7, -7, 5, -5, 8, -5, 4, 0]),
+        at,
+        duration,
+      );
     }
     env.gain.setValueAtTime(0.0001, at);
     env.gain.linearRampToValueAtTime(volume, at + Math.min(duration * 0.25, bow ? 0.059 : 0.009));
@@ -102,7 +170,15 @@ export class Music {
     source.stop(start + duration);
   }
   tick() {
-    if (!this.ctx || !this.enabled || this.suspended || this.scene === 'quiet' || this.scene === 'end') return;
+    if (
+      !this.ctx ||
+      !this.enabled ||
+      !this.score ||
+      this.suspended ||
+      this.scene === 'quiet' ||
+      this.scene === 'end'
+    )
+      return;
     const now = this.ctx.currentTime;
     if (this.next < now - 0.1) this.next = now;
     const play = this.scene === 'run';
@@ -133,72 +209,26 @@ export class Music {
     }
   }
   tap() {
-    this.tone(530, 270, 0.073, 0.1, 'triangle');
-    this.rustle(1900, 570, 0.065, 0.083);
+    // An action with its own feedback (building, trading, etc.) needs no extra click.
+    if (this.ctx && this.ctx.currentTime - this.lastCue > 0.035)
+      this.sample(clips.tile, 0.138, { jitter: 0.063 });
   }
-  effect(name: Effect, value: number) {
-    switch (name) {
-      case 'step':
-        this.rustle(720, 223, 0.1, 0.092);
-        this.tone(93, 42, 0.083, 0.07);
-        break;
-      case 'jump':
-        this.rustle(450, 1170, 0.26, 0.21);
-        this.tone(144, 79, 0.096, 0.135);
-        break;
-      case 'land':
-        this.rustle(924, 142, 0.27, 0.24 * value);
-        this.tone(120, 52, 0.19, 0.22 * value);
-        break;
-      case 'dash':
-        this.rustle(1770, 164, 0.39, 0.36);
-        this.tone(287, 64, 0.22, 0.11, 'triangle');
-        break;
-      case 'attack':
-        this.rustle(590, 2420, 0.18, 0.39);
-        this.rustle(2104, 460, 0.15, 0.22, 0.09);
-        break;
-      case 'clash':
-        this.tone(197, 48, 0.16, 0.33);
-        this.rustle(3580, 508, 0.21, 0.36);
-        this.tone(1479, 1420, 0.3, 0.103, 'triangle');
-        this.tone(2166, 2160, 0.22, 0.063, 'triangle', 0.014);
-        break;
-      case 'wound':
-        this.tone(110, 35, 0.29, 0.34, 'triangle');
-        this.rustle(1167, 80, 0.3, 0.37);
-        break;
-      case 'shot':
-        this.rustle(1643, 121, 0.33, 0.44);
-        this.tone(153, 51, 0.24, 0.19);
-        break;
-      case 'dodge':
-      case 'near':
-        this.rustle(2823, 620, 0.19, 0.185);
-        break;
-      case 'duel':
-        this.tone(165, 74, 0.82, 0.18, 'bow');
-        this.tone(106, 48, 0.52, 0.32);
-        break;
-      case 'cue':
-        this.tone(587, 586, 0.21, 0.12, 'triangle');
-        break;
-      case 'perfect':
-        this.tone(739, 880, 0.16, 0.078, 'triangle', 0.018);
-        break;
-      case 'seal':
-        [587, 880, 1174].forEach((v, i) => this.tone(v, v, 0.39, 0.117, 'sine', 0.061 * i));
-        break;
-      case 'win':
-      case 'loss': {
-        this.set('end');
-        const melody = name === 'win' ? [0, 7, 12, 14, 15, 19] : [3, 2, -2, -5, -12];
-        melody.forEach((n, i) => {
-          this.tone(note(n) * 0.97, note(n), 0.6, 0.149, 'bow', i * 0.174);
-          this.tone(note(n) / 2, note(n) / 2, 0.76, 0.17, 'triangle', i * 0.174);
-        });
-        break;
-      }
-    }
+  chime(rate = 1, level = 0.21, wait = 0) {
+    this.sample(clips.pluck, level, { rate, wait });
+  }
+  flourish(good = true) {
+    this.accent();
+    this.sample(clips.low, 0.35, { rate: good ? 0.89 : 1 });
+    const line = good ? [1, 1.5, 2] : [1.19, 1, 0.75];
+    line.forEach((rate, i) => this.chime(rate, 0.33 - i * 0.035, 0.04 + i * (good ? 0.103 : 0.153)));
+  }
+  finish(won: boolean) {
+    this.foley?.stop();
+    this.set('end');
+    this.sample(clips.skin, 0.41, { rate: won ? 1.02 : 0.79 });
+    this.sample(clips.low, 0.4, { rate: won ? 0.89 : 1, wait: 0.015 });
+    const line = won ? [1, 1.5, 2, 2.24, 2.52, 2] : [1.19, 1, 0.89, 0.75];
+    line.forEach((rate, i) => this.chime(rate, 0.38 - 0.022 * i, 0.05 + i * (won ? 0.126 : 0.212)));
+    this.sample(clips.low, 0.28, { rate: won ? 1.333 : 0.667, wait: won ? 0.685 : 0.72 });
   }
 }

@@ -2,7 +2,7 @@
 
 [Play all six games](https://play.bogosavljevic.me/) · [Crnogorski](../README.md) · [MIT license](../LICENSE)
 
-Six browser games share an illustrated version of Montenegro in 1876. The latest three add a real-time strategy campaign, a six-chapter action adventure and a peaceful year of village life. The games use code-drawn artwork and synthesized sound and were made with OpenAI Codex.
+Six browser games share an illustrated version of Montenegro in 1876. The latest three add a real-time strategy campaign, a six-chapter action adventure and a peaceful year of village life. The games were made with OpenAI Codex. Code draws the artwork and synthesizes the music. The [sound effects](../assets/foley/) mix short clips from Google Lyria 4 with custom sound synthesis.
 
 The games are in Montenegrin. Press **Igraj** to play, **Nastavi** to continue or **Kako igrati** for the controls. You can use a phone in either orientation, a mouse or a keyboard.
 
@@ -36,6 +36,8 @@ This checks TypeScript, runs the simulation tests and builds all six games. Open
 - `play/dist/katun.html`
 
 For a portable collection, run `npm run play:offline` with the `zip` command installed. Open `play/offline/dist/index.html` or copy `play/offline/dist/1876-igre.zip` to another device, extract it and open `index.html`. Use the browser’s Back button to pick a different game.
+
+In the pause menu, turn off **Muzika** to play with effects alone. The speaker button mutes all audio. The browser saves the music preference under `1876-melody` when storage is available.
 
 Each HTML file contains its own scripts, art, fonts, sound and licenses. The PNGs are for link previews. The games work offline, and the external historical references need a connection.
 

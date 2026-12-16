@@ -1,3 +1,4 @@
+import * as clips from '../../src/game/clips.ts';
 import { fieldPaper } from '../../shared/grain.ts';
 import { withinPar } from '../../shared/clock.ts';
 import { get, text, icon, read, store, primary, link, tool, time, Stage } from '../../shared/stage.ts';
@@ -99,15 +100,13 @@ let s: Battle,
   selection: UnitCard = 'band',
   hot: Lane | null = null;
 let drag: { id: number; x: number; y: number; active: boolean; kind: UnitCard } | null = null;
-let soundAt = 0,
-  tip = '',
+let tip = '',
   clearAt = 0,
   skipClick = false;
 function start(fight: Battle) {
   s = fight;
   selection = 'band';
   resetInput();
-  soundAt = 0;
   clearAt = 0;
   tip = '';
   ui.enter();
@@ -142,7 +141,7 @@ function send(n: Lane) {
   const problem = canSend(s, selection, n);
   if (problem) {
     note(problem);
-    ui.sound.pluck(110, 0.07);
+    ui.sound.sample(clips.peg, 0.19, { rate: 0.61 });
     refresh();
     return;
   }
@@ -150,14 +149,19 @@ function send(n: Lane) {
     aid = !hero && full(s, n);
   const moving = hero && !!leader(s);
   dispatch(s, selection, n);
-  ui.sound.drum(0.12);
+  const pan = board.small ? (n ? 0.38 : -0.38) : -0.22;
+  ui.sound.sample(moving ? clips.cloth : clips.knock, 0.28, { pan, jitter: 0.06 });
+  if (selection === 'horse') {
+    ui.sound.sample(clips.hoof1, 0.263, { wait: 0.074, pan });
+    ui.sound.sample(clips.hoof4, 0.245, { wait: 0.148, pan });
+  }
   if (hero) {
-    ui.sound.bell(586, 0.054, 0.07);
+    ui.sound.chime(1.5, 0.21, 0.07);
     selection = 'band';
   }
   if (aid) {
     note('Pojačanje · ' + Math.ceil(s.posts[n].support) + ' s', 1.5);
-    ui.sound.bell(740, 0.06);
+    ui.sound.sample(clips.silver, 0.232, { wait: 0.045 });
   } else if (moving) note('Vuk prelazi na drugi put', 1.3);
   else if (s.deployed === 1) note(hero ? 'Sada pošalji četu' : 'Pošalji i Vuka na put', 2.6);
   else note('Naprijed!', 0.68);
@@ -174,9 +178,9 @@ function shout() {
     return;
   }
   clearAt = 0;
-  ui.sound.drum(0.19);
-  ui.sound.pluck(294, 0.1, 0.04);
-  ui.sound.bell(443, 0.08, 0.15);
+  ui.sound.accent();
+  ui.sound.sample(clips.roll, 0.396, { rate: 1.29 });
+  ui.sound.chime(1.5, 0.25, 0.33);
   ui.save();
   refresh();
 }
@@ -275,19 +279,47 @@ ui.paint = () => {
   refresh();
 };
 ui.music = () => (s.boost ? 1 : s.started ? 0.59 : 0.1);
+const battleClashes = [clips.iron3, clips.iron2, clips.iron1];
 ui.step = (dt) => {
   tick(s, dt);
   if (s.end) {
     result();
     return;
   }
-  if (s.now >= soundAt) {
-    const e = s.fx.find((f) => f.age === 0 && f.type !== 'order');
-    if (e) {
-      if (e.type === 'flag' || e.type === 'breach') ui.sound.bell(e.side === 1 ? 784 : 247, 0.045);
-      else if (e.type === 'clash') ui.sound.rustle(750, 255, 0.115, 0.021);
-      else if (e.type === 'burst' || e.type === 'rush') ui.sound.drum(0.079);
-      soundAt = s.now + 0.126;
+  // Several lanes can change hands in a single tick. Do not let a minor
+  // clash consume the cue for a captured bridge or a breached tower.
+  for (const e of s.fx) {
+    if (e.age !== 0) continue;
+    const pan = board.small ? (e.lane ? 0.39 : -0.39) : (e.at - 50) * 0.008;
+    switch (e.type) {
+      case 'order':
+        // A low, distant answer from the enemy side when a new column arrives.
+        if (e.side === -1) ui.sound.sample(clips.skin, 0.161, { pan, rate: 0.84, gap: 1.1, jitter: 0.08 });
+        break;
+      case 'heal':
+        ui.sound.chime(1.5, 0.165);
+        break;
+      case 'flag':
+        ui.sound.accent();
+        ui.sound.sample(clips.bell, 0.32, { pan, rate: e.side === 1 ? 1.33 : 0.79, gap: 0.24 });
+        break;
+      case 'breach':
+        ui.sound.accent();
+        ui.sound.sample(clips.rumble, 0.42, { pan, gap: 0.36 });
+        break;
+      case 'rush':
+        ui.sound.sample(clips.hoof4, 0.26, { pan, gap: 0.195, jitter: 0.08 });
+        ui.sound.sample(clips.hoof1, 0.25, { pan, wait: 0.077, gap: 0.195, jitter: 0.08 });
+        break;
+      case 'clash':
+        ui.sound.sample(battleClashes, 0.158 * e.size, { pan, gap: 0.118, jitter: 0.15 });
+        break;
+      case 'burst':
+        ui.sound.sample(clips.thump, 0.239, { pan, gap: 0.18, rate: 0.92, jitter: 0.17 });
+        break;
+      case 'fall':
+        ui.sound.sample(clips.cloth, 0.125, { pan, gap: 0.199, rate: 0.88, jitter: 0.13 });
+        break;
     }
   }
 };
@@ -526,7 +558,7 @@ function result() {
   store(key, book);
   store(key + ':battle', null);
   saved = null;
-  ui.sound.flourish(win);
+  ui.sound.finish(win);
   const title = win
     ? main && last
       ? 'Pohod je završen!'

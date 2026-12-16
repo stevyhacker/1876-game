@@ -3,7 +3,7 @@ import { icon, tool } from './art/icons.ts';
 import { illustrate } from './art/notes.ts';
 import { World } from './art/world.ts';
 import { actionKeys, Hud } from './game/hud.ts';
-import { Music } from './game/music.ts';
+import { RunnerSound } from './game/runner-sound.ts';
 import { Records } from './game/records.ts';
 import { Run, Stepper } from './game/simulation.ts';
 import { chapters } from './game/chapters.ts';
@@ -12,7 +12,7 @@ import { bookPanel, helpPanel, mapPanel, pages, pausePanel, resultsPanel } from 
 
 type Panel = 'pause' | 'campaign' | 'help' | 'history' | 'results';
 const records = new Records();
-const music = new Music(records.data.sound);
+const music = new RunnerSound(records.data.sound);
 const app = document.querySelector<HTMLElement>('#app')!;
 const canResume = () => records.next > 0 && records.next < chapters.length;
 app.innerHTML = `
@@ -88,7 +88,7 @@ function closeSheet() {
 function openSheet(type: Panel) {
   stopInput();
   screen = type;
-  if (type === 'pause' && run) sheet.innerHTML = pausePanel(run, music.enabled);
+  if (type === 'pause' && run) sheet.innerHTML = pausePanel(run, music.enabled, music.score);
   if (type === 'campaign') sheet.innerHTML = mapPanel(records, heroic);
   if (type === 'help') sheet.innerHTML = helpPanel();
   if (type === 'history') {
@@ -169,20 +169,22 @@ function changePage(dir: number) {
 
 function activate(action: string) {
   if (!music.ctx && !run) music.set('menu');
-  if (action === 'sound') {
-    music.enabled = !music.enabled;
-    records.data.sound = music.enabled;
-    records.save();
-    music.level();
+  if (action === 'sound' || action === 'score') {
+    if (action === 'score') music.toggleScore();
+    else {
+      music.enabled = !music.enabled;
+      records.data.sound = music.enabled;
+      records.save();
+      music.level();
+    }
     syncTools();
     if (screen === 'pause') {
       openSheet('pause');
-      sheet.querySelector<HTMLElement>('[data-action="sound"]')?.focus();
+      sheet.querySelector<HTMLElement>('[data-action="' + action + '"]')?.focus();
     }
   }
   music.unlock();
-  music.tap();
-  if (action.startsWith('stage-')) return launch(Number(action.slice(6)));
+
   switch (action) {
     case 'fullscreen':
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => syncTools());
@@ -244,7 +246,10 @@ function activate(action: string) {
     case 'page-prev':
       changePage(-1);
       break;
+    default:
+      if (action.startsWith('stage-')) launch(Number(action.slice(6)));
   }
+  music.tap();
 }
 
 app.addEventListener('click', (e) => {

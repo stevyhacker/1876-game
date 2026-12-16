@@ -1,7 +1,7 @@
 import { paper } from '../../src/art/cover.ts';
 import { icon } from '../../src/art/icons.ts';
 import type { SymbolName } from '../../src/art/icons.ts';
-import { Music } from '../../src/game/music.ts';
+import { DefenseSound } from './sound.ts';
 import { pages } from '../../src/panels.ts';
 import { Battle, kinds } from './battle.ts';
 import type { Signal, Order, Post } from './battle.ts';
@@ -19,7 +19,7 @@ function node<T extends HTMLElement = HTMLElement>(sel: string) {
 }
 const app = node('#app');
 const book = new Chronicle();
-const music = new Music(book.data.sound);
+const music = new DefenseSound(book.data.sound);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 paper();
 app.innerHTML = `<section id="cover">${cover()}</section>
@@ -109,7 +109,7 @@ function present(keep = false) {
       html = panels.history(page);
       break;
     case 'pause':
-      html = panels.pause(current()!, music.enabled);
+      html = panels.pause(current()!, music.enabled, music.score);
       break;
     case 'results':
       html = panels.results(current()!, book);
@@ -163,15 +163,13 @@ function launch(stage: number, infinite = false) {
   if (stage > 0 || infinite) controls.notice(infinite ? 'Beskrajna straža' : b.field.aim, 2.8);
 }
 
-const sounds = new Map<Signal, number>();
 function signal(kind: Signal, p: Point, value: number) {
   if (!controls) return;
-  const { b } = controls,
-    now = performance.now();
+  const { b, board } = controls;
   controls.board.event(kind, p, value, b.time);
   if (kind === 'end') {
     book.record(b.stage, b.stars, b.score, b.endless, b.cleared);
-    music.effect(b.mode === 'won' ? 'win' : 'loss', 1);
+    music.finish(b.mode === 'won');
     return;
   }
   if (kind === 'boss') controls.notice('Zaustavi zapovjednika!', 2.2);
@@ -181,57 +179,16 @@ function signal(kind: Signal, p: Point, value: number) {
     const bonus = value > 0 ? ' · +' + value + ' zlata' : '';
     controls.notice('Talas ' + b.wave + ' · ' + nextWave(b.stage, b.wave - 1).title + bonus, 1.7);
   }
-  const gap = kind === 'ring' ? 390 : kind === 'fall' ? 240 : kind === 'hit' || kind === 'swing' ? 130 : 70;
-  if (now - (sounds.get(kind) ?? -1000) < gap || muted()) return;
-  sounds.set(kind, now);
-  switch (kind) {
-    case 'start':
-    case 'boss':
-      music.tone(147, 151, 0.41, 0.1, 'bow');
-      music.tone(221, 220, 0.4, 0.075, 'bow', 0.14);
-      break;
-    case 'order':
-      music.tone(444, 586, 0.16, 0.05, 'triangle');
-      break;
-    case 'hit':
-      music.rustle(1400, 420, 0.075, 0.049);
-      break;
-    case 'swing':
-      music.rustle(2350, 390, 0.12, 0.045);
-      music.tone(104, 62, 0.13, 0.04);
-      break;
-    case 'boom':
-      music.tone(146, 42, 0.27, 0.13);
-      music.rustle(1020, 52, 0.23, 0.19);
-      break;
-    case 'build':
-    case 'upgrade':
-      music.tone(273, 63, 0.17, 0.145);
-      music.rustle(460, 152, 0.125, 0.14);
-      music.tone(588, 588, 0.16, 0.055, 'triangle', 0.1);
-      if (kind === 'upgrade') music.tone(880, 880, 0.26, 0.07, 'triangle', 0.18);
-      break;
-    case 'fall':
-    case 'sell':
-      music.tone(975, 1120, 0.085, 0.022);
-      break;
-    case 'ring':
-      music.tone(588, 581, 0.57, 0.046);
-      music.tone(1191, 1179, 0.42, 0.02);
-      break;
-    case 'alert':
-      music.effect('wound', 1);
-      break;
-    case 'ready':
-      music.tone(736, 881, 0.15, 0.043, 'triangle');
-      break;
+  if (!muted()) {
+    // Project through the same transform as the board, including portrait rotation.
+    const pan = (board.a.screen(p).x / Math.max(1, board.a.width) - 0.5) * 0.85;
+    music.signal(kind, pan, value);
   }
 }
 
 function execute(action: string, el?: HTMLElement) {
   const b = current();
   music.unlock();
-  if (action !== 'sound') music.tap();
   switch (action) {
     case 'play':
       if (book.cleared) {
@@ -243,6 +200,10 @@ function execute(action: string, el?: HTMLElement) {
       if (document.fullscreenElement) void document.exitFullscreen().catch(syncTools);
       else if (document.fullscreenEnabled) void document.documentElement.requestFullscreen().catch(syncTools);
       break;
+    case 'score':
+      music.toggleScore();
+      if (active() === 'pause') present(true);
+      break;
     case 'sound':
       book.data.sound = music.enabled = !music.enabled;
       book.save();
@@ -250,7 +211,6 @@ function execute(action: string, el?: HTMLElement) {
       music.level();
       syncTools();
       if (active() === 'pause') present(true);
-      if (music.enabled) music.tap();
       break;
     case 'stage':
       launch(Number(el?.dataset.stage), endless);
@@ -265,8 +225,8 @@ function execute(action: string, el?: HTMLElement) {
       break;
     case 'grant':
       if (book.grant(el!.dataset.trait as Trait)) {
-        music.effect('seal', 1);
         present(true);
+        music.flourish();
       }
       break;
     case 'reset':
@@ -315,6 +275,7 @@ function execute(action: string, el?: HTMLElement) {
       if (!active()) controls?.act(action, el);
       break;
   }
+  music.tap();
 }
 
 interface Drag {

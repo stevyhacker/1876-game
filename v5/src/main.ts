@@ -1,3 +1,4 @@
+import * as clips from '../../src/game/clips.ts';
 import { fieldPaper } from '../../shared/grain.ts';
 import { withinPar } from '../../shared/clock.ts';
 import { Stage, primary, icon, tool, link, get, read, store, text, time } from '../../shared/stage.ts';
@@ -108,8 +109,7 @@ let b: Basin,
 const down = new Set<string>();
 let rush = false,
   shout = false,
-  used = false,
-  muted = 0;
+  used = false;
 const stepChoice = (m: Mode) => (m === 'daily' ? calendar() : crypto.getRandomValues(new Uint32Array(1))[0]);
 const badges = () =>
   Object.keys(s.rank)
@@ -122,7 +122,6 @@ function start(run: Run) {
   press = null;
   rush = shout = false;
   down.clear();
-  muted = 0;
   perks.innerHTML = badges();
   ui.game.classList.toggle('on-route', !!s.quest);
   task.hidden = !s.quest;
@@ -501,7 +500,7 @@ function finishMission() {
   store(key, diary);
   store(missionKey, null);
   saved = null;
-  ui.sound.flourish(won);
+  ui.sound.finish(won);
   const failure =
     s.hp <= 0 ? 'Vuk je pao' : a.mission === 'defend' ? 'Barjak je pao' : 'Karavan je izgubljen';
   ui.sheet(
@@ -585,7 +584,7 @@ function end() {
   store(key, diary);
   store(challengeKey, null);
   challenge = null;
-  ui.sound.flourish(won);
+  ui.sound.finish(won);
   ui.sheet(
     'Talas ' + s.step + ' · ' + time(s.now),
     won ? 'Svanulo je!' : 'Vuk je pao',
@@ -692,36 +691,70 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat && ui.running && ui.dialog.open && s.draft.length && s.draft[+e.key - 1])
     pick(s.draft[+e.key - 1]);
 });
+const steps = [clips.step3, clips.step1, clips.step4, clips.step2];
+const strikes = [clips.iron1, clips.iron2, clips.iron3];
 ui.step = (dt) => {
+  const travel = s.hero.travel;
   update(s, { ...vector(), dash: rush, call: shout }, dt);
   rush = shout = false;
+  const a = ui.sound;
+  // Two contacts for each 95-unit run cycle used by the character animation.
+  if (!s.dash && Math.floor(s.hero.travel / 47.5) > Math.floor(travel / 47.5))
+    a.sample(steps, 0.126, { gap: 0.115, jitter: 0.095, rate: 1.12 });
   for (const cue of new Set(s.events)) {
-    const a = ui.sound;
-    if (cue === 'goal') {
-      a.bell(587);
-      a.bell(880, 0.05, 0.11);
-    }
-    if (cue === 'seal') a.flourish();
-    if (cue === 'cut') a.rustle(1310, 276, 0.14, 0.047);
-    if (cue === 'hit') a.drum(0.19);
-    if (cue === 'dash') a.rustle(370, 1550, 0.24, 0.097);
-    if (cue === 'wave' || cue === 'call' || cue === 'boss') a.flourish(cue !== 'boss');
-    if (cue === 'loot' && s.now > muted) {
-      a.bell(680 * 2 ** ((s.xp % 8) / 12), 0.016);
-      muted = s.now + 0.12;
-    }
-    if (cue === 'heart') a.bell(880);
-    if (cue === 'hawk') a.tone(1800, 850, 0.18, 0.018);
-    if (cue === 'thunder') {
-      a.rustle(117, 45, 0.33, 0.22);
-      a.drum(0.08);
+    switch (cue) {
+      case 'goal':
+        a.accent();
+        a.chime(1.5, 0.3);
+        a.chime(2, 0.25, 0.116);
+        break;
+      case 'seal':
+        a.sample(clips.coin, 0.23);
+        a.flourish();
+        break;
+      case 'cut':
+        a.sample(clips.swing, 0.191, { pan: s.hero.face * 0.18, jitter: 0.12, gap: 0.092 });
+        a.sample(strikes, 0.147, { pan: s.hero.face * 0.18, wait: 0.061, jitter: 0.151, gap: 0.136 });
+        break;
+      case 'hit':
+        a.accent();
+        a.sample(clips.thump, 0.326, { rate: 0.82, jitter: 0.07, gap: 0.168 });
+        break;
+      case 'dash':
+        a.sample(clips.cloth, 0.35, { rate: 1.05, pan: 0.32 * Math.cos(s.dashAngle) });
+        break;
+      case 'wave':
+        a.sample(clips.skin, 0.34, { gap: 0.48 });
+        break;
+      case 'call':
+        a.accent();
+        a.sample(clips.roll, 0.37, { rate: 1.29 });
+        a.chime(1.5, 0.21, 0.21);
+        break;
+      case 'boss':
+        a.accent();
+        a.sample(clips.bell, 0.43, { rate: 0.68, gap: 0.55 });
+        break;
+      case 'loot':
+        a.sample(clips.silver, 0.102, { rate: [1, 1.12, 1.334, 1.498][s.xp % 4], gap: 0.132 });
+        break;
+      case 'heart':
+        a.chime(1.333, 0.167);
+        a.chime(2, 0.145, 0.09);
+        break;
+      case 'hawk':
+        a.sample(clips.hawk, 0.137, { pan: 0.3, jitter: 0.117, gap: 0.8 });
+        break;
+      case 'thunder':
+        a.sample(clips.rumble, 0.36, { jitter: 0.093, gap: 0.32 });
+        break;
     }
   }
   s.events.length = 0;
   if (s.end) end();
   else if (s.draft.length) {
-    ui.sound.bell(520);
     offer();
+    ui.sound.sample(clips.silver, 0.245, { rate: 1.336 });
   }
 };
 ui.paint = (dt) => {
