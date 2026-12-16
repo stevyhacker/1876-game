@@ -1,3 +1,4 @@
+import soundtrack from '../../assets/music/odbrana.mp3?inline';
 import { paper } from '../../src/art/cover.ts';
 import { icon } from '../../src/art/icons.ts';
 import type { SymbolName } from '../../src/art/icons.ts';
@@ -19,7 +20,7 @@ function node<T extends HTMLElement = HTMLElement>(sel: string) {
 }
 const app = node('#app');
 const book = new Chronicle();
-const music = new DefenseSound(book.data.sound);
+const music = new DefenseSound(book.data.sound, soundtrack);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 paper();
 app.innerHTML = `<section id="cover">${cover()}</section>
@@ -75,10 +76,7 @@ function layout() {
   else front.resize(app.clientWidth, app.clientHeight);
 }
 function scene() {
-  music.set(
-    active() ? (active() === 'results' ? 'end' : 'quiet') : controls ? 'run' : 'menu',
-    controls?.b.stage ?? 0,
-  );
+  music.set(active() ? (active() === 'results' ? 'end' : 'quiet') : controls ? 'run' : 'menu');
 }
 function closeSheets() {
   stack = [];
@@ -424,7 +422,6 @@ function frame(now: number) {
   const dt = Math.min(0.11, Math.max(0, (now - stamp) / 1000));
   stamp = now;
   if (document.hidden) return;
-  music.tick();
   if (active()) return;
   if (!controls) {
     posterTime += dt;

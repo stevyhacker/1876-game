@@ -1,7 +1,7 @@
 import { Cover, paper } from '../src/art/cover.ts';
 import eagle from '../src/art/eagle.svg?raw';
 import { icon, primary, tool, type SymbolName } from '../src/art/icons.ts';
-import { Sound } from './sound.ts';
+import { Music } from '../src/game/music.ts';
 
 export { icon, primary, tool };
 export const get = <T extends HTMLElement = HTMLElement>(selector: string, el: ParentNode = document) =>
@@ -74,7 +74,7 @@ export class Stage {
   game: HTMLElement;
   cover: Cover;
   dialog: HTMLDialogElement;
-  sound: Sound;
+  sound: Music;
   low = matchMedia('(prefers-reduced-motion: reduce)').matches;
   running = false;
   speed = 1;
@@ -86,7 +86,7 @@ export class Stage {
   last = 0;
   private back: () => void = () => {};
   private free = false;
-  constructor(edition: number, html: string, content: string, Frame: typeof Cover = Cover) {
+  constructor(edition: number, html: string, content: string, song: string, Frame: typeof Cover = Cover) {
     this.app.className = 'edition e' + edition;
     this.app.innerHTML =
       '<section id="cover">' +
@@ -97,7 +97,7 @@ export class Stage {
     this.cover = new Frame(get('#cover'));
     this.game = get('#game');
     this.dialog = get('dialog');
-    this.sound = new Sound(edition, read('1876-effects', true));
+    this.sound = new Music(read('1876-effects', true), song);
     this.sync();
     this.dialog.oncancel = (e) => {
       e.preventDefault();
@@ -287,7 +287,6 @@ export class Stage {
   layout: () => void = () => {};
   step: (dt: number) => void = () => {};
   paint: (dt: number) => void = () => {};
-  music: () => number = () => 0;
   save: () => void = () => {};
   frame = (now: number) => {
     const dt = this.last ? Math.min(0.105, Math.max(0, (now - this.last) / 1000)) : 0;
@@ -306,7 +305,6 @@ export class Stage {
           this.snap = 0;
           this.save();
         }
-        if (!this.dialog.open) this.sound.play(this.music());
       } else if (!this.low) this.cover.paint(this.clock);
     }
     requestAnimationFrame(this.frame);

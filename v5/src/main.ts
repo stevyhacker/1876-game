@@ -1,3 +1,4 @@
+import soundtrack from '../../assets/music/posljednji-junak.mp3?inline';
 import * as clips from '../../src/game/clips.ts';
 import { fieldPaper } from '../../shared/grain.ts';
 import { withinPar } from '../../shared/clock.ts';
@@ -84,7 +85,7 @@ const fight =
   skill('call', icon('flag'), 'Poklič', 'E') +
   skill('dash', icon('dash'), 'Juriš', '␣') +
   '</div>';
-const ui = new Stage(5, menu, fight, Dusk);
+const ui = new Stage(5, menu, fight, soundtrack, Dusk);
 const task = get('.task'),
   instruction = get('.task span'),
   arena = get('#arena'),
@@ -761,7 +762,6 @@ ui.paint = (dt) => {
   paint(b, s, dt, ui.low);
   refresh();
 };
-ui.music = () => Math.min(1, s.step * 0.12 + s.enemies.length / 160);
 ui.save = () => {
   if (s?.end) return;
   if (s.quest) saved = s;

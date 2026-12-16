@@ -43,7 +43,7 @@ npm ci
 npm run v2:verify
 ```
 
-Za razvoj pokreni `npm run dev` i otvori putanju `/v2/`. Gotova igra u `v2/dist/index.html` radi i bez mreže. Koristi zajedničke crteže, slova i muziku iz prve igre. Teren, građevine, konjica i pokreti nastaju iz koda. Statička slika `v2/public/odbrana.png` služi za dijeljenje veze.
+Za razvoj pokreni `npm run dev` i otvori putanju `/v2/`. Gotova igra u `v2/dist/index.html` radi i bez mreže. S prvom igrom dijeli dio crteža i slova. Muzička tema Odbrane je [Straža nad klancem](../assets/music/odbrana.mp3). Teren, građevine, konjica i pokreti nastaju iz koda. Statička slika `v2/public/odbrana.png` služi za dijeljenje veze.
 
 Sljedeće provjere pokreću pregledač na udaljenom računaru ili u CI okruženju. Potrebni su Chrome i Playwright. Za sliku za dijeljenje potreban je i `pngquant`.
 

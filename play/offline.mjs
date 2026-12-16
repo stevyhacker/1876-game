@@ -1,7 +1,8 @@
 // Generate a portable library without touching the redirects on the play domain.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile, copyFile, rename, rm, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { notices } from '../scripts/notices.mjs';
 import { editions } from './editions.mjs';
@@ -59,17 +60,23 @@ await mkdir(out, { recursive: true });
 await writeFile(out + 'index.html', gallery);
 const files = editions.flatMap(({ slug }) => [slug + '.html', slug + '.png']);
 await Promise.all(files.map((file) => copyFile('dist/' + file, out + file)));
-const archive = execFileSync('zip', ['-Xq', '-', 'index.html', ...files], {
-  cwd: out,
-  maxBuffer: 16 * 1024 * 1024,
-});
-await writeFile(out + '1876-igre.zip', archive);
+// Write a fresh archive on disk. The embedded songs push the collection
+// past the old stdout buffer, and updating an existing ZIP can keep stale files.
+const archive = out + '1876-igre.zip';
+const temp = '1876-' + randomUUID() + '.zip';
+try {
+  execFileSync('zip', ['-Xq', temp, 'index.html', ...files], { cwd: out });
+  await rename(out + temp, archive);
+} finally {
+  await rm(out + temp, { force: true });
+}
+const { size } = await stat(archive);
 console.log(
   'play/' +
     out +
     'index.html · ' +
     editions.length +
     ' igara · 1876-igre.zip · ' +
-    (archive.length / 1048576).toFixed(2) +
+    (size / 1048576).toFixed(2) +
     ' MiB',
 );

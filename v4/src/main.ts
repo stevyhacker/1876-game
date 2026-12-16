@@ -1,3 +1,4 @@
+import soundtrack from '../../assets/music/vojvoda.mp3?inline';
 import * as clips from '../../src/game/clips.ts';
 import { fieldPaper } from '../../shared/grain.ts';
 import { withinPar } from '../../shared/clock.ts';
@@ -76,7 +77,7 @@ const field =
   '<button data-action="rally" class="rally" aria-label="Poklič"><span>' +
   good('flag') +
   '<em></em></span><b>Poklič</b><kbd>␣</kbd></button></div></div>';
-const ui = new Stage(4, menu, field, Commander);
+const ui = new Stage(4, menu, field, soundtrack, Commander);
 const held = get('.held'),
   deck = get('.deck'),
   bar = get('.command'),
@@ -278,7 +279,6 @@ ui.paint = () => {
   draw(board, s, ui.clock, hot, ui.low);
   refresh();
 };
-ui.music = () => (s.boost ? 1 : s.started ? 0.59 : 0.1);
 const battleClashes = [clips.iron3, clips.iron2, clips.iron1];
 ui.step = (dt) => {
   tick(s, dt);

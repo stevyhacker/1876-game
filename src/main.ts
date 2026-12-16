@@ -1,3 +1,4 @@
+import soundtrack from '../assets/music/vucji-do.mp3?inline';
 import { Cover, coverMenu, paper } from './art/cover.ts';
 import { icon, tool } from './art/icons.ts';
 import { illustrate } from './art/notes.ts';
@@ -12,7 +13,7 @@ import { bookPanel, helpPanel, mapPanel, pages, pausePanel, resultsPanel } from 
 
 type Panel = 'pause' | 'campaign' | 'help' | 'history' | 'results';
 const records = new Records();
-const music = new RunnerSound(records.data.sound);
+const music = new RunnerSound(records.data.sound, soundtrack);
 const app = document.querySelector<HTMLElement>('#app')!;
 const canResume = () => records.next > 0 && records.next < chapters.length;
 app.innerHTML = `
@@ -137,7 +138,7 @@ function launch(stage: number, harder = heroic) {
   );
   hud.begin(run);
   world.draw(run, 1, 0);
-  music.set('run', stage);
+  music.set('run');
   lastTime = performance.now();
 }
 function pause() {
@@ -148,7 +149,7 @@ function pause() {
 function resume() {
   if (!run || run.state !== 'playing') return;
   closeSheet();
-  music.set('run', run.stage);
+  music.set('run');
   lastTime = performance.now();
   (document.activeElement as HTMLElement)?.blur();
 }
@@ -350,7 +351,6 @@ function loop(now: number) {
   if (frozen) return;
   const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.1));
   lastTime = now;
-  music.tick();
   if (screen) return;
   if (run) {
     const alpha = stepper.tick(run, dt);

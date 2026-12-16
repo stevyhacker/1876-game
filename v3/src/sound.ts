@@ -11,11 +11,11 @@ export class Sound extends Music {
   previous = 0;
   count = 4;
   warned = false;
-  start(index: number) {
+  start() {
     this.previous = 0;
     this.count = 4;
     this.warned = false;
-    this.set('quiet', index);
+    this.set('run');
   }
   gallop(race: Race, ready: boolean, dt: number) {
     const p = race.player;
@@ -52,7 +52,7 @@ export class Sound extends Music {
   event(cue: Cue, g: Race) {
     switch (cue) {
       case 'start':
-        this.set('run', g.index);
+        this.accent();
         this.sample(s.bell, 0.334, { rate: 1.42 });
         this.sample(s.skin, 0.28);
         break;

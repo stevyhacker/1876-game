@@ -2,7 +2,7 @@
 
 [**Igraj svih šest igara**](https://play.bogosavljevic.me/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
 
-Šest igara na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas. Web Audio svira originalnu muziku i pušta kratke [zvučne efekte](assets/foley/) napravljene uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
+Šest igara na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas. Svaka igra ima svoju [instrumentalnu temu](assets/music/) nadahnutu crnogorskom muzičkom tradicijom. Muzika i dio [zvučnih efekata](assets/foley/) nastali su uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
 
 ## Nova izdanja
 
@@ -90,7 +90,7 @@ Na naslovnoj strani otvori **Zapisi** ili izaberi **Zapis** na kraju poglavlja. 
 
 - U [src/art](src/art) nalaze se ručno nacrtane SVG putanje, slojevi pejzaža, likovi, platno barjaka, čestice i ilustracije. Canvas 2D crta prizor i čuva samo potrebne djelove terena.
 - [Simulacija](src/game/simulation.ts) koristi korake od 1/120 sekunde i interpolira položaj između kadrova. Pri punom skoku gravitacija iznosi 9,81 m/s². Kraći dodir skraćuje uspon. [Animacija](src/game/pose.ts) računa položaje zglobova, oslonac stopala, nagib i doskok. [Poglavlja](src/game/chapters.ts) određuju ritam susreta.
-- [Web Audio](src/game/music.ts) sintetizuje originalnu muziku u taktu 7/8. [Zvučni efekti](src/game/runner-sound.ts) prate korake, skok i doskok. Zvuk se pokreće prvim korisničkim unosom.
+- [Glas s kamena](assets/music/vucji-do.mp3) je tema igre Vučji do. [Mikser](src/game/music.ts) je nakratko stišava kad se oglasi važan znak. [Zvučni efekti](src/game/runner-sound.ts) prate korake, skok i doskok. Zvuk se pokreće prvim korisničkim unosom.
 - [Skripta za izradu](scripts/build.mjs) pakuje igru bez spoljnih biblioteka u toku igranja. Vollkorn i Source Sans 3 stižu iz paketa Fontsource. Licence SIL OFL su u izlaznom HTML fajlu.
 
 ## Dijeljenje igre

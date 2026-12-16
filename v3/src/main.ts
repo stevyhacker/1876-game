@@ -1,3 +1,4 @@
+import soundtrack from '../../assets/music/galop.mp3?inline';
 import { paper } from '../../src/art/cover.ts';
 import { icon } from '../../src/art/icons.ts';
 import { pages } from '../../src/panels.ts';
@@ -14,7 +15,7 @@ import type { Panel } from './panels.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 const store = new Records();
-const audio = new Sound(store.data.sound);
+const audio = new Sound(store.data.sound, soundtrack);
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 paper();
 root.innerHTML = `<section id="cover">${coverMenu(store.data.mount)}</section>
@@ -63,7 +64,7 @@ function layout() {
 function sound() {
   if (active()) audio.set(active() === 'results' ? 'end' : 'quiet');
   else if (!run) audio.set('menu');
-  else audio.set(run.game.phase === 'race' ? 'run' : 'quiet', run.game.index);
+  else audio.set(run.game.phase === 'finish' ? 'end' : 'run');
 }
 function close() {
   stack.length = 0;
@@ -145,7 +146,7 @@ function start(index: number, solo = false) {
   run = { game, hud, scene };
   after = 0;
   bank = 0;
-  audio.start(index);
+  audio.start();
   tools();
   scene.draw(0);
   last = performance.now();
@@ -330,7 +331,6 @@ function frame(now: number) {
   const dt = clampDelta((now - last) / 1000);
   last = now;
   if (document.hidden) return;
-  audio.tick();
   if (active()) return;
   if (!run) {
     if (!motion.matches && now - coverPaint > 26) {

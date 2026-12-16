@@ -1,6 +1,6 @@
 # Zvučni efekti · 1876
 
-Google Lyria 4 je na osnovu tekstualnih opisa napravila šest zvučnih zapisa s udarcima po drvetu, šljunkom, metalom, zvonima, žicama i ritmom kopita. Kratki djelovi tih zapisa su izdvojeni, filtrirani, podešeni po visini tona i spojeni sa sintetizovanim zvucima. Šum tkanine, voda i glas ptice imaju dodatne slojeve generisane kodom. Muzika u igrama i dalje nastaje u pregledaču.
+Google Lyria 4 je na osnovu tekstualnih opisa napravila šest zvučnih zapisa s udarcima po drvetu, šljunkom, metalom, zvonima, žicama i ritmom kopita. Kratki djelovi tih zapisa su izdvojeni, filtrirani, podešeni po visini tona i spojeni sa sintetizovanim zvucima. Šum tkanine, voda i glas ptice imaju dodatne slojeve generisane kodom. Svaka igra ima i svoju [muzičku temu](../music/).
 
 Svaka igra sadrži samo zapise koje koristi. [Mikser](../../src/game/foley.ts) čita zvuk iz samog HTML fajla i čuva ga u memoriji nakon prvog korišćenja. Igranje i izrada igre ne zahtijevaju ključ za API ni pristup servisu za generisanje zvuka.
 

@@ -1,3 +1,4 @@
+import soundtrack from '../../assets/music/katun.mp3?inline';
 import * as clips from '../../src/game/clips.ts';
 import { Stage, get, read, store, tool, text, link, icon, primary } from '../../shared/stage.ts';
 import { Pasture, menu } from './cover.ts';
@@ -80,7 +81,7 @@ const scene =
   '<div class="place-order" hidden><b></b>' +
   link('cancel', 'Odustani', 'close') +
   '</div></div><div class="curtain" hidden><b></b><span></span></div>';
-const ui = new Stage(6, menu, scene, Pasture);
+const ui = new Stage(6, menu, scene, soundtrack, Pasture);
 const top = get('.village-top'),
   foot = get('.village-bottom'),
   lots = get('.lots'),

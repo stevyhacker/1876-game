@@ -20,6 +20,10 @@ for (const { dir, slug, card: file = slug + '.png' } of editions) {
   const oldBase = 'https://' + name + '.stevyhacker.workers.dev/';
   const source = await readFile(dir + '/dist/index.html', 'utf8');
   assert.ok(source.includes(license), 'Missing MIT notice in ' + slug);
+  const song = await readFile('../assets/music/' + slug + '.mp3', 'base64');
+  const prefix = 'data:audio/mpeg;base64,';
+  assert.equal(source.indexOf(prefix), source.lastIndexOf(prefix), 'More than one soundtrack in ' + slug);
+  assert.ok(source.includes(prefix + song), 'Wrong soundtrack in ' + slug);
   assert.equal(source.match(/This Font Software is licensed under the SIL Open Font License/g)?.length, 2);
   const card = await readFile(dir + '/dist/' + file);
   const url = origin + '/' + slug;
