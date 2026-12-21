@@ -95,7 +95,7 @@ Na naslovnoj strani otvori **Zapisi** ili izaberi **Zapis** na kraju poglavlja. 
 
 ## Dijeljenje igre
 
-Open Graph i X koriste [naslovnu ilustraciju](public/vucji-do-1876.png) veličine 1200 × 630 piksela. `npm run build` kopira sliku u `dist` pored samostalnog HTML fajla. Za objavu oba fajla koristi `cf deploy dist`. Ako mijenjaš javnu adresu, uskladi i adrese u [zaglavlju stranice](index.html).
+Open Graph i X koriste [naslovnu ilustraciju](public/vucji-do-1876.png) veličine 1200 × 630 piksela. `npm run build` kopira sliku u `dist` pored samostalnog HTML fajla. Za objavu na prvobitnoj adresi koristi `npm run deploy`. Ako mijenjaš javnu adresu, uskladi i adrese u [zaglavlju stranice](index.html).
 
 Poslije izmjena naslovne ilustracije pokreni `npm run build:card` na udaljenoj Linux mašini s instaliranim Google Chromeom i alatom `pngquant`. [Skripta](scripts/share-card.mjs) ponovo crta naslovnu stranu bez dugmadi i čuva PNG za dijeljenje.
 

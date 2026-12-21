@@ -21,6 +21,14 @@ Sve naredbe se pokreću iz korijena repozitorijuma. Poslije `npm ci` koristi `np
 
 Za provjeru paketa uz Cloudflare CLI koristi `npm run play:deploy -- --dry-run`. Skripta provjerava ime Workera, domen i sadržaj fajlova prije objave. `npm run play:deploy` objavljuje samo zbirku na domenu iz [konfiguracije](cloudflare.config.ts).
 
+## Analitika veb izdanja
+
+Skripte za objavu zbirke i prva tri zasebna izdanja dodaju [Umami](https://stevan.bogosavljevic.me/site-analytics.js) samo u kopiju za Cloudflare. Fajlovi u `dist/` i ZIP za igranje bez interneta ostaju bez analitike.
+
+Umami bilježi otvaranje stranice i prvi ulazak u igru po učitavanju (`game_start`). Oznaka igre je ista na obje adrese. Rezultati i sačuvane pozicije ostaju u pregledaču.
+
+[Katun 3D](https://katun.bogosavljevic.me/) ima zaseban projekat. U njegovom direktorijumu poslije `npm run verify` pokreni `node /putanja/do/1876-game/play/katun-3d.mjs`, pa `node publish.mjs --dry-run` i `npm run deploy`.
+
 ## Zbirka za igranje bez interneta
 
 Pokreni `npm run play:offline` uz instaliranu naredbu `zip`. Otvori `play/offline/dist/index.html` ili prenesi i raspakuj `play/offline/dist/1876-igre.zip` na drugom uređaju. Pregledač učitava svih šest igara i ilustracije s diska. Za povratak iz igre na spisak upotrijebi strelicu za povratak u pregledaču.

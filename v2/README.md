@@ -60,4 +60,4 @@ Promjenljiva `GAME_URL` usmjerava provjere `v2:browser` i `v2:journey` na objavl
 
 ## Odvojena objava
 
-`npm run v2:deploy -- --dry-run` provjerava da je Cloudflare odabrao `odbrana-1876` i da su obje datoteke iste kao u `v2/dist`. Za objavu se koristi `npm run v2:deploy`. Skripta poziva `cf` iz direktorijuma `v2`. Prva igra ima zasebnu putanju `dist` i Worker `vucji-do-1876`.
+`npm run v2:deploy -- --dry-run` provjerava da je Cloudflare odabrao `odbrana-1876` i da obje datoteke odgovaraju pripremljenom veb izdanju. Za objavu se koristi `npm run v2:deploy`. Skripta poziva `cf` iz direktorijuma `v2`. Prva igra ima zasebnu putanju `dist` i Worker `vucji-do-1876`.
