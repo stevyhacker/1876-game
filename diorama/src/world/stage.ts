@@ -23,8 +23,11 @@ import { clamp, Carve, type V } from './carve.ts';
 import { vertex, canopy, fragment, screenVertex, blur, finish } from './shaders.ts';
 import { surface, softwareWebGL } from '../device.ts';
 import { patina } from './surfaces.ts';
+import { RenderBudget } from './resolution.ts';
+import { Trails } from './trails.ts';
 import { noise } from './noise.ts';
 import { foliage, shadowVertex, shadowFragment } from './foliage.ts';
+import type { Brook } from './brook.ts';
 import { Plumes } from './particles.ts';
 
 type Builder = (g: Carve) => void;
@@ -128,6 +131,8 @@ export class World {
     image: this.image.texture,
     depthMap: this.image.depthTexture,
     bodies: this.silhouettes.depthTexture,
+    fighters: this.silhouettes.texture,
+    watch: [new Vector2(), new Vector2()],
     glow: this.bloom.texture,
     grain: this.grain,
     delta: new Vector2(1, 1),
@@ -136,12 +141,14 @@ export class World {
     portrait: 0,
     veil: 0,
     hurt: 0,
-    film: 0.014,
+    film: 0.006,
     scale: 1,
+    upscale: 0,
   });
   private sky = style(background, { haze: new Vector3(), dark: 0 });
   private background = new Mesh(this.quad.geometry, this.sky);
   private scenery = new Scene();
+  readonly trails = new Trails();
   readonly shadow = new Plumes(false, 1);
   readonly dust = new Plumes(false, 2);
   readonly sparks = new Plumes(true, 3);
@@ -151,9 +158,7 @@ export class World {
   private ground?: CanvasTexture;
   private key: unknown;
   private dirty = true;
-  private pixel = 1;
-  private slow = 0;
-  private frames = 0;
+  private budget!: RenderBudget;
   private available = true;
   private sun = new Vector3();
   private lens = new Vector3();
@@ -175,7 +180,6 @@ export class World {
     haze: this.haze,
     eye: this.lens,
     focus: this.focus,
-    watch: this.watch,
     fires: this.fires,
     slab: new Vector4(),
     foliage: this.foliage,
@@ -212,13 +216,14 @@ export class World {
   scale = 1;
   w = 0;
   h = 0;
+  brook?: Brook;
   time = 0;
   hurt = 0;
   groundY: Height = () => 0;
   private settingsNow: Atmosphere = { night: 0 };
   private configureQuality() {
     this.software = softwareWebGL(this.gl.getContext());
-    this.pixel = this.software ? 0.82 : Math.min(1.5, window.devicePixelRatio || 1);
+    this.budget = new RenderBudget(this.software);
     if (this.software) this.shade.setSize(1536, 1536);
     for (const map of [this.shade, this.cast]) {
       const depth = map.depthTexture!;
@@ -242,6 +247,7 @@ export class World {
       this.scenery,
       this.actors,
       this.shadow.mesh,
+      this.trails.mesh,
       this.dust.mesh,
       this.sparks.mesh,
       this.background,
@@ -304,7 +310,7 @@ export class World {
   private resize(w: number, h: number) {
     this.w = w;
     this.h = h;
-    const pixel = Math.min(this.pixel, Math.sqrt((this.software ? 950000 : 4120000) / (w * h)));
+    const pixel = this.budget.scale(w, h, window.devicePixelRatio);
     const pw = Math.max(2, Math.round(w * pixel)),
       ph = Math.max(2, Math.round(h * pixel));
     if (this.image.width === pw && this.image.height === ph) return;
@@ -316,16 +322,17 @@ export class World {
     this.bloom.setSize(smallW, smallH);
     this.small.setSize(smallW, smallH);
     this.post.uniforms.delta.value.set(1 / pw, 1 / ph);
+    this.post.uniforms.upscale.value = clamp((1 - pw / w) * 2.1);
   }
   private setLight(a: Atmosphere) {
     const u = this.settings,
       k = clamp(a.night),
       night = (x: V, z: V) => new Vector3(...x).lerp(new Vector3(...z), k);
     this.sun.fromArray(a.sun ?? [0.73, 1, -0.54]).normalize();
-    u.sky.value.copy(night([0.25, 0.292, 0.347], [0.092, 0.121, 0.154]));
-    u.bounce.value.copy(night([0.18, 0.13, 0.094], [0.061, 0.046, 0.049]));
-    u.sunlight.value.copy(night([1.18, 0.957, 0.692], [0.422, 0.521, 0.699]));
-    this.haze.copy(night([0.765, 0.678, 0.554], [0.25, 0.305, 0.35]));
+    u.sky.value.copy(night([0.208, 0.325, 0.535], [0.09, 0.153, 0.315]));
+    u.bounce.value.copy(night([0.221, 0.156, 0.181], [0.105, 0.081, 0.126]));
+    u.sunlight.value.copy(night([1.34, 1.039, 0.698], [0.4, 0.579, 0.945]));
+    this.haze.copy(night([0.81, 0.813, 0.872], [0.239, 0.355, 0.562]));
     this.sky.uniforms.haze.value = this.haze;
     this.sky.uniforms.dark.value = k;
     u.dark.value = k;
@@ -423,6 +430,8 @@ export class World {
   }
   start(t: number, x: number, y: number, z: number, scale: number, pitch: number, low = false) {
     this.time = t;
+    this.brook = undefined;
+    this.trails.clear();
     this.hurt = 0;
     this.settings.t.value = t;
     this.post.uniforms.time.value = t;
@@ -456,10 +465,12 @@ export class World {
     const tilt = this.lens.z / this.lens.y;
     // Walk a ray to the height surface. A Newton correction keeps picking
     // accurate on steep steps where fixed point iteration would oscillate.
-    for (let i = 0; i < 7; i++) {
+    // At the toe of a bridge the apparent slope can approach the camera
+    // angle. Allow a few more corrections there; flat ground exits in two.
+    for (let i = 0; i < 14; i++) {
       const h = this.groundY(x, y);
       const error = y - z - (h - this.focus.y) * tilt;
-      if (Math.abs(error) < 0.002) break;
+      if (Math.abs(error) < 0.0003) break;
       const slope = (this.groundY(x, y + 0.25) - h) * 4;
       y -= error / Math.max(0.51, 1 - slope * tilt);
     }
@@ -471,21 +482,11 @@ export class World {
     return a.x >= -r && a.x <= this.w + r && a.y >= -r && a.y <= this.h + r;
   }
   end(dt = 0) {
+    this.trails.finish();
     if (!this.available) return;
     // Resizing clears the canvas. Do this before drawing, including the
     // last frame before a level-up, pause or victory.
-    if (dt > 0) {
-      this.slow += Math.min(dt, 0.067);
-      if (++this.frames >= 48) {
-        const hz = this.frames / this.slow;
-        const floor = this.software ? 0.58 : 0.79;
-        if (hz < 54 && this.pixel > floor) {
-          this.pixel = Math.max(floor, this.pixel * (hz < 35 ? 0.82 : 0.927));
-          this.resize(this.w, this.h);
-        }
-        this.slow = this.frames = 0;
-      }
-    }
+    if (this.budget.observe(dt, this.image.width, this.image.height)) this.resize(this.w, this.h);
     const gl = this.gl;
     if (this.dirty) {
       this.scenery.overrideMaterial = this.sunMaterial;
@@ -523,15 +524,6 @@ export class World {
       gl.render(this.actors, c);
       this.actors.overrideMaterial = null;
     }
-    // A separate body depth allows a fine silhouette to show through the
-    // terrain only where it actually occludes an actor. Weapons, roofs,
-    // flag poles and vegetation still use ordinary scene depth.
-    this.camera.layers.set(1);
-    this.actors.overrideMaterial = this.sunMaterial;
-    gl.setRenderTarget(this.silhouettes);
-    gl.render(this.actors, this.camera);
-    this.actors.overrideMaterial = null;
-    this.camera.layers.set(0);
     this.shadow.draw();
     this.dust.draw();
     this.sparks.draw();
@@ -546,6 +538,16 @@ export class World {
         this.fires[i].copy(lamps[i].v);
         if (lamps[i].weight < 1.1) this.fires[i].w *= 0.5 + 0.5 * this.settingsNow.night;
       } else this.fires[i].set(0, 0, 0, 0);
+    }
+    // Isolate the lit figures and their exact depth for the occlusion pass.
+    // Share the animation and lighting of the main view, including capes.
+    this.camera.layers.set(1);
+    gl.setRenderTarget(this.silhouettes);
+    gl.render(this.actors, this.camera);
+    this.camera.layers.set(0);
+    for (const [i, point] of this.watch.entries()) {
+      const p = this.xy(point.x, point.y, point.z);
+      this.post.uniforms.watch.value[i].set(p.x / this.w, 1 - p.y / this.h);
     }
     gl.setRenderTarget(this.image);
     gl.render(this.scene, this.camera);

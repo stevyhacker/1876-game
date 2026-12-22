@@ -67,12 +67,12 @@ export class Raster {
           horizon = clamp((rot[1] * xx + rot[5] * yy - rot[9]) * inv);
         const dot = (v.x * xx + v.y * yy - v.z) * inv;
         const n = this.salt[(y * 13 + Math.floor(x / 35)) & 32767] - 0.5;
-        const golden = clamp(horizon * 3.5);
-        const tone = clamp((horizon - 0.3) * 1.43);
+        const tone = clamp(horizon * 2.53);
+        const amber = Math.max(0, dot) ** 12;
         const gray = this.cloud;
-        const r = 255 - 143 * tone - 51 * gray + n * 9,
-          g = 235 - golden * 41 - tone * 49 - 11 * gray + n * 8,
-          blue = 174 - 66 * golden + tone * 87 + gray * 43;
+        const r = 208 - 146 * tone + 86 * amber + gray * 53 + n * 4,
+          g = 234 - 48 * tone + 17 * amber + n * 3,
+          blue = 230 + 11 * tone - amber * 29 - gray * 9;
         this.shade[y * this.w + x] =
           dot > light && gray < 0.66
             ? 0xffc9f9ff
@@ -229,10 +229,10 @@ export class Raster {
       const sun = flat ? 1 : 0.57 + 0.557 * day + 0.082 * inv * y;
       const fog = clamp(((z1 + z2 + z3) / 3 - 17) * this.fog, 0, 0.679);
       const f = ((1 - fog) * sun) / 3;
-      const red = (color[i] + color[j] + color[k]) * f * (1.02 - gray * 0.093) + fog * 242;
+      const red = (color[i] + color[j] + color[k]) * f * (1.02 - gray * 0.093) + fog * 181;
       const green = (color[i + 1] + color[j + 1] + color[k + 1]) * f + fog * 214 + (1 - day) * 6;
       const blue =
-        (color[i + 2] + color[j + 2] + color[k + 2]) * f * (1.07 - day * 0.15) + fog * 166 + (1 - day) * 14;
+        (color[i + 2] + color[j + 2] + color[k + 2]) * f * (1.07 - day * 0.15) + fog * 239 + (1 - day) * 14;
       const c = 0xff000000 | Math.min(255, red) | (Math.min(255, green) << 8) | (Math.min(255, blue) << 16);
       if (cut) this.clipped(i, j, k, c);
       else this.triangle(ax, ay, p, bx, by, q, cx, cy, r, c);
@@ -242,6 +242,12 @@ export class Raster {
     parent.updateMatrixWorld();
     parent.traverseVisible((m) => {
       if (!(m instanceof Mesh) || (m.frustumCulled && !this.bounds.intersectsObject(m))) return;
+      // Outside the meadow the individual blades are much smaller than a
+      // pixel on the software canvas. Group them by cell before culling.
+      if (m.material instanceof ShaderMaterial && m.material.defines.LEAF) {
+        const bounds = m.geometry.boundingSphere;
+        if (bounds && bounds.center.distanceToSquared(this.cam.position) > 32 * 32) return;
+      }
       if (m instanceof InstancedMesh)
         for (let j = 0; j < m.count; j++) {
           m.getMatrixAt(j, this.instance);
@@ -293,8 +299,8 @@ export class Raster {
       const z = depth[i],
         c = this.shade[i],
         diff = Math.max(depth[i - 1] || 0, depth[i + 1] || 0, depth[i + w] || 0, depth[i - w] || 0);
-      const edge = diff > z * 1.093 + 0.0008 ? 0.45 : 1;
-      const n = (this.salt[i & 32767] - 0.5) * 13;
+      const edge = diff > z * 1.093 + 0.0008 ? 0.864 : 1;
+      const n = (this.salt[i & 32767] - 0.5) * 3;
       data[i * 4] = (c & 255) * edge * (1 - dusk * 0.55) + n;
       data[i * 4 + 1] = ((c >> 8) & 255) * edge * (1 - dusk * 0.438) + n;
       data[i * 4 + 2] = ((c >> 16) & 255) * edge * (1 - dusk * 0.24) + dusk * 20 + n;

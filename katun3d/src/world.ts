@@ -40,8 +40,8 @@ export class Fields {
     this.s = s;
     roads(ink, this.l, s);
     const f = new Brush();
-    f.oval(0, 0, 0, 0.243, 0.208, 0.219, 0xdbcbaa, 6, 3, 0.29);
-    this.smoke = new InstancedMesh(f.geometry(), ink.mat.flat, 112);
+    f.oval(0, 0, 0, 0.342, 0.331, 0.342, 0xdddbe4, 9, 5, 0.084);
+    this.smoke = new InstancedMesh(f.geometry(), ink.mat.smoke, 112);
     this.smoke.frustumCulled = false;
     ink.actors.add(this.smoke);
     const b = new Brush();
@@ -195,17 +195,19 @@ export class Flock {
     this.s = s;
     this.guide = human(ink.castMembers, ink);
     this.hand = human(ink.castMembers, ink, false);
-    this.dog = animal(ink.castMembers, ink.mat.stone, true, 0);
+    this.dog = animal(ink.castMembers, ink.mat.actor, true, 0);
     const b = new Brush();
-    b.oval(0, 0, 0, 0.348, 0.031, 0.452, eyes.l.winter ? 0x99a6ac : 0x4d5023, 9, 2);
-    this.shadows = new InstancedMesh(b.geometry(), ink.mat.stone, 63);
+    b.oval(0, 0, 0, 0.421, 0.017, 0.558, eyes.l.winter ? 0x9eb1cc : 0x426744, 14, 2);
+    this.shadows = new InstancedMesh(b.geometry(), ink.mat.contact, 63);
     this.shadows.frustumCulled = false;
     ink.actors.add(this.shadows);
   }
   private shadow(m: Object3D, size: number) {
     this.marker.position.copy(m.position);
     this.marker.position.y = this.eyes.l.walkY(m.position.x, m.position.z) + 0.022;
-    this.marker.scale.setScalar(size * (this.ink.software ? 1 : 0.77));
+    const height = m.position.y - this.marker.position.y;
+    const contact = clamp(1 - height * 1.37, 0.17, 1);
+    this.marker.scale.setScalar(size * (this.ink.software ? 0.63 : 1.014) * contact);
     this.marker.rotation.y = m.rotation.y;
     this.marker.updateMatrix();
     this.shadows.setMatrixAt(this.n++, this.marker.matrix);
@@ -221,11 +223,11 @@ export class Flock {
     model.pose(t, a.walk * (human ? 0.191 : 0.314), clamp(v * 0.031));
     this.shadow(r, size);
   }
-  update(t: number, dt: number) {
+  update(t: number, dt: number, explorationTime = t) {
     const { guide, hand, dog, eyes, herd, s, ink } = this;
     this.n = 0;
     for (let i = herd.length; i < s.sheep.length; i++)
-      herd.push(animal(ink.castMembers, ink.mat.stone, false, i));
+      herd.push(animal(ink.castMembers, ink.mat.actor, false, i));
     while (herd.length > s.sheep.length) {
       const m = herd.pop()!;
       m.root.removeFromParent();
@@ -250,7 +252,7 @@ export class Flock {
       guide.root.position.set(p.x, p.y, p.z);
       guide.root.rotation.y = p.yaw;
       guide.root.scale.setScalar(1);
-      guide.pose(t, p.distance * 3.167, p.pace);
+      guide.pose(explorationTime, p.distance * 3.167, p.pace, p.footing(eyes.l));
       this.shadow(guide.root, 0.94);
     } else this.draw(guide, s.guide, t, dt, scale, true);
     const family = s.kin
@@ -302,6 +304,7 @@ export class Flock {
       this.shadow(o, w);
     }
     const count = Math.min(8, s.families * 2);
+    for (let i = count; i < this.folks.length; i++) this.folks[i].root.visible = false;
     if (count > 0) {
       const map = board(s),
         homes = map.flatMap((c, i) => (c && !c.build && (c.kind === 'home' || c.kind === 'hut') ? [i] : []));
@@ -322,7 +325,8 @@ export class Flock {
         const x = mix(X(a), X(b), q) + Math.sin(i) * 1.53,
           z = mix(Z(a), Z(b), q) + 1.87 + 1.1 * Math.sin(q * Math.PI + i);
         m.root.position.set(x, eyes.l.y(x, z), z);
-        m.root.rotation.y = Math.atan2(b.x - a.x, b.y - a.y) + (u > 1 ? Math.PI : 0);
+        const yaw = Math.atan2(b.x - a.x, b.y - a.y) + (u > 1 ? Math.PI : 0);
+        m.root.rotation.y = rotateTo(m.root.rotation.y, yaw, damp(9, dt));
         m.root.scale.setScalar(scale * 0.83);
         m.pose(t + i, t * 10, +(q > 0 && q < 1));
         this.shadow(m.root, scale * 0.83);

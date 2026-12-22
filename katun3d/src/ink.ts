@@ -33,18 +33,39 @@ float noise(vec2 p){
 `;
 const vertex = `
 attribute vec3 pigment;
-varying vec3 hue,world;
+varying vec3 hue,world,softNormal;
+#if defined(SMOKE) || defined(CONTACT)
+ varying vec3 local;
+#endif
 varying vec4 sundial;
 uniform mat4 lightSpace;
-uniform float elapsed,breeze;
+uniform float elapsed,breeze,planningRange;
 void main() {
   vec4 p=vec4(position,1.);
+  #if defined(SMOKE) || defined(CONTACT)
+    local=position;
+  #endif
+  vec3 norm=normal;
   #ifdef USE_INSTANCING
     p=instanceMatrix*p;
+    mat3 m=mat3(instanceMatrix);
+    norm=m*(norm/max(vec3(.000001),vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
   #endif
+  // normalMatrix is inverse-transpose in view space. Return to world space so
+  // tapered sleeves and legs stay round as the rig stretches between joints.
+  vec3 wn=(vec4(normalMatrix*norm,0.)*viewMatrix).xyz;
+  softNormal=wn*inversesqrt(max(1.e-10,dot(wn,wn)));
   p=modelMatrix*p;
+  #ifdef WOODLAND
+    // Looking across the board from low altitude can put a distant fir
+    // between the camera and the farm. Only recede the near camera fringe.
+    if(planningRange>1.){
+      float toward=-(viewMatrix*p).z/planningRange;
+      p.y-=18.*(1.-smoothstep(.15,.52,toward));
+    }
+  #endif
   #ifdef LEAF
-    float factor=0.034+0.024*breeze;
+    float factor=.021+.021*breeze;
     p.x+=factor*sin(p.x*3.4+elapsed*3.4+p.z*0.55)*sin(elapsed*1.14+p.z*0.8)*max(0.,min(1.,p.y*.62+.5));
     p.z+=factor*.47*sin(elapsed*1.29+p.x);
   #endif
@@ -58,53 +79,94 @@ void main() {
 }
 `;
 const pigment = `
-varying vec3 hue,world;
+varying vec3 hue,world,softNormal;
+#if defined(SMOKE) || defined(CONTACT)
+ varying vec3 local;
+#endif
 varying vec4 sundial;
 uniform sampler2D shadowMap3D,movingMap;
 uniform mat4 actorsSpace;
 uniform vec3 lightDir,sunDir,haze;
 uniform float shadowTexel,cloud,elapsed,fogFalloff,dusk;
 ${noise}
+// Compare the four nearest depth values, then filter the visibility. Filtering
+// raw depth in advance gives a hard staircase as the camera and animals move.
+float softShade(sampler2D map3D,vec2 uv,float z,float pitch){
+  vec2 pix=uv/pitch-.5;
+  vec2 p=(floor(pix)+.5)*pitch;
+  vec2 f=fract(pix);
+  vec2 d=vec2(pitch,0.);
+  vec4 lit=step(vec4(z),vec4(texture2D(map3D,p).x,texture2D(map3D,p+d.xy).x,
+    texture2D(map3D,p+d.yx).x,texture2D(map3D,p+d.xx).x));
+  return mix(mix(lit.x,lit.y,f.x),mix(lit.z,lit.w,f.x),f.y);
+}
 float occlusion(vec3 p,float bias){
   if(any(greaterThan(abs(p),vec3(.995)))) return 1.;
   p=p*.5+.5;
-  vec2 d=vec2(.53,-.53)*shadowTexel;
-  float z=p.z-bias;
-  float exposed=step(z,texture2D(shadowMap3D,p.xy+d.xx).x)
-            +step(z,texture2D(shadowMap3D,p.xy+d.xy).x)
-            +step(z,texture2D(shadowMap3D,p.xy+d.yy).x)
-            +step(z,texture2D(shadowMap3D,p.xy+d.yx).x);
-  return mix(1.,exposed*.25,smoothstep(.0,.02,.5-max(abs(p.x-.5),abs(p.y-.5))));
+  float exposed=softShade(shadowMap3D,p.xy,p.z-bias,shadowTexel);
+  return mix(1.,exposed,smoothstep(.0,.02,.5-max(abs(p.x-.5),abs(p.y-.5))));
 }
 void main(){
  vec3 v=world-cameraPosition;
  float dist=length(v);
  v/=max(.0001,dist);
- vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+ #ifdef CONTACT
+   vec2 q=local.xz*vec2(2.39,1.81);
+   float strength=1.-smoothstep(.016,1.,dot(q,q));
+   gl_FragColor=vec4(.034,.048,.093,strength*.245);
+   return;
+ #endif
+ #ifdef SMOKE
+   float opacity=clamp(-dot(v,softNormal),0.,1.);
+   float cloudlet=noise(world.xz*4.+world.y*3.3-vec2(elapsed*.67,0.));
+   gl_FragColor=vec4(mix(vec3(.91,.905,.87),vec3(.56,.663,.845),dusk),opacity*opacity*(.265+.42*cloudlet));
+   return;
+ #endif
+ vec3 plane=normalize(cross(dFdx(world),dFdy(world)));
+ vec3 n=plane;
+ if(dot(softNormal,softNormal)>.02){
+   vec3 curve=normalize(softNormal);
+   n=normalize(mix(dot(curve,v)>.12 ? -curve : curve,plane,.07));
+ }
  float facing=dot(n,lightDir);
  float direct=max(0.,facing);
  float lit=occlusion(sundial.xyz,.00024+shadowTexel*(.245+.38*(1.-direct)));
  vec3 st=(actorsSpace*vec4(world,1.)).xyz*.5+.5;
  if(all(greaterThan(st,vec3(.0)))&&all(lessThan(st,vec3(1.)))){
-    vec2 d=vec2(.000446,-.000446);
-    float z=st.z-.00039-.00034*(1.-direct);
-    float castShade=step(z,texture2D(movingMap,st.xy+d.xx).x)+step(z,texture2D(movingMap,st.xy+d.xy).x)
-                  +step(z,texture2D(movingMap,st.xy+d.yx).x)+step(z,texture2D(movingMap,st.xy+d.yy).x);
-    lit=min(lit,.12+.22*castShade);
+    float castShade=softShade(movingMap,st.xy,st.z-.00027-.00033*(1.-direct),1./1024.);
+    lit=min(lit,.18+.82*castShade);
  }
  vec2 uv=world.xz+world.y*vec2(.57,1.43);
  float fleck=noise(uv*1.3)*.45+noise(uv*7.7)*.25+grain(uv*64.)*.3-.5;
- float sun=clamp(.19+facing*1.05,.0,1.);
- sun=mix(sun,floor(sun*5.+.3)*.2,.44);
- float warmth=lit*(1.-cloud*.62);
- float day=clamp((sun+.08)*warmth,0.,1.);
- vec3 shade=mix(vec3(.47,.49,.5),vec3(.66,.74,.78),clamp(n.y+.45,0.,1.));
- vec3 color=hue*mix(shade,vec3(1.14,1.085,1.0),day) + vec3(.014,.041,.056)*(1.-day);
- color+=hue*fleck*.125;
- float rim=pow(clamp(1.+dot(v,n),0.,1.),3.)*max(0.,dot(n,sunDir));
- color+=vec3(1.,.65,.25)*rim*.55*warmth;
+ // Broad warm key, reflected grass and soft blue skylight. Keep saturated
+ // shadow colours on the far side of the forms instead of outlining the mesh.
+ float sun=smoothstep(-.37,.93,facing);
+ float warmth=lit*(1.-cloud*.56);
+ float day=sun*warmth;
+ float upper=clamp(.57+n.y*.49,.0,1.);
+ vec3 shade=mix(vec3(.56,.43,.46),vec3(.60,.79,.95),upper);
+ vec3 color=hue*mix(shade,vec3(1.115,1.054,.976),day);
+ color+=mix(vec3(.083,.032,.018),vec3(.015,.058,.092),upper)*(1.-day);
+ color+=hue*fleck*.052;
+ float edge=clamp(1.+dot(v,n),0.,1.);
+ float rim=edge*edge*max(0.,dot(n,sunDir)*.72+n.y*.28+.14);
+ color+=vec3(1.,.766,.413)*rim*.52*(.17+.83*warmth);
+ #ifdef ACTOR
+   float shine=pow(max(dot(n,normalize(lightDir-v)),0.),22.);
+   color+=vec3(1.,.84,.63)*shine*.126*warmth;
+   color+=vec3(.51,.72,1.)*.096*edge*edge;
+   color+=hue*vec3(.068,.017,.004)*(1.-sun);
+ #endif
+ #ifdef LEAF
+   color+=vec3(.118,.136,.025)*max(0.,dot(v,lightDir))*(.4+.6*upper);
+   // Preserve big, bright flowers. Let the thin distant blades recede into
+   // the grass instead of turning into high-contrast subpixel noise.
+   float distanceFade=smoothstep(6.,25.,dist);
+   if(hue.g>hue.r && hue.g>hue.b)color=mix(color,hue*.85+vec3(.054,.135,.033),distanceFade*.78);
+ #endif
  #ifdef EARTH
-   color+=hue*.115*(noise(world.xz*.72)+noise(world.xz*4.8)-1.);
+   color+=hue*.076*(noise(world.xz*.72)+noise(world.xz*4.8)-1.);
+   color+=vec3(.006,.033,.023)*max(n.y,.0);
    float passing=noise(world.xz*vec2(.064,.096)+vec2(elapsed*.018,0.));
    color*=.9+.15*smoothstep(.32,.62,passing);
  #endif
@@ -115,7 +177,7 @@ void main(){
    color+=vec3(.45,.5,.4)*wave+vec3(.086,.128,.14)*pow(1.-abs(v.y),3.);
  #endif
  #ifdef MOUNTAIN
-   color=mix(hue*.45+vec3(.012,.041,.116),hue*vec3(1.07,1.02,.94),sun);
+   color=mix(hue*vec3(.36,.49,.66)+vec3(.019,.082,.171),hue*vec3(1.06,1.03,.97),sun);
    color+=fleck*.085;
  #endif
  #ifdef FLAT
@@ -125,9 +187,9 @@ void main(){
  fog*=.7+.3*smoothstep(-.08,.06,v.y);
  fog=clamp(fog+cloud*.095,.0,.89);
  #ifdef MOUNTAIN
-   fog*=.77;
+   fog*=.74;
  #endif
- vec3 mist=mix(haze,vec3(1.,.792,.426),.19*pow(max(.0,dot(v,sunDir)),12.));
+ vec3 mist=mix(haze,vec3(1.,.816,.606),.42*pow(max(.0,dot(v,sunDir)),12.));
  color=mix(color,mist,fog);
  color=mix(color,color*vec3(.83,.91,1.02)+vec3(.022,.035,.055),cloud*.66);
  // Windows and the hearth retain their warm pigment through the evening.
@@ -159,16 +221,17 @@ void main(){
   float horizontal=noise(p*vec2(1.15,2.)+.21*noise(p*3.))*.5+noise(p*vec2(2.7,4.1))*.26+noise(p*vec2(5.,8.))*.14+noise(p*16.)*.1;
   float streak=noise(vec2(atan(v.x,-v.z)*2.04+elapsed*.007,v.y*59.+.055*noise(p*1.7)));
   float y=clamp(v.y+.012*(streak-.5),0.,1.);
-  vec3 apricot=mix(vec3(1.,.8,.486),vec3(1.,.71,.36),cover);
-  vec3 zenith=mix(vec3(.18,.54,.65),vec3(.495,.62,.642),cover);
-  vec3 c=mix(haze,apricot,smoothstep(-.08,.21,y));
-  c=mix(c,zenith,smoothstep(.18,1.04,y-cover*.045));
-  float cloudbank=smoothstep(.49,.68,horizontal+streak*.035)*smoothstep(.035,.145,y);
-  c=mix(c,vec3(1.,.904,.677),cloudbank*.73);
-  c+=vec3(.068,.052,.047)*(streak-.46);
   float d=length(v-sunDir);
-  c+=vec3(.31,.25,.142)*pow(max(0.,1.-d*.87),4.0);
-  c=mix(c,vec3(1.,.98,.792),1.-smoothstep(solarRadius-.0012,solarRadius+.0012,d));
+  float light=pow(max(0.,1.-d*.88),3.);
+  vec3 horizon=mix(haze,vec3(1.,.796,.548),smoothstep(-.08,.17,y)*(.36+.64*light));
+  vec3 c=mix(horizon,vec3(.277,.755,.947),smoothstep(.018,.39,y));
+  c=mix(c,vec3(.125,.401,.785),smoothstep(.29,.88,y));
+  float cloudbank=smoothstep(.471,.568,horizontal+streak*.028)*smoothstep(.035,.173,y);
+  vec3 cotton=mix(vec3(.683,.807,.943),vec3(1.,.964,.871),smoothstep(.475,.67,horizontal+.074*streak));
+  c=mix(c,cotton,cloudbank*.927);
+  c+=vec3(.037,.028,.022)*(streak-.46);
+  c+=vec3(.416,.182,.069)*light+vec3(.346,.196,.134)*exp(-d*13.);
+  c=mix(c,vec3(1.,.998,.912),1.-smoothstep(solarRadius-.0012,solarRadius+.0012,d));
   c=mix(c,mix(vec3(.86,.84,.736),vec3(.28,.384,.455),smoothstep(-.09,.61,y))+vec3(.31)*(horizontal-.4),cloud*.91);
   vec3 night=mix(vec3(.41,.465,.575),vec3(.032,.114,.224),smoothstep(.0,.62,y));
  float stars=step(.996,grain(floor(v.xz*253.+v.y*193.)))*smoothstep(.15,.49,y);
@@ -179,8 +242,8 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }
 `;
-// A narrow keyline gives distant silhouettes and the folds of the foreground
-// the same ink-and-paper edge as the desktop gouache illustrations.
+// Resolve silhouettes along the local edge, keeping eyes, embroidery and grass
+// sharp. Contact shading only affects the recessed side of nearby depth changes.
 const finish = `
 varying vec2 tex;
 uniform sampler2D sceneColor,sceneDepth;
@@ -192,25 +255,49 @@ float depth(vec2 p){
  return nearClip*farClip/(farClip+d*(nearClip-farClip));
 }
 void main(){
-  vec2 d=stepPixel*lineWidth;
   vec3 c=texture2D(sceneColor,tex).rgb;
+  vec2 a=stepPixel*.67;
+  vec3 nw=texture2D(sceneColor,tex-a).rgb, se=texture2D(sceneColor,tex+a).rgb;
+  vec3 sw=texture2D(sceneColor,tex-a*vec2(1.,-1.)).rgb, ne=texture2D(sceneColor,tex+a*vec2(1.,-1.)).rgb;
+  vec3 luminance=vec3(.27,.61,.12);
+  vec4 l=vec4(dot(nw,luminance),dot(ne,luminance),dot(sw,luminance),dot(se,luminance));
+  float hi=max(max(l.x,l.y),max(l.z,l.w)),lo=min(min(l.x,l.y),min(l.z,l.w));
+  if(hi-lo>.054){
+    vec2 tangent=vec2(l.z+l.w-l.x-l.y,l.x+l.z-l.y-l.w);
+    vec2 axis=stepPixel*.48*tangent/(max(abs(tangent.x),abs(tangent.y))+.0075);
+    vec3 aa=.5*(texture2D(sceneColor,tex+axis).rgb+texture2D(sceneColor,tex-axis).rgb);
+    c=mix(c,mix(aa,(nw+ne+sw+se)*.25,.224),.88*smoothstep(.054,.26,hi-lo));
+  }
   float z=depth(tex);
+  vec2 d=stepPixel*lineWidth*1.92;
   vec4 around=vec4(depth(tex+vec2(0.,d.y)),depth(tex+vec2(d.x,0.)),depth(tex-vec2(0.,d.y)),depth(tex-vec2(d.x,0.)));
-  float back=min(min(around.x,around.y),min(around.z,around.w));
-  float front=max(max(around.x,around.y),max(around.z,around.w));
-  float line=clamp((max(0.,z-back)+.41*max(0.,front-z))/max(z,.5)-.012,0.,.09)/.09;
-  line*=.68-.46*smoothstep(9.,115.,min(z,back));
-  c=mix(c,vec3(.044,.092,.115),line);
+  vec4 diff=(z-around)/max(z,.4);
+  vec4 nearby=smoothstep(vec4(.001),vec4(.018),diff)*(1.-smoothstep(vec4(.038),vec4(.16),diff));
+  float contact=dot(nearby,vec4(.082))*(1.-smoothstep(17.,42.,z));
+  c*=vec3(1.)-contact*vec3(1.,.88,.78);
   vec2 p=tex-.5;
   float vignette=dot(p,p);
   float n=texture2D(paper,gl_FragCoord.xy/256.).r-.5;
-  c=c*(1.027-.33*vignette*vignette)+n*(.046+.028*cover);
+  c=(c-.33)*1.04+.336;
+  c=c*(1.-.381*vignette*vignette)+n*.009;
   gl_FragColor=vec4(c,1.);
 }
 `;
 
-export type Medium = 'stone' | 'earth' | 'mountain' | 'stream' | 'leaf' | 'flat';
-const media: Medium[] = ['stone', 'earth', 'mountain', 'stream', 'leaf', 'flat'];
+export type Medium =
+  'stone' | 'earth' | 'mountain' | 'stream' | 'leaf' | 'flat' | 'actor' | 'contact' | 'smoke' | 'woodland';
+const media: Medium[] = [
+  'stone',
+  'earth',
+  'mountain',
+  'stream',
+  'leaf',
+  'flat',
+  'actor',
+  'contact',
+  'smoke',
+  'woodland',
+];
 function target(side: number) {
   const rt = new WebGLRenderTarget(side, side, { magFilter: LinearFilter, minFilter: LinearFilter });
   rt.depthTexture = new DepthTexture(side, side);
@@ -272,7 +359,7 @@ export class Ink {
   private uniforms = {
     lightDir: { value: new Vector3(-0.67, 0.94, 0.36).normalize() },
     sunDir: { value: new Vector3(0.23, 0.21, -1).normalize() },
-    haze: { value: new Vector3(1, 0.891, 0.62) },
+    haze: { value: new Vector3(0.702, 0.865, 0.943) },
     lightSpace: { value: new Matrix4() },
     shadowMap3D: { value: this.cast.depthTexture },
     movingMap: { value: this.moving.depthTexture },
@@ -280,6 +367,7 @@ export class Ink {
     paper: { value: paperTexture() },
     shadowTexel: { value: 1 / this.cast.width },
     elapsed: { value: 0 },
+    planningRange: { value: 0 },
     breeze: { value: 0 },
     cloud: { value: 0 },
     dusk: { value: 0 },
@@ -318,6 +406,9 @@ export class Ink {
     for (const key of media)
       this.mat[key] = new ShaderMaterial({
         side: DoubleSide,
+        transparent: key === 'contact' || key === 'smoke',
+        depthWrite: key !== 'contact' && key !== 'smoke',
+        forceSinglePass: true,
         uniforms: this.uniforms,
         vertexShader: vertex,
         fragmentShader: pigment,
@@ -371,13 +462,13 @@ export class Ink {
                 : 0.78;
     u.cloud.value += (weather - u.cloud.value) * a;
     u.fogFalloff.value +=
-      ((kind === 'mist' ? 0.025 : kind === 'snow' ? 0.011 : this.wasCover ? 0.0048 : 0.0045) -
+      ((kind === 'mist' ? 0.025 : kind === 'snow' ? 0.011 : this.wasCover ? 0.0062 : 0.0066) -
         u.fogFalloff.value) *
       a;
     u.breeze.value = kind === 'wind' ? 3.1 : kind === 'rain' ? 2 : 0;
     const mist = u.haze.value,
       gray = u.cloud.value;
-    mist.set(1 - gray * 0.19, 0.892 - gray * 0.052, 0.626 + gray * 0.164);
+    mist.set(0.703 + gray * 0.093, 0.863 - gray * 0.027, 0.957 - gray * 0.081);
   }
   shade() {
     this.needsSun = true;
@@ -385,9 +476,9 @@ export class Ink {
   fit(w: number, h: number) {
     if (!(w > 0 && h > 0)) return;
     const ratio = Math.min(
-      devicePixelRatio,
+      this.software ? devicePixelRatio : Math.max(1.12, devicePixelRatio),
       this.cap,
-      Math.sqrt((this.software ? (this.wasCover ? 956000 : 525000) : 2560000) / (w * h)),
+      Math.sqrt((this.software ? (this.wasCover ? 585000 : 307200) : 2560000) / (w * h)),
     );
     if (w === this.width && h === this.height && ratio === this.ratio) return;
     this.width = w;
@@ -403,7 +494,8 @@ export class Ink {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
-  draw(time = this.uniforms.elapsed.value) {
+  draw(time = this.uniforms.elapsed.value, planningRange = 0) {
+    this.uniforms.planningRange.value = planningRange;
     const { gpu, camera, uniforms: u } = this;
     if (this.queuedFit) {
       this.queuedFit = false;

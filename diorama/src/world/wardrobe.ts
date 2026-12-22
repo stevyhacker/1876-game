@@ -16,26 +16,26 @@ export type Coat =
   | 'builder'
   | 'rider';
 export const colorsByCoat: Record<Coat, number> = {
-  vuk: 0x97211c,
-  jela: 0x255342,
-  novak: 0x284360,
-  soko: 0x5e2a3d,
-  scout: 0x813321,
-  line: 0x263a50,
-  guard: 0x303e48,
-  runner: 0x355465,
-  chief: 0x582736,
-  doctor: 0xb9ab91,
-  gunner: 0x8d2b1b,
-  builder: 0x3e5448,
-  rider: 0x7e3025,
+  vuk: 0xbd2935,
+  jela: 0x12776a,
+  novak: 0x245983,
+  soko: 0x872c58,
+  scout: 0xa13c25,
+  line: 0x1e466d,
+  guard: 0x2d4764,
+  runner: 0x285e74,
+  chief: 0x722645,
+  doctor: 0xd1c6a3,
+  gunner: 0xb33025,
+  builder: 0x2a6758,
+  rider: 0xae3d26,
 };
-export const silk = 0xd9b36a,
-  crimson = 0xa81b16,
-  leather = 0x61311e,
-  blue = 0x233044,
-  ivory = 0xc6b598,
-  complexion = 0xb77851;
+export const silk = 0xf6c36a,
+  crimson = 0xd81e2a,
+  leather = 0x72371f,
+  blue = 0x1e3865,
+  ivory = 0xe4d5b2,
+  complexion = 0xce8052;
 export const friend = (c: Coat) => !['line', 'guard', 'runner', 'chief', 'doctor'].includes(c);
 export const lady = (c: Coat) => c === 'jela' || c === 'soko';
 const pair = [-1, 1] as const;
@@ -104,15 +104,17 @@ export function face(g: Carve, c: Coat, full: boolean) {
   );
   for (const s of pair) {
     g.round(s * 3.54, -0.81, 0.03, 0.64, 1.15, 0.65, skinTone, skin, 7, 4);
-    g.at(pose(s * 1.61, -0.19, 3.84, s * 0.29, 0, s * 0.123), () => {
+    g.at(pose(s * 1.614, -0.191, 3.94, s * 0.29, 0, s * 0.123), () => {
       if (full) {
-        g.round(0, -0.013, 0, 0.9, 0.312, 0.31, 0xb49476, skin);
-        g.round(-0.1 * s, 0, 0.29, 0.279, 0.295, 0.157, 0x21160f, hair);
+        g.round(0, -0.013, 0, 0.977, 0.412, 0.345, 0xf2dcc0, skin);
+        g.round(-0.1 * s, 0, 0.29, 0.376, 0.364, 0.173, 0x442b24, hair);
+        g.round(-0.097 * s, -0.042, 0.424, 0.254, 0.281, 0.113, 0x161921, hair, 8, 4);
+        g.round(0.024, 0.083, 0.52, 0.096, 0.103, 0.065, 0xfff3e8, skin, 6, 3);
         g.rod([-s * 0.85, 0.09, 0.26], [s * 0.07, 0.276, 0.32], 0.07, colour, hair, 0.108);
         g.rod([s * 0.07, 0.276, 0.32], [s * 0.99, 0.12, 0.14], 0.106, colour, hair, 0.036);
-        g.rod([-0.64, 0.01, 0.31], [0.58, 0.03, 0.34], 0.039, 0x281b17, hair);
+        g.rod([-0.72, 0.24, 0.23], [0.57, 0.32, 0.32], 0.057, 0x281b17, hair);
       }
-      g.rod([-s * 1.08, 0.43, 0.28], [s * 0.24, 0.73, 0.12], 0.206, colour, hair, 0.247);
+      g.rod([-s * 1.08, 0.47, 0.28], [s * 0.24, 0.77, 0.19], 0.226, colour, hair, 0.303);
       g.rod([s * 0.24, 0.73, 0.12], [s * 1.39, 0.49, -0.27], 0.226, colour, hair, 0.06);
     });
     if (full) {

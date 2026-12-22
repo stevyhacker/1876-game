@@ -24,10 +24,10 @@ export function land(season = 0, region = 0, cover = false) {
   const winter = season === 3,
     autumn = season === 2,
     summer = season === 1;
-  const green = [0x7f9639, 0xa59739, 0xc9822c, 0xece9d8][season];
-  const moss = [0x39582b, 0x6d6528, 0x815624, 0x9dadb2][season];
-  const light = [0xd5b543, 0xebb54e, 0xefba4f, 0xfff6dc][season];
-  const shade = region === 1 ? 0x344840 : region === 2 ? 0x174334 : 0x2c4937;
+  const green = [0x5d9c50, 0x92a948, 0xd68937, 0xe0ecf4][season];
+  const moss = [0x216246, 0x376944, 0x7d4831, 0x86a6c4][season];
+  const light = [0xb2ca5c, 0xe7c45c, 0xffbe4c, 0xfff8ee][season];
+  const shade = region === 1 ? 0x205365 : region === 2 ? 0x145749 : 0x295555;
   const hues = [winter ? 0xe0ece2 : green, winter ? 0x8a998b : autumn ? 0x85492a : shade, light];
   const rand = seed(9716 + region * 16341 + (summer ? 835 : 0));
   const hits: Hit[] = [];
@@ -90,12 +90,12 @@ export const onBridge = (x: number, z: number) =>
   Math.abs(z - bridgeZ) < 1.13 && Math.abs(x - river(bridgeZ)) < 4.65;
 export const estateLand = (s: Estate) => land(s.season, s.region);
 
-export function pine(b: Brush, x: number, y: number, z: number, h: number, l: Land, lod = 0) {
+export function pine(b: Brush, x: number, y: number, z: number, h: number, l: Land, lod = 0, detail = true) {
   const r = l.rand;
-  const col = choose([0x284435, 0x254335, 0x315836, 0x39552d, 0x23453b, 0x20433e, 0x1c3831], r);
+  const col = choose([0x16645b, 0x0e5c55, 0x2b8062, 0x41773b, 0x1b6969, 0x16615c, 0x0e4754], r);
   const layers = lod === 2 ? 2 : lod ? 3 : 5;
   const rad = h * (0.135 + r() * 0.095);
-  const lean = r() * 0.05 - 0.025;
+  const lean = r() * 0.082 - 0.041;
   b.rod(
     [x, y - h * 0.07, z],
     [x + h * lean * 0.45, y + h * 0.78, z],
@@ -114,35 +114,77 @@ export function pine(b: Brush, x: number, y: number, z: number, h: number, l: La
       p = r() * 0.3,
       c = tint(col, u * 0.17 - 0.06 + r() * 0.069);
     const ring = b.ring(a, k, k, ox, z, p, n);
-    const peak: V = [ox + lean * dh, a + dh, z];
+    // The skirt of a fir bough hangs down, then turns up at the tips. Offset the
+    // tiers and vary their radii so adjacent crowns do not line up like stacked cones.
     for (const v of ring) {
-      v[1] += (r() - 0.48) * dh * 0.31;
-      v[0] += (r() - 0.5) * k * 0.28;
-      v[2] += (r() - 0.5) * k * 0.28;
+      v[1] += (r() - 0.57) * dh * 0.23;
+      v[0] += (r() - 0.5) * k * 0.29;
+      v[2] += (r() - 0.5) * k * 0.29;
     }
-    for (let i = 0; i < n; i++) {
-      const p = ring[i],
-        q = ring[(i + 1) % n];
-      if (lod === 0) {
-        const v: V = [
-          mix(ox, (p[0] + q[0]) * 0.5, 0.71),
-          a + dh * (0.1 + r() * 0.22),
-          mix(z, (p[2] + q[2]) * 0.5, 0.71),
+    const tier = (rd: number, height: number, curl: number): V[] =>
+      ring.map(([px, py, pz], i) => {
+        const bell = rd * (1 + curl * Math.cos(i * 3.8 + p * 21 + j * 1.8));
+        return [
+          ox + (px - ox) * bell + lean * dh * height,
+          mix(py, a + dh, height) + curl * dh * Math.sin(i * 3.8 + j) * 0.24,
+          z + (pz - z) * bell,
         ];
-        const tip: V = [mix(ox, peak[0], 0.6), peak[1], peak[2]];
-        const k = tint(c, r() * 0.089 - 0.11);
-        b.tri(p, v, tip, k, k, tint(c, 0.13));
-        b.tri(v, q, tip, c, k, tint(c, 0.17));
-        b.tri(p, q, v, tint(c, -0.42));
-        if (l.winter)
-          b.tri(
-            [mix(p[0], tip[0], 0.12), mix(p[1], tip[1], 0.24), mix(p[2], tip[2], 0.12)],
-            v,
-            [tip[0], tip[1] + 0.04, tip[2]],
-            0xe7e1c3,
-          );
-      } else b.tri(p, q, peak, c, c, l.winter ? 0xf4f1df : tint(c, 0.16));
-    }
+      });
+    const rows =
+      lod === 2
+        ? [tier(0.91, 0.025, 0.12), tier(0.77, 0.31, 0.06), tier(0.055, 1, 0)]
+        : [
+            tier(0.31, 0.046, 0.05),
+            tier(1, 0.072, 0.23),
+            tier(0.85, 0.29, 0.08),
+            tier(0.52, 0.52, 0.15),
+            tier(0.062, 1, 0.02),
+          ];
+    b.surface(rows, (band, i, top) => {
+      const u = (band + Number(top)) / (rows.length - 1);
+      const light = clamp(u * 0.32 + Math.cos(i * 3.8 + j) * 0.044);
+      return l.winter && u > 0.38
+        ? rgb(0x72a0b8, 0xfffcf2, u)
+        : tint(rgb(0x0c3743, c, smooth(u * 2.5)), light);
+    });
+    // Build individual sprays out from the central crown. The two sides of
+    // the ridge catch different light. An offset vein gives a soft, drooping
+    // profile with a brighter upturned tip. No new calls to the terrain RNG.
+    if (detail)
+      for (let i = 0; i < n; i++) {
+        const [tx, ty, tz] = ring[i],
+          nx = (tx - ox) / k,
+          nz = (tz - z) / k;
+        const reach = k * (1.053 + 0.221 * Math.sin(p * 31 + i * 17 + j * 2.11));
+        const branch = (t: number, w: number, f: number): V => [
+          ox + nx * t * reach + nz * w * k,
+          ty + dh * f + Math.abs(w) * dh * 0.071,
+          z + nz * t * reach - nx * w * k,
+        ];
+        const top = branch(0.09, 0, 0.839);
+        const ridge = branch(0.702, 0.024, 0.308);
+        const left = branch(0.743, -0.369, 0.105),
+          right = branch(0.722, 0.322, 0.134);
+        const tip = branch(1.051, 0.027, 0.046),
+          heel = branch(0.361, 0.01, 0.026);
+        const shade = tint(c, -0.25),
+          light = l.winter ? 0xf0f6fc : tint(c, 0.13);
+        b.tri(top, ridge, left, light, c, c);
+        b.tri(top, ridge, right, light, light, c);
+        b.tri(ridge, left, tip, c, shade, light);
+        b.tri(ridge, right, tip, light, c, light);
+        if (lod !== 2) {
+          b.tri(heel, left, tip, shade, shade, c);
+          b.tri(heel, right, tip, shade, shade, c);
+        }
+      }
+    if (!lod)
+      for (let i = 0; i < n; i++) {
+        const [tx, ty, tz] = rows[1][i],
+          rr = k * (0.25 + r() * 0.14);
+        const color = tint(c, r() * 0.11);
+        b.oval(mix(tx, ox, 0.25), ty + dh * 0.111, mix(tz, z, 0.25), rr, dh * 0.194, rr, color, 6, 3, 0.14);
+      }
   }
 }
 export function beech(b: Brush, x: number, y: number, z: number, h: number, l: Land, fruit = false, lod = 0) {
@@ -160,7 +202,7 @@ export function beech(b: Brush, x: number, y: number, z: number, h: number, l: L
       q: V = [x + k * Math.cos(a), y + h * (i ? 0.61 + r() * 0.19 : 0.87), z + k * Math.sin(a)];
     b.rod(at, q, h * 0.037, h * 0.014, P.bark, 5);
     const rr = h * (0.165 + r() * 0.073);
-    b.oval(...q, rr, rr * 0.92, rr, tint(col, r() * 0.19 - 0.073), lod ? 5 : 7, lod ? 2 : 3, 0.51, r);
+    b.oval(...q, rr, rr * 0.92, rr, tint(col, r() * 0.19 - 0.073), lod ? 5 : 7, lod ? 2 : 3, 0.27, r);
     if (l.winter)
       b.oval(q[0], q[1] + rr * 0.56, q[2], rr * 0.92, rr * 0.53, rr * 0.88, 0xeee7d0, 5, 3, 0.34, r);
     if (fruit && !l.winter)
@@ -211,8 +253,14 @@ export function rock(
     mid[i][1] += h * (r() - 0.5) * 0.41;
     top[i][1] += h * (r() - 0.5) * 0.25;
   }
-  b.join(low, mid, tint(col, -0.37), tint(col, -0.11));
-  b.join(mid, top, (i) => tint(col, (i % 3) * 0.092 - 0.073));
+  const ridge = top.map(([px, py, pz], i): V => [
+    mix(mid[i][0], px, 0.71),
+    mix(mid[i][1], py, 0.83),
+    mix(mid[i][2], pz, 0.71),
+  ]);
+  b.surface([low, mid, ridge, top], (band, i, upper) =>
+    tint(col, [-0.38, -0.135, 0.027, 0.17][band + Number(upper)] + (i % 3) * 0.024),
+  );
   b.cap(top, l.winter ? 0xf6f2d8 : tint(col, 0.32));
   if (detail) {
     for (let i = 0; i < n; i++)
@@ -232,7 +280,7 @@ function mountains(ink: Ink, l: Land) {
   const b = new Brush(),
     r = seed(3651 + l.region * 171 + (l.summer ? 8845 : 0));
   for (let belt = 0; belt < 3; belt++) {
-    const n = 160 + belt * 28,
+    const n = (ink.software ? 128 : 266) + belt * 36,
       d = 94 + belt * 53,
       peak = [17, 45, 67][belt];
     const lines: V[][] = [];
@@ -245,7 +293,7 @@ function mountains(ink: Ink, l: Land) {
         0.34 * Math.sin(theta * 7.0 + 0.5 + belt * 1.73) +
         0.21 * Math.cos(theta * 13.0 + 1.9) +
         0.18 * Math.sin(theta * 31 + belt + 0.65) +
-        0.23 * r();
+        0.127 * r();
       let p = peak * (0.39 + c * 0.75) * bias;
       if (belt === 0) p = 6 + Math.abs(c) * 11;
       if (!l.cover) p *= 0.821 + Math.abs(Math.sin(theta * 0.47)) * 0.086;
@@ -253,19 +301,19 @@ function mountains(ink: Ink, l: Land) {
         p *= (0.37 + smooth((Math.sin(theta) + 0.259) * 5.6) * 0.4) * (0.68 + r() * 0.44);
       const spoke: V[] = [],
         hue: number[] = [];
-      const dark = belt === 0 ? 0x23403b : belt === 1 ? 0x354860 : 0x566b85;
-      const middle = belt ? choose([0x6a6865, 0x768490, 0x796a5b, 0x8a8270, 0x82909a], r) : 0x526154;
+      const dark = belt === 0 ? 0x0f4554 : belt === 1 ? 0x183766 : 0x435e8b;
+      const middle = belt ? choose([0x52699a, 0x6f86ae, 0x725f86, 0x69779e, 0x849dbc], r) : 0x3d7368;
       const heat = r();
       for (let k = 0; k <= 7; k++) {
         const u = k / 7;
-        const a = theta + (r() - 0.47) * 0.022 + Math.sin(theta * 11) * 0.015 * u;
+        const a = theta + (r() - 0.47) * 0.009 + Math.sin(theta * 11) * 0.015 * u;
         const h = mix(-5, p, u) + Math.sin(Math.PI * u) * (r() - 0.5) * 7;
         const dist = d + (u - 0.92) * 34 + heat * 11 + Math.sin(a * 9) * 8 + (r() - 0.5) * 4;
         spoke.push([Math.sin(a) * dist, h, -Math.cos(a) * dist]);
         const snowline = (0.755 + (r() - 0.5) * 0.24) * (l.winter ? 0.65 : l.summer ? 1.07 : 1);
         const snow = belt && h > peak * snowline * bias * (l.cover ? 0.562 : 0.914);
         hue.push(
-          snow ? choose([0xffefd0, 0xfef5df, 0xe6e2cb], r) : rgb(dark, middle, smooth((u - 0.31) * 1.51)),
+          snow ? choose([0xffeede, 0xfefbfa, 0xd7e0f4], r) : rgb(dark, middle, smooth((u - 0.31) * 1.51)),
         );
       }
       lines.push(spoke);
@@ -302,11 +350,23 @@ function mountains(ink: Ink, l: Land) {
 
 export function flower(b: Brush, x: number, y: number, z: number, size: number, l: Land, fine = false) {
   const r = l.rand,
-    col = choose([0xffc338, 0xfff4cc, 0xfff2ba, 0xfff3d5, 0xe84617, 0xe07413, 0xf7b120, 0xafa5cb], r);
+    col = choose([0xffc338, 0xfff9ec, 0xab90ff, 0xfff4e5, 0xfb2834, 0xf76934, 0xfeba2a, 0x7388eb], r);
   const dx = size * (r() - 0.5) * 0.61;
   const p: V = [x + dx, y + size, z];
-  b.tri([x - 0.023, y - 0.03, z], [x + 0.022, y - 0.03, z], p, 0x30461b, 0x3b5724, 0x758635);
-  const w = size * 0.186;
+  b.tri([x - 0.012, y - 0.03, z], [x + 0.012, y - 0.03, z], p, 0x247142, 0x318436, 0xa4d04a);
+  const w = size * 0.231;
+  for (const s of [-1, 1]) {
+    const cy = y + size * (s === 1 ? 0.43 : 0.26);
+    const x0 = x + (dx * (cy - y)) / size;
+    b.tri(
+      [x0, cy, z],
+      [x0 + s * w, cy + w * 0.44, z + w * 0.47],
+      [x0 + s * w * 1.47, cy + w * 1.8, z - w * 0.56],
+      0x13643d,
+      0x328741,
+      0xbdd952,
+    );
+  }
   if (fine) {
     for (let j = 0; j < 5; j++) {
       const a = j * TAU * 0.2;
@@ -357,26 +417,44 @@ export function blades(
       g = h * (0.61 + r() * 0.47),
       dx = Math.sin(a) * g * 0.54,
       dz = Math.cos(a) * g * 0.54;
-    const w = g * 0.14,
+    const w = g * 0.136,
       base: V = [x + dx * 0.48, y - g * 0.11, z + dz * 0.48];
-    b.tri(
-      [base[0] - w, base[1], base[2] + w * 0.54],
-      [base[0] + w, base[1], base[2] - w * 0.54],
-      [x + dx * 1.71, y + g, z + dz * 1.63],
-      tint(c, -0.41),
-      tint(c, -0.23),
-      tint(c, 0.35 + r() * 0.19),
-    );
+    const tip: V = [x + dx * 1.87, y + g, z + dz * 1.82];
+    const light = tint(c, 0.31 + r() * 0.15);
+    const a1: V = [base[0] - w, base[1], base[2] + w * 0.632];
+    const a2: V = [base[0] + w, base[1], base[2] - w * 0.632];
+    if (g > 0.238) {
+      const left: V = [x + dx * 0.77 - w * 0.58, y + g * 0.572, z + dz * 0.81 + w * 0.31];
+      const right: V = [left[0] + w * 1.13, left[1], left[2] - w * 0.59];
+      b.quad(a1, a2, right, left, tint(c, -0.25), tint(c, -0.177), c, c);
+      b.tri(left, right, tip, c, c, light);
+    } else b.tri(a1, a2, tip, tint(c, -0.16), c, light);
   }
 }
 export function landscape(ink: Ink, l: Land) {
+  // GPU submission favours one batch. The software renderer benefits more
+  // from rejecting a whole meadow or grove before projecting any vertices.
+  function tiles(cell: number) {
+    const batch = new Map<number, Brush>();
+    return {
+      at(x: number, z: number) {
+        const key = ink.software ? Math.floor(x / cell) * 1000 + Math.floor(z / cell) : 0;
+        let b = batch.get(key);
+        if (!b) batch.set(key, (b = new Brush()));
+        return b;
+      },
+      draw(group: typeof ink.env, mat: typeof ink.mat.earth) {
+        for (const b of batch.values()) if (b.triangles) b.mesh(group, mat);
+      },
+    };
+  }
   const r = l.rand,
-    b = new Brush(),
-    bank = new Brush(),
+    earth = tiles(12),
+    bank = tiles(13),
     stream = new Brush(),
-    forest = new Brush(),
-    near = new Brush(),
-    flowers = new Brush();
+    forest = tiles(14),
+    near = tiles(13),
+    patches = tiles(6);
   mountains(ink, l);
   function grass(x: number, z: number, h: number) {
     const n =
@@ -415,13 +493,14 @@ export function landscape(ink: Ink, l: Land) {
           c = above[i],
           d = row[i],
           e = row[i - 1];
+        const b = earth.at(a[0], a[2]);
         b.tri(a, c, d, previous[i - 1], previous[i], cs[i]);
         b.tri(a, d, e, previous[i - 1], cs[i], cs[i - 1]);
       }
     above = row;
     previous = cs;
   }
-  b.mesh(ink.env, ink.mat.earth);
+  earth.draw(ink.env, ink.mat.earth);
   for (let z = -84; z < 84; z += 0.75) {
     const ra = river(z),
       rb = river(z + 0.75);
@@ -439,7 +518,16 @@ export function landscape(ink: Ink, l: Land) {
       if (r() > 0.23) {
         const x = ra + side * (1.57 + r() * 1.32),
           w = 0.19 + r() * 0.63;
-        rock(bank, x, Math.max(water - 0.21, l.y(x, z)) - 0.08, z, w, w * (0.62 + r() * 0.69), w * 0.81, l);
+        rock(
+          bank.at(x, z),
+          x,
+          Math.max(water - 0.21, l.y(x, z)) - 0.08,
+          z,
+          w,
+          w * (0.62 + r() * 0.69),
+          w * 0.81,
+          l,
+        );
       }
   }
   stream.mesh(ink.env, ink.mat.stream);
@@ -460,8 +548,9 @@ export function landscape(ink: Ink, l: Land) {
     const y = l.y(x, z),
       lod = far > 13 ? 2 : 1,
       h = (lod === 2 ? 2.6 : 3.6) + r() ** 2 * 6.9;
-    if (lod === 1 && r() < (l.region === 2 ? 0.39 : 0.12)) beech(near, x, y - 0.2, z, h * 0.77, l, false, 1);
-    else pine(lod === 2 ? forest : near, x, y - 0.14, z, h, l, lod);
+    if (lod === 1 && r() < (l.region === 2 ? 0.39 : 0.12))
+      beech(near.at(x, z), x, y - 0.2, z, h * 0.77, l, false, 1);
+    else pine((lod === 2 ? forest : near).at(x, z), x, y - 0.14, z, h, l, lod, !ink.software);
     if (lod === 1) l.hits.push({ x, z, y: y + h, rx: 0.42, rz: 0.42 });
   }
   for (let i = 0; i < 280; i++) {
@@ -474,11 +563,11 @@ export function landscape(ink: Ink, l: Land) {
     )
       continue;
     const w = 0.26 + r() ** 2 * 1.91;
-    rock(bank, x, l.y(x, z) - 0.076, z, w, w * (0.69 + r() * 0.88), w * 0.77, l);
+    rock(bank.at(x, z), x, l.y(x, z) - 0.076, z, w, w * (0.69 + r() * 0.88), w * 0.77, l);
   }
-  forest.mesh(ink.env, ink.mat.stone);
-  near.mesh(ink.props, ink.mat.stone);
-  bank.mesh(ink.props, ink.mat.stone);
+  forest.draw(ink.env, ink.mat.woodland);
+  near.draw(ink.props, ink.mat.woodland);
+  bank.draw(ink.props, ink.mat.stone);
   for (let i = 0; i < (l.cover ? 3800 : 8350); i++) {
     const x = (r() - 0.5) * (l.cover ? 31 : 76),
       z = (r() - 0.5) * (l.cover ? 22 : 56);
@@ -491,9 +580,10 @@ export function landscape(ink: Ink, l: Land) {
     const y = l.y(x, z),
       sz = (0.076 + r() ** 3 * 0.236) * (l.cover ? 0.93 : 1);
     if (l.winter && r() > 0.14) continue;
+    const flowers = patches.at(x, z);
     blades(flowers, x, y - 0.014, z, sz, l, choose([l.moss, l.green, l.light], r), 3);
     if (r() > 0.72 && !l.winter)
       flower(flowers, x, y, z, 0.14 + r() * 0.21, l, l.cover && Math.abs(x) < 4 && Math.abs(z) < 2);
   }
-  flowers.mesh(ink.env, ink.mat.leaf);
+  patches.draw(ink.env, ink.mat.leaf);
 }

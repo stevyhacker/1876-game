@@ -1,6 +1,6 @@
 # Crna Gora 1876 · 3D
 
-[Odbrana 3D](https://play.bogosavljevic.me/odbrana-3d) · [Posljednji junak 3D](https://play.bogosavljevic.me/posljednji-junak-3d) · [Katun 3D](../katun3d/) · [Windows / Linux](https://github.com/stevyhacker/1876-game/releases/tag/v1.0.0)
+[Odbrana 3D](https://play.bogosavljevic.me/odbrana-3d) · [Posljednji junak 3D](https://play.bogosavljevic.me/posljednji-junak-3d) · [Katun 3D](../katun3d/) · [Windows / Linux](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.0)
 
 ## Igraj
 
@@ -55,6 +55,8 @@ The verifier type-checks, builds and checks the offline content policy, script d
 ## Renderer and playtests
 
 The original desktop simulation, campaign data, menus, music and localization drive a separate orthographic renderer. Models, articulated characters, terrain textures and shaders live in [src/world](src/world/). The art is generated from code. A cached terrain shadow pass and a dynamic character pass feed the lighting. The camera projects objectives and inverts the relief for pointer input. Maps, ledgers, captions and the HUD remain two-dimensional for readability.
+
+[Motion](src/world/motion.ts) interpolates the final two simulation samples before each draw. Foot placement follows distance travelled. Sword cuts have a windup, contact on the gameplay hit tick and a recovery. The [trail](src/world/trails.ts) follows the moving blade in world space. Run `node --test diorama/tests/motion.test.mjs` to check these timings and the actual articulated poses.
 
 Run browser and packaged checks on a remote runner. Browser checks use Edge on Windows or a Playwright Chromium installation on Linux. Tour pages under `proof/` use test-only fixtures to render every map at several zoom values and check projected coordinates. No fixture is bundled into the playable files.
 

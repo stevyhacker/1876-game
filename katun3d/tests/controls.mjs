@@ -43,7 +43,11 @@ try {
   await snap('built');
   await drag(world.x - 69, world.y + 29, world.x - 340, world.y - 123);
   await snap('orbit');
-  assert.ok(Math.abs((await center(home)).x - after.x) > 55);
+  // An orbit changes both coordinates. A house near the pivot can have a
+  // small horizontal delta, particularly when the pitch changes in the drag.
+  const rotated = await center(home);
+  console.log('Orbit', after, rotated);
+  assert.ok(Math.hypot(rotated.x - after.x, rotated.y - after.y) > 55, 'orbit moved the house on screen');
   await drag(world.x, world.y, world.x - 83, world.y - 58, 'right');
   await p.mouse.wheel(0, -320);
   await pause(445);

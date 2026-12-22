@@ -1,6 +1,7 @@
 import type { Front } from '../../../mobile/odbrana/front.ts';
 import type { Enemy, Friend } from '../../../v2/src/battle.ts';
 import { heroes } from '../../../mobile/odbrana/arsenal.ts';
+import { motion } from '../world/motion.ts';
 import { figure, type Actor } from '../world/figures.ts';
 import type { Coat } from '../world/wardrobe.ts';
 import { clamp, turn, pose, type Carve, type V, wood, gilt, flag } from '../world/carve.ts';
@@ -62,13 +63,22 @@ function ensign(g: Carve) {
   }
 }
 type Fighter = Friend | Enemy;
-export function unit(a: Valley, i: Ink, b: Front, e: Fighter, low: boolean, fall = 0) {
+export function unit(
+  a: Valley,
+  i: Ink,
+  b: Front,
+  e: Fighter,
+  low: boolean,
+  fall = 0,
+  at: { x: number; y: number } = e,
+  clock = b.time,
+) {
   const hostile = 'kind' in e,
     commander = e === b.hero,
     chief = hostile && e.kind === 'chief';
   if (e.hp <= 0 && !fall) return;
   const v = a.v,
-    [x, y, z] = a.at(e);
+    [x, y, z] = a.at(at);
   if (!v.visible(x, y, z, 125)) return;
   const kind = chief ? (b.field.boss ?? 'ram') : null;
   const mounted = hostile && (e.kind === 'horse' || kind === 'rider' || kind === 'marshal') && !fall;
@@ -95,17 +105,22 @@ export function unit(a: Valley, i: Ink, b: Front, e: Fighter, low: boolean, fall
           : 0.545;
   const top = (mounted ? 99 : 76) * size,
     yaw = a.direction(e.faceX, e.faceY);
-  const attack = clamp(e.swing / 0.405),
+  const attack = e.swing > 0 ? clamp((e.swing + b.time - clock) / 0.405) : 0,
     pace = fall ? 0 : clamp(e.run);
   const actor: Actor = {
     x,
-    y: y - fall * fall * 15,
+    y: y - (fall > 0.69 ? 28 * ((fall - 0.69) / 0.31) ** 2 : 0) * size,
     z,
     yaw,
     coat,
     size,
     player: commander || chief,
+    key: e,
+    clock,
     travel: e.stride,
+    contact: 0.15 / 0.405,
+    beat: chief ? 3 : (e.id + Math.round((b.time + e.swing) * 60)) % 2 ? 1 : 2,
+    fall,
     pace,
     attack,
     stagger: clamp(e.hurt / 0.197),
@@ -115,7 +130,14 @@ export function unit(a: Valley, i: Ink, b: Front, e: Fighter, low: boolean, fall
     drum: kind === 'drummer',
     pose: fall ? 'fallen' : undefined,
   };
-  if (mounted) cavalry(v, actor, e.id, chief);
+  const gait = motion(e, actor, clock);
+  actor.step = gait;
+  actor.yaw = gait.yaw;
+  if (mounted) {
+    actor.travel = gait.travel * size;
+    actor.pace = gait.activity;
+    cavalry(v, actor, e.id, chief);
+  }
   if (!fall) {
     const pulse = Math.sin(v.time * 3.2);
     if (commander) {
@@ -134,8 +156,9 @@ export function unit(a: Valley, i: Ink, b: Front, e: Fighter, low: boolean, fall
         );
       }
       if (b.rush > 0) v.sparks.add(x, y + 21, z, 45, 43, 0xffb93d, 0.53 + 0.19 * pulse);
-      a.circle(i, e, 20, ink, 3);
-      a.circle(i, e, 20, gold, 1.77);
+      // Depth test the selection ring against the legs, like the hero in Junak.
+      v.shadow.add(x, y + 2.5, z, 20.89, 20 * a.stretch + 0.89, 0x291c19, 0.88, 0.77, 0, true);
+      v.sparks.add(x, y + 2.75, z, 20, 20 * a.stretch, 0xffba3a, 0.96, 0.87, 0, true);
     } else if (chief) {
       v.guard(x, y, z, 1);
       const mist = b.bossVeil;
@@ -143,13 +166,13 @@ export function unit(a: Valley, i: Ink, b: Front, e: Fighter, low: boolean, fall
         v.dust.add(x, y + 30, z + 13, 47, 54, 0xbce2f3, 0.76);
         v.dust.add(x, y + 39, z + 19, 31, 45, 0x40566d, 0.77);
       }
-      a.circle(i, e, 24, mist ? aqua : danger, 2.4);
+      a.circle(i, at, 24, mist ? aqua : danger, 2.4);
       v.sparks.add(x, y + 29, z, 40, 49, mist ? 0x5dcaef : 0xff611b, 0.23);
     }
     if (e.hurt > 0) v.sparks.add(x, y + top * 0.51, z + 6, 19, 21, 0xffb054, clamp(e.hurt * 4.41));
     if (hostile) {
       if (e.inspired) v.sparks.add(x, y + 9, z, 20, 14, 0xffaa39, 0.47);
-      if (e.slow > 0 || e.stun > 0) a.circle(i, e, size * 21, aqua, 1.49, '#91dfea30');
+      if (e.slow > 0 || e.stun > 0) a.circle(i, at, size * 21, aqua, 1.49, '#91dfea30');
       if (e.stun > 0)
         for (let j = 0; j < 3; j++) {
           const ang = v.time * 4 + (j * turn) / 3;
@@ -162,13 +185,13 @@ export function unit(a: Valley, i: Ink, b: Front, e: Fighter, low: boolean, fall
           ensign,
         );
     }
-    const at = a.screen(e, top + 7),
+    const marker = a.screen(at, top + 7),
       c = i.c;
     const health = e.hp < e.max - 0.02;
     if (health)
       i.meter(
-        at.x,
-        at.y - 3,
+        marker.x,
+        marker.y - 3,
         clamp((commander || chief ? 49 : 26) * a.u, 13, 83),
         e.hp / e.max,
         hostile ? '#e96140' : '#7af6b7',
@@ -176,7 +199,7 @@ export function unit(a: Valley, i: Ink, b: Front, e: Fighter, low: boolean, fall
       );
     if (commander || chief) {
       c.save();
-      c.translate(at.x, at.y - (health ? 14 : 8));
+      c.translate(marker.x, marker.y - (health ? 14 : 8));
       const k = clamp(a.u, 0.62, 1.43);
       c.scale(k, k);
       path(c, 'M-8 -5L0 -2L8 -5L0 4Z', chief ? danger : heroes[b.config.hero].color, ink, 4);

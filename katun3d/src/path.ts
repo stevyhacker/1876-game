@@ -1,4 +1,5 @@
-import { clamp, mix, pi } from './geometry.ts';
+import { strideLength, type Footing } from './stride.ts';
+import { clamp, mix, pi, smooth } from './geometry.ts';
 import { bridgeZ, river, onBridge, type Land, type Hit } from './land.ts';
 
 export type Here = { x: number; z: number };
@@ -55,6 +56,24 @@ export class Walker {
   vz = 0;
   distance = 0;
   pace = 0;
+  cycle = 0;
+  contacts = 0;
+  private stepLength = strideLength(0);
+  private landed = 1;
+  footing(l: Land): Footing {
+    const a = Math.sin(this.yaw),
+      b = Math.cos(this.yaw);
+    const base = this.y - this.air;
+    const slope = (x: number, z: number) =>
+      clamp(l.walkY(this.x + b * x + a * z, this.z + b * z - a * x) - base, -0.134, 0.134);
+    return {
+      cycle: this.cycle,
+      stepLength: this.stepLength,
+      flight: smooth(this.air / 0.54),
+      compression: Math.sin(Math.PI * clamp(this.landed / 0.19)),
+      slope,
+    };
+  }
   target: Here | null = null;
   hops: Here[] = [];
   stop() {
@@ -86,6 +105,7 @@ export class Walker {
     this.y = l.walkY(this.x, this.z);
     this.vx = this.vz = this.air = this.ay = this.pace = 0;
     this.ready = true;
+    this.landed = 1;
     this.stop();
   }
   step(dt: number, x: number, z: number, run: boolean, l: Land, hits: Hit[]) {
@@ -115,16 +135,27 @@ export class Walker {
     if (blocked(this, hits)) this.z = oldZ;
     const travel = Math.hypot(this.x - oldX, this.z - oldZ);
     if (travel > 0.00005) {
-      this.yaw = rotateTo(this.yaw, Math.atan2(this.vx, this.vz), damp(15, dt));
+      const heading = Math.atan2(this.x - oldX, this.z - oldZ);
+      this.yaw += clamp(turn(this.yaw, heading) * damp(15, dt), -13 * dt, 13 * dt);
     }
     this.stuck = this.target && travel < 0.0006 ? this.stuck + dt : 0;
     if (this.stuck > 0.31) this.stop();
+    this.landed += dt;
     this.ay -= 13.62 * dt;
     this.air += this.ay * dt;
     if (this.air <= 0) {
+      if (!this.ready) {
+        this.landed = 0;
+        this.contacts++;
+      }
       this.air = this.ay = 0;
       this.ready = true;
     }
+    this.stepLength = mix(this.stepLength, strideLength(travel / dt), damp(17, dt));
+    const prev = this.cycle;
+    this.cycle += (travel / this.stepLength) * (this.ready ? 1 : 0.36);
+    if (this.ready && this.landed > 0.09 && Math.floor(prev * 2) < Math.floor(this.cycle * 2))
+      this.contacts++;
     this.distance += travel;
     this.pace = mix(this.pace, clamp((travel / dt) * 0.274), damp(16, dt));
     this.y = l.walkY(this.x, this.z) + this.air;

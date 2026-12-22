@@ -3,7 +3,8 @@ import type { Front } from '../../../mobile/odbrana/front.ts';
 import type { Insets } from '../../../v2/src/map.ts';
 import type { Focus } from '../../../v2/src/board.ts';
 import { distance, type Point } from '../../../v2/src/field.ts';
-import { stats } from '../../../v2/src/battle.ts';
+import { Samples } from '../world/motion.ts';
+import { stats, tick } from '../../../v2/src/battle.ts';
 import { world } from '../world/stage.ts';
 import { Ink, gold, ink, path, danger, aqua } from '../world/ink.ts';
 import { pose, clamp } from '../world/carve.ts';
@@ -22,12 +23,20 @@ export class Diorama extends FieldArt {
   private last = 0;
   private time = 0;
   private arrangement = '';
+  private samples = new Samples();
+  fraction = 1;
+  beforeStep = () => {
+    for (const unit of this.battle.friends) this.samples.capture(unit);
+    for (const unit of this.battle.enemies) this.samples.capture(unit);
+  };
 
   override resize(w: number, h: number, inset: Insets, b: Front) {
     const v = world(),
       atlas = new Valley(v, w, h, inset);
     if (!this.land || this.battle?.field !== b.field || this.a.portrait !== atlas.portrait) {
       this.land = new Landscape(atlas, b.field);
+      this.samples = new Samples();
+      this.fraction = 1;
     }
     this.battle = b;
     this.a = atlas;
@@ -176,15 +185,17 @@ export class Diorama extends FieldArt {
       this.position();
       this.arrangement = arrangement;
     }
-    this.time = low ? 0 : b.time;
+    this.samples.fraction = this.fraction;
+    const clock = Math.max(0, b.time - (1 - this.fraction) * tick);
+    this.time = low ? 0 : clock;
     a.start(this.time, low);
     i.reset();
     this.land.animate(v);
     this.routes(b);
     this.selection(b, f);
     this.foundations(b, f);
-    for (const u of b.enemies) unit(a, i, b, u, low);
-    for (const u of b.friends) unit(a, i, b, u, low);
+    for (const u of b.enemies) unit(a, i, b, u, low, 0, this.samples.at(u), clock);
+    for (const u of b.friends) unit(a, i, b, u, low, 0, this.samples.at(u), clock);
     this.effects = this.effects.filter((e) => b.time >= e.start && b.time - e.start < e.life);
     effects(a, i, b, this.effects, low);
     i.weather(b.field.weather === 'frost' ? 'snow' : b.field.weather, this.time, low);

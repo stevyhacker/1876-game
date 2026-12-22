@@ -110,6 +110,31 @@ export class Carve {
   point(x: number, y: number, z: number): V {
     return p.set(x, y, z).applyMatrix4(this.matrix).toArray() as V;
   }
+  get vertexStart() {
+    return this.vertices.length;
+  }
+  // Keep the cut silhouette and the fracture line, rounding the light as
+  // it passes over each corner. One baking pass, no extra triangles.
+  soften(from: number, x: number, y: number, z: number, w: number, h: number, d: number, amount: number) {
+    const [cx, cy, cz] = this.point(x, y, z);
+    const span = Math.max(w, h, d);
+    const dx = Math.max(w, span * 0.29),
+      dy = Math.max(h, span * 0.29),
+      dz = Math.max(d, span * 0.29);
+    for (let j = from; j < this.vertices.length; j += 3) {
+      u.set(
+        (this.vertices[j] - cx) / dx,
+        (this.vertices[j + 1] - cy) / dy,
+        (this.vertices[j + 2] - cz) / dz,
+      ).normalize();
+      n.fromArray(this.normals, j);
+      const k = n.dot(u);
+      if (k < 0.01) continue;
+      n.lerp(u, amount * Math.min(1, k * 3.6))
+        .normalize()
+        .toArray(this.normals, j);
+    }
+  }
   private vertex(a: Vector3, normal: Vector3, c: number, m: number) {
     this.vertices.push(a.x, a.y, a.z);
     this.normals.push(normal.x, normal.y, normal.z);
@@ -319,7 +344,8 @@ export class Carve {
       H = h * 0.5,
       top = y + H,
       bottom = y - H;
-    const bevel = Math.min(X * 0.26, Z * 0.26, H * 0.47, b);
+    const start = this.vertexStart;
+    const bevel = Math.min(X * 0.285, Z * 0.285, H * 0.49, b * 1.24);
     const u: V[] = [],
       v: V[] = [],
       k: V[] = [],
@@ -351,13 +377,14 @@ export class Carve {
     this.connect(v, k, tint(c, 0.948), stone);
     this.connect(k, l, tint(c, 1.09), stone);
     this.cap(l, c, stone);
+    this.soften(start, x, y, z, X, H, Z, 0.27);
   }
   block(x: number, y: number, z: number, w: number, h: number, d: number, c: number, m = stone, b = 0) {
     if (m === stone && b > 0.19 && w > 5 && h > 2.71 && d > 4) return this.hewn(x, y, z, w, h, d, c, b);
     const X = w * 0.5,
       Z = d * 0.5,
       H = h * 0.5;
-    const rad = Math.min(b, X * 0.64, Z * 0.64, H * 0.82);
+    const rad = Math.min(b * 1.23, X * 0.64, Z * 0.64, H * 0.82);
     const section = (a: number, j: number, q: number, k: number): V[] =>
       k
         ? [

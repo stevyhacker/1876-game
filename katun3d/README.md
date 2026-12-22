@@ -37,6 +37,8 @@ All world geometry is procedural. The title, farm and walk views share a camera 
 
 The output in `dist/` includes the soundtrack, fonts, code and notices. Only this directory goes to Cloudflare. The [complete browser collection](../play/README.md) also embeds this build in a single local HTML document.
 
+Stana and the flock animate from distance travelled. In walk view, the legs follow the ground, a jump interrupts the footstep rhythm and the pail swings as Stana turns. Run `node --test katun3d/tests/stride.test.ts` from the repository root to check foot placement, landing cues and model geometry.
+
 ## Remote checks
 
 Run the Playwright scripts on a hosted or remote runner with browsers installed and the build present. These use an ephemeral HTTP server on the runner unless `LIVE` is set.

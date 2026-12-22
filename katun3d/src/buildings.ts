@@ -285,6 +285,20 @@ function hay(b: Brush, l: Land, s = 1) {
     15,
     0.233,
   );
+  for (let j = 0; j < 5; j++) {
+    const y = 0.21 + j * 0.426,
+      w = [1.274, 1.238, 1.156, 0.935, 0.701][j];
+    const top = a.ring(y + 0.376, w * 0.811, w * 0.811, 0, 0, 0.032 * j, 32);
+    const rim = a.ring(y + 0.061, w, w, 0, 0, 0.032 * j, 32);
+    const bottom = a.ring(y - 0.12, w * 1.035, w * 1.035, 0, 0, 0.032 * j, 32);
+    for (let i = 0; i < rim.length; i++) {
+      bottom[i][1] -= 0.141 * Math.sin(21 * i + j);
+      rim[i][1] += 0.066 * Math.sin(21 * i + j);
+    }
+    a.surface([bottom, rim, top], (band, i, up) =>
+      tint([0xb66c27, 0xf6be44, 0xe49529][band + Number(up)], Math.sin(i * 14 + j) * 0.11),
+    );
+  }
   for (let j = 0; j < 72; j++) {
     const y = l.rand() * 2.16 + 0.142,
       ang = TAU * l.rand(),

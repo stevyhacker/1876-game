@@ -1,6 +1,6 @@
 {
   "name": "montenegro-1876-pc-tools",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Build the full PC games and the standalone Steam demos",
   "type": "module",

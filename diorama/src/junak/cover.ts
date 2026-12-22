@@ -120,6 +120,7 @@ export class Dusk {
   }
   paint(t: number) {
     if (this.host.hidden) return;
+    const dt = t - this.t;
     this.t = t;
     const v = world();
     const tall = v.w < v.h;
@@ -151,6 +152,6 @@ export class Dusk {
         -0.33,
       );
     }
-    v.end();
+    v.end(dt);
   }
 }

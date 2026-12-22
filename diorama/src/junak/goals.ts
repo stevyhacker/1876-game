@@ -218,6 +218,8 @@ export function objectives(b: Ink, s: Party, low: boolean) {
       yaw,
       coat: 'scout',
       size: 0.82,
+      key: m,
+      clock: s.now,
       travel: m.travel,
       pace: 0.7,
       gun: 2,

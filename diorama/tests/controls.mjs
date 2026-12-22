@@ -11,6 +11,16 @@ const held = async (key, n = 4) => {
   }
   await page.keyboard.up(key);
 };
+// The game limits time accrued in a single slow frame. Observe the action
+// and its recovery in the HUD instead of assuming wall time matches play time.
+const cue = (button, state) => page.locator('[data-pc="' + button + '"]' + state).waitFor();
+const useWeapon = async (player, key) => {
+  const action = 'unleash:' + player;
+  await cue(action, '.ready');
+  await press(key);
+  await cue(action, ':not(.ready)');
+  await cue('cut:' + player, '.ready');
+};
 const checkpoint = async () => {
   await press('Escape');
   await by('home').waitFor();
@@ -32,29 +42,32 @@ try {
   await by('cut:1').waitFor();
   assert.equal(await by('cut:1').locator('kbd').textContent(), 'U');
   await press('j');
-  await page.waitForTimeout(585);
+  await page.evaluate(async () => {
+    for (let n = 0; n < 5; n++) await new Promise(requestAnimationFrame);
+  });
   let s = await checkpoint();
   assert.equal(s.duel.attacks, 0);
   assert.equal(s.shots, 0);
   await press('Escape');
+  // Fire before the first patrol reaches Vuk. A hit during the 184 ms
+  // wind-up legitimately cancels the shot, even if the input registered.
+  await useWeapon(1, 'l');
+  s = await checkpoint();
+  assert.equal(s.duel.attacks, 1);
+  assert.equal(s.shots, 1);
+  await press('Escape');
+  await cue('cut:1', '.ready');
   await held('u', 6);
   s = await checkpoint();
-  assert.equal(s.duel.attacks, 1, 'Holding the remapped key should produce one strike');
-  assert.equal(s.shots, 0);
+  assert.equal(s.duel.attacks, 2, 'Holding the remapped key should add one strike');
+  assert.equal(s.shots, 1);
   await press('Escape');
+  await cue('guard:1', '.ready');
   await press('k');
-  await page.waitForTimeout(42);
+  await cue('guard:1', '.sweet');
   await snap('guard');
   s = await checkpoint();
   assert.equal(s.duel.swing, 'guard');
-  await press('Escape');
-  await page.locator('[data-pc="unleash:1"].ready').waitFor();
-  await press('l');
-  await page.waitForTimeout(640);
-  s = await checkpoint();
-  console.log('after L', s.shots, s.weapon, s.duel);
-  assert.equal(s.duel.attacks, 2);
-  assert.equal(s.shots, 1);
   console.log('Remap, held key, guard and single shot', s.now, s.duel.attacks, s.shots);
   await click('home');
   await page.reload();
@@ -71,7 +84,8 @@ try {
   await click('replace:campaign:0:0');
   await by('cut:2').waitFor();
   await press('Comma');
-  await page.waitForTimeout(501);
+  await cue('cut:2', ':not(.ready)');
+  await cue('guard:2', '.ready');
   s = await checkpoint();
   assert.equal(s.duel.attacks, 0);
   assert.equal(s.ally.duel.attacks, 1);
@@ -79,9 +93,7 @@ try {
   await press('Period');
   await press('u');
   await snap('coop');
-  await page.locator('[data-pc="unleash:2"].ready').waitFor();
-  await press('Slash');
-  await page.waitForTimeout(551);
+  await useWeapon(2, 'Slash');
   s = await checkpoint();
   assert.equal(s.duel.attacks, 1);
   assert.equal(s.ally.duel.attacks, 2);

@@ -13,40 +13,40 @@ export type Dye = {
   accent: number;
 };
 export const meadow: Dye = {
-  field: 0x75844b,
-  grass: 0x9aae44,
-  trail: 0xc59a68,
-  loam: 0x685138,
-  flagstone: 0xb1a68d,
+  field: 0x548747,
+  grass: 0x81bf43,
+  trail: 0xc68953,
+  loam: 0x774437,
+  flagstone: 0xafa392,
   accent: 0xe9b545,
 };
 export const karst: Dye = {
-  field: 0x647655,
-  grass: 0x8f9e52,
-  trail: 0xb09476,
+  field: 0x478653,
+  grass: 0x75ad4b,
+  trail: 0xb47f5b,
   loam: 0x685341,
   flagstone: 0xbba988,
   accent: 0xeda845,
 };
 export const alpine: Dye = {
-  field: 0x687b73,
-  grass: 0x639081,
-  trail: 0xa99076,
+  field: 0x38725f,
+  grass: 0x459572,
+  trail: 0xa98160,
   loam: 0x5b473f,
   flagstone: 0x9f9992,
   accent: 0xc66f35,
 };
 export const frost: Dye = {
-  field: 0xcbd2d7,
-  grass: 0xaebcd6,
+  field: 0xd0e5f3,
+  grass: 0xa8c8e9,
   trail: 0xb3a697,
   loam: 0x7d726b,
   flagstone: 0xafa69d,
   accent: 0x9e6028,
 };
 export const autumn: Dye = {
-  field: 0x957832,
-  grass: 0xc38837,
+  field: 0xb5742c,
+  grass: 0xdb8c24,
   trail: 0xc88f5c,
   loam: 0x735738,
   flagstone: 0xb8a286,

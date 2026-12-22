@@ -524,12 +524,14 @@ export class Front extends Battle {
     }
     if (this.bursts.length) this.bursts = this.bursts.filter((p) => this.time - p.t < p.life);
   }
-  frame(dt: number) {
+  frame(dt: number, beforeLastStep?: () => void) {
     this.pending += Math.min(0.25, Math.max(0, dt));
     while (this.pending >= tick) {
+      if (this.pending < 2 * tick) beforeLastStep?.();
       this.step();
       this.pending -= tick;
     }
+    return this.pending / tick;
   }
   // Weekly scores must be replayable from the very first input. Endless
   // play is local and may last indefinitely, so keep only the current field.

@@ -40,7 +40,7 @@ export class Bells {
       { x: 44.36, z: -1.2 - r() * 6 },
     ].entries()) {
       const at = clearSpace(p, e.hits, 0.83),
-        m = animal(ink.castMembers, ink.mat.stone, false, i + 3);
+        m = animal(ink.castMembers, ink.mat.actor, false, i + 3);
       m.root.scale.setScalar(0.653);
       m.root.position.set(at.x, e.l.walkY(at.x, at.z), at.z);
       m.root.rotation.y = r() * TAU;

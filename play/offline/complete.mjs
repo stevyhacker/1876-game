@@ -48,62 +48,95 @@ try {
     else execFileSync('unzip', ['-q', archive, '-d', tmp]);
   }
   const home = live ? 'https://stevan.bogosavljevic.me/games/' : pathToFileURL(join(tmp, 'index.html')).href;
-  const p = await browser.newPage({
-    offline: !live,
-    reducedMotion: 'reduce',
-    locale: 'en-US',
-    hasTouch: true,
-    extraHTTPHeaders: { DNT: '1' },
-  });
-  p.setDefaultTimeout(win ? 26000 : 60000);
-  p.on('pageerror', (e) => issues.push(e.message.slice(0, 150)));
-  p.on('console', (e) => {
-    if (
-      (e.type() === 'error' && !live) ||
-      /GL_INVALID_|GL_OUT_OF_MEMORY|WebGL: too many errors/.test(e.text())
-    ) {
-      if (issues.length < 15) issues.push(e.text().slice(0, 160));
-    }
-  });
-  p.on('request', (req) => {
-    if (!live && /^https?:/.test(req.url())) issues.push(req.url().slice(0, 100));
-  });
-  p.on('response', (res) => {
-    if (res.status() >= 400 && new URL(res.url()).hostname.endsWith('bogosavljevic.me'))
-      issues.push(res.url() + ' ' + res.status());
-  });
-  await p.goto(home, { waitUntil: 'domcontentloaded' });
-  for (const width of [375, 1024, 1366]) {
+  // Desktop 2D links are hidden on coarse pointers, even in landscape.
+  // Exercise each primary button with its intended input device.
+  async function gallery(hasTouch) {
+    const p = await browser.newPage({
+      offline: !live,
+      reducedMotion: 'reduce',
+      locale: 'en-US',
+      hasTouch,
+      extraHTTPHeaders: { DNT: '1' },
+    });
+    p.setDefaultTimeout(win ? 26000 : 60000);
+    p.on('pageerror', (e) => issues.push(e.message.slice(0, 150)));
+    p.on('console', (e) => {
+      if (
+        (e.type() === 'error' && !live) ||
+        /GL_INVALID_|GL_OUT_OF_MEMORY|WebGL: too many errors/.test(e.text())
+      ) {
+        if (issues.length < 15) issues.push(e.text().slice(0, 160));
+      }
+    });
+    p.on('request', (req) => {
+      if (!live && /^https?:/.test(req.url())) issues.push(req.url().slice(0, 100));
+    });
+    p.on('response', (res) => {
+      if (res.status() >= 400 && new URL(res.url()).hostname.endsWith('bogosavljevic.me'))
+        issues.push(res.url() + ' ' + res.status());
+    });
+    await p.goto(home, { waitUntil: 'domcontentloaded' });
+    return p;
+  }
+  const desktop = await gallery(false);
+  const touch = await gallery(true);
+  for (const [width, p] of [
+    [320, touch],
+    [375, touch],
+    [844, touch],
+    [740, desktop],
+    [1024, desktop],
+    [1366, desktop],
+  ]) {
     await p.setViewportSize({ width, height: 810 });
     await p.evaluate(() =>
       Promise.all([...document.querySelectorAll('main img:not([loading=lazy])')].map((i) => i.decode())),
     );
     await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+    await p.evaluate(() => document.fonts.ready);
+    const groups = p.locator(live ? '.featured .versions' : 'article .launches');
+    assert.equal(await groups.count(), 3);
+    for (const group of await groups.all()) {
+      const buttons = group.locator('.play:visible');
+      const labels = live ? ['Play 3D', 'Play 2D'] : ['Igraj 3D', 'Igraj 2D'];
+      assert.deepEqual(await buttons.allTextContents(), labels);
+      const [a, b] = await Promise.all((await buttons.all()).map((btn) => btn.boundingBox()));
+      assert.ok(Math.abs(a.width - b.width) < 1 && a.height === b.height && a.height >= 44);
+      assert.ok(Math.abs(a.y - b.y) < 1 && b.x > a.x + a.width);
+      const link = await buttons.nth(1).locator('..').getAttribute('href');
+      assert.ok(link.endsWith((p === touch ? '-mobile' : '-pc') + (live ? '' : '.html')), link);
+    }
     if (!live) await p.screenshot({ path: join(dir, width + '.jpg'), quality: 85, fullPage: true });
   }
-  const urls = await p.locator('main a').evaluateAll((links) => links.map((a) => a.href));
-  const pc = (id) =>
-    p
-      .locator('[data-pc="' + id + '"]:visible')
-      .first()
-      .click();
-  const action = (id) =>
-    p
-      .locator('[data-action="' + id + '"]:visible')
-      .first()
-      .tap();
   for (const { slug, kind, game } of expected) {
+    const phone = kind === 'mobile';
+    const p = phone || kind === 'classic' ? touch : desktop;
+    await p.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1200, height: 725 });
+    const urls = await p.locator('main a').evaluateAll((links) => links.map((a) => a.href));
+    const pc = (id) =>
+      p
+        .locator('[data-pc="' + id + '"]:visible')
+        .first()
+        .click();
+    const action = (id) =>
+      p
+        .locator('[data-action="' + id + '"]:visible')
+        .first()
+        .tap();
     const url = live
       ? slug === 'katun-3d'
         ? 'https://katun.bogosavljevic.me/'
         : 'https://play.bogosavljevic.me/' + slug
       : pathToFileURL(join(tmp, slug + '.html')).href;
     assert.equal(urls.filter((a) => a === url).length, 1, slug);
-    const phone = kind === 'mobile';
-    await p.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1200, height: 725 });
     try {
       const link = p.locator('main a').nth(urls.indexOf(url));
-      if (!(await link.isVisible())) await link.locator('xpath=ancestor::details').locator('summary').click();
+      if (kind !== 'classic' && !slug.endsWith('-demo')) {
+        assert.equal(await link.isVisible(), true, slug);
+        assert.match(await link.innerText(), kind === '3d' ? /(?:Play|Igraj) 3D/i : /(?:Play|Igraj) 2D/i);
+      } else if (!(await link.isVisible())) {
+        await link.locator('xpath=ancestor::details').locator('summary').click();
+      }
       await link.click();
       await p.waitForURL(url, { waitUntil: 'domcontentloaded' });
       if (kind === 'classic') {

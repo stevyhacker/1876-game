@@ -47,14 +47,14 @@ export function fir(g: Carve, h: number, r: Dice, frozen = false, detail = 1) {
       const a = phase + (i * turn) / n,
         dx = Math.cos(a),
         dz = Math.sin(a);
-      const len = h * 0.277 * scale * (0.61 + r() * 0.51);
-      const w = len * (detail ? 0.62 : 0.75);
+      const len = h * 0.293 * scale * (0.59 + r() * 0.51);
+      const w = len * (detail ? 0.59 : 0.72);
       const sy = y + h * (r() - 0.5) * 0.087,
-        fall = len * (0.39 - f * 0.64 + r() * 0.29);
+        fall = len * (0.394 - f * 0.43 + r() * 0.42);
       const start = lean * (f * 0.82 + 0.132);
       const sample = (t: number, k: number): V => [
         start + dx * t * len - dz * k * w,
-        sy - t * fall - Math.sin(t * Math.PI) * len * 0.061 - Math.abs(k) * w * 0.54 + len * t * t * 0.084,
+        sy - t * fall - Math.sin(t * Math.PI) * len * 0.057 - Math.abs(k) * w * 0.66 + len * t * t * 0.126,
         dz * t * len + dx * k * w,
       ];
       const value = (0.69 + f * 0.32 + r() * 0.24) * level;
@@ -193,6 +193,7 @@ export function outcrop(
   const seam: V[] = [],
     lip: V[] = [],
     inner: V[] = [];
+  const start = g.vertexStart;
   const capped = crust ? 0xe2e8ef : moss ? blend(c, moss, 0.39) : tint(c, 1.07);
   for (let i = 0; i < n; i++) {
     const ang = a + (turn * (i + (chip() - 0.5) * 0.38)) / n,
@@ -202,7 +203,7 @@ export function outcrop(
     const y = h * (0.884 + (slope * x) / w + (pitch * z) / d + r() * 0.119);
     const tilt = lean * w,
       split = h * (ledge + ((slope * x) / w + (pitch * z) / d) * 0.71 + 0.092 * (chip() - 0.5));
-    const inset = 0.68 + chip() * 0.285,
+    const inset = 0.611 + chip() * 0.285,
       taper = inset - 0.036 - chip() * 0.122;
     const drift = 0.48 + chip() * 0.51,
       radius = 0.917 + chip() * 0.115;
@@ -237,6 +238,7 @@ export function outcrop(
     g.face(t[i], k[i], k[j], t[j], tint(c, 1.05 + r() * 0.14), stone);
   }
   g.cap(k, capped, crust ? snow : stone);
+  g.soften(start, lean * w * 0.29, h * 0.38, 0, w, h * 0.7, d, tall ? 0.56 : 0.73);
 }
 export function boulder(g: Carve, r: Dice, rad: number, h: number, moss = 0, frozen = false) {
   const c = tint(0x8b8884, 0.81 + r() * 0.33);

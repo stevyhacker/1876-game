@@ -1,13 +1,14 @@
 import { clamp, pose, metal, lit, wood, turn } from '../world/carve.ts';
 import { world } from '../world/stage.ts';
 import { Ink, ink, gold, aqua, danger, path } from '../world/ink.ts';
+import { heading, Samples } from '../world/motion.ts';
 import { figure } from '../world/figures.ts';
 import { onBeat, imminent } from '../../../pc/junak/duel.ts';
 import { type Hearths } from '../world/forge.ts';
 import { dist2, type Point } from '../../../v5/src/field.ts';
 import { bossKind } from '../../../mobile/junak/adventure.ts';
 import { classes, weapons, type Party, type Raider, type Gunner, type Aim } from '../../../pc/junak/arms.ts';
-import { aidRadius, aidSeconds } from '../../../pc/junak/party.ts';
+import { aidRadius, aidSeconds, quantum } from '../../../pc/junak/party.ts';
 import { isRedoubt } from './redoubt.ts';
 import { rivers, daylight, elevation, highlands } from './basin.ts';
 import { items, objectives } from './goals.ts';
@@ -15,7 +16,6 @@ import { effects, ballistics } from './sparks.ts';
 
 const basis = Math.PI * 0.5;
 const bearing = (a: number) => basis - a;
-const delta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const suits = ['vuk', 'jela', 'novak', 'soko'] as const;
 const lights = new WeakMap<Party, Hearths>();
 export class Stage {
@@ -26,7 +26,28 @@ export class Stage {
   private z = 0;
   private scale = 0;
   private offsetY = 0;
-  private facing = new WeakMap<Point, number>();
+  private samples = new Samples();
+  private windup = new WeakMap<Raider, number>();
+  fraction = 1;
+  recovery(m: Raider) {
+    if (m.wind > 0) this.windup.set(m, this.clock + m.wind + (1 - this.fraction) * quantum);
+    const since = this.clock - (this.windup.get(m) ?? -Infinity);
+    return m.wind <= 0 && m.charge <= 0 && m.cooldown >= 0.74 && since >= -quantum && since < 0.25
+      ? clamp(1 - since / 0.25)
+      : 0;
+  }
+  clock = 0;
+  beforeStep(s: Party) {
+    this.samples.capture(s.hero);
+    if (s.ally) this.samples.capture(s.ally.hero);
+    for (const m of s.enemies) this.samples.capture(m);
+  }
+  at(p: Point) {
+    return this.samples.at(p);
+  }
+  velocity(p: Gunner['hero']) {
+    return this.samples.velocity(p);
+  }
   private game: Party;
   constructor(canvas: HTMLCanvasElement, w: number, h: number, s: Party) {
     this.game = s;
@@ -51,20 +72,15 @@ export class Stage {
     }
     return who ? { x: who.x, y: who.y } : this.v.pick(x, y);
   }
-  heading(q: Point, initial: number) {
-    return this.facing.get(q) ?? initial;
-  }
-  face(q: Point, target: number, rate: number) {
-    const old = this.facing.get(q) ?? target,
-      turn = old + delta(old, target) * (1 - Math.exp(-rate));
-    this.facing.set(q, turn);
-    return turn;
-  }
   begin(s: Party, dt: number, low: boolean) {
+    this.samples.fraction = clamp(this.fraction);
+    this.clock = Math.max(0, s.now - (1 - this.samples.fraction) * quantum);
     const v = this.v,
       { w, h } = v,
-      p = s.hero,
-      q = s.ally?.hero;
+      p = this.at(s.hero),
+      q = s.ally && this.at(s.ally.hero),
+      lead = this.velocity(s.hero),
+      other = s.ally && this.velocity(s.ally.hero);
     const tilt = 0.616;
     const smooth = dt > 0 && !low ? 1 - Math.exp(-dt * 9.1) : 1;
     const single =
@@ -75,20 +91,23 @@ export class Stage {
     this.scale += (wide - this.scale) * smooth;
     const sw = w / this.scale,
       sh = h / this.scale;
-    const speed = low ? 0 : 0.12;
-    const fx = q ? (p.x + q.x) * 0.5 + (p.vx + q.vx) * speed * 0.5 : p.x + p.vx * speed;
-    const fz = q ? (p.y + q.y) * 0.5 + (p.vy + q.vy) * speed * 0.5 : p.y + p.vy * speed;
+    // Cap anticipation during a dodge so the camera does not slingshot back.
+    const vx = other ? (lead.vx + other.vx) / 2 : lead.vx;
+    const vz = other ? (lead.vy + other.vy) / 2 : lead.vy;
+    const look = low ? 0 : 0.102 * Math.min(1, 204 / (Math.hypot(vx, vz) || 1));
+    const fx = (q ? (p.x + q.x) * 0.5 : p.x) + vx * look;
+    const fz = (q ? (p.y + q.y) * 0.5 : p.y) + vz * look;
     const xlim = Math.min(921, Math.max(0, 1542 - sw * 0.5)),
       zlim = Math.min(605, Math.max(0, 1080 - sh * 0.68));
     this.x += (clamp(fx, -xlim, xlim) - this.x) * smooth;
     this.z += (clamp(fz, -zlim, zlim) - this.z) * smooth;
     this.offsetY += (v.groundY(this.x, this.z) + 30 - this.offsetY) * smooth;
-    const j = low ? 0 : Math.max(0, s.hit - 0.17, (s.ally?.hit ?? 0) - 0.17) * 18;
+    const j = low ? 0 : Math.max(0, s.hit - 0.17, (s.ally?.hit ?? 0) - 0.17) * 10.2;
     v.start(
-      low ? 0 : s.now,
-      this.x + j * Math.cos(85 * s.now),
+      low ? 0 : this.clock,
+      this.x + j * Math.cos(42 * this.clock),
       this.offsetY,
-      this.z + j * Math.sin(105 * s.now),
+      this.z + j * Math.sin(56 * this.clock),
       this.scale,
       tilt,
       low,
@@ -119,22 +138,29 @@ export class Stage {
 }
 const sizeOf = (m: Raider) =>
   m.type === 'chief' ? 1.39 : m.type === 'runner' ? 0.73 : m.type === 'guard' ? 1 : 0.84;
-function champion(stage: Stage, p: Gunner, dt: number, low: boolean, aim: Aim) {
+function champion(stage: Stage, p: Gunner, low: boolean, aim: Aim) {
   const { b, v } = stage,
     c = b.c,
-    h = p.hero,
+    h = stage.at(p.hero),
+    { vx, vy } = stage.velocity(p.hero),
     first = p.number === 1;
   const x = h.x,
     z = h.y,
     y = v.groundY(x, z);
-  const speed = Math.hypot(h.vx, h.vy),
+  const speed = Math.hypot(vx, vy),
     moving = speed > 9,
-    stride = Math.atan2(h.vx, h.vy);
+    stride = Math.atan2(vx, vy);
   const du = p.duel;
   const cutting = du?.swing === 'cut' && (du.animation > 0 || du.link > 0);
   const blocking = !!du?.guard;
   const gun = blocking || cutting ? 0 : p.weapon;
-  const fire = gun ? clamp(p.recoil / 0.22) : clamp(p.swing / 0.26);
+  const delay = (1 - stage.fraction) * quantum;
+  const active = du && du.animation > 0;
+  const fire = gun
+    ? clamp(p.recoil / 0.22)
+    : active && du?.span
+      ? clamp((du.animation + delay) / du.span)
+      : clamp(p.swing / 0.26);
   const desired =
     p.dash > 0
       ? bearing(p.dashAngle)
@@ -146,8 +172,7 @@ function champion(stage: Stage, p: Gunner, dt: number, low: boolean, aim: Aim) {
             ? bearing(aim.look)
             : moving
               ? stride
-              : stage.heading(h, first ? -0.52 : 0.48);
-  const yaw = stage.face(h, desired, dt === 0 ? 100 : dt * (fire ? 0.88 : 0.44) * 57);
+              : heading(p.hero, first ? -0.52 : 0.48);
   const tone = first ? gold : aqua;
   const s = 1.09;
   v.guard(x, y + 34, z, first ? 0 : 1);
@@ -157,20 +182,23 @@ function champion(stage: Stage, p: Gunner, dt: number, low: boolean, aim: Aim) {
     x,
     y,
     z,
-    yaw,
+    key: p.hero,
+    clock: stage.clock,
+    yaw: desired,
     stride,
     size: s,
-    travel: h.travel,
+    travel: p.hero.travel,
     pace: clamp(speed / 152),
     player: true,
     coat: suits[p.kit.hero],
     gun,
     attack: fire,
     guard: blocking,
-    reverse: cutting && du?.beat === 2,
-    finisher: cutting && du?.beat === 3,
+    across: !!du && du.beats === 1 && du.link > 0.112,
+    beat: du?.swing === 'weapon' ? 3 : du?.beat,
+    contact: du?.beat === 3 || du?.swing === 'weapon' ? 0.184 / 0.46 : 0.117 / 0.34,
     stagger: clamp(p.hit * 4),
-    lean: p.dash > 0 ? 0.51 : 0,
+    dash: p.dash > 0 ? clamp((p.dash + delay) / 0.275) : 0,
     pose: !p.hp ? 'kneel' : undefined,
     low,
   });
@@ -245,10 +273,11 @@ function champion(stage: Stage, p: Gunner, dt: number, low: boolean, aim: Aim) {
     v.lamp(a, y + 46, d, 117, false, 3);
   }
 }
-function foe(stage: Stage, s: Party, m: Raider, dt: number, low: boolean) {
+function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
   const { v, b } = stage,
-    x = m.x,
-    z = m.y,
+    point = stage.at(m),
+    x = point.x,
+    z = point.y,
     y = v.groundY(x, z),
     size = sizeOf(m);
   if (!v.visible(x, y, z, 110) && !m.prepare) return;
@@ -266,7 +295,21 @@ function foe(stage: Stage, s: Party, m: Raider, dt: number, low: boolean) {
         : speed > 2
           ? stride
           : Math.atan2(s.hero.x - x, s.hero.y - z);
-  const yaw = stage.face(m, facing, dt ? dt * 19 : 100);
+  const delay = (1 - stage.fraction) * quantum;
+  const charging = chief || fast;
+  const wind = charging ? (chief ? 0.81 : 0.53) : 0.39;
+  // A recovery exists only if this fighter actually wound up. New
+  // arrivals also start with a cooldown, but must not slash at thin air.
+  const recovery = (chief ? 1.83 : 2.8) - m.cooldown - delay;
+  const follow = charging ? (recovery >= -quantum ? clamp(1 - recovery / 0.27) : 0) : stage.recovery(m);
+  const blade =
+    m.wind > 0
+      ? 1 - 0.61 * clamp(1 - (m.wind + delay) / wind)
+      : m.charge > 0
+        ? 0.39
+        : follow
+          ? 0.39 * follow
+          : 0;
   if (m.wind > 0) {
     if (chief || fast) b.aimed(m, chief ? 227 : 159, danger + 'cd', '#b617183f', m.angle, 0.31);
     else b.aimed(m, m.r + 41, danger, '#b2241b24', m.angle, 2.4);
@@ -284,9 +327,11 @@ function foe(stage: Stage, s: Party, m: Raider, dt: number, low: boolean) {
     x,
     y,
     z,
-    yaw,
+    key: m,
+    clock: stage.clock,
+    yaw: follow || m.wind > 0 || m.charge > 0 ? bearing(m.angle) : facing,
     size,
-    pace: clamp(speed / 84),
+    pace: clamp(speed / 123),
     travel: m.travel,
     stride,
     offset: m.id * 0.47,
@@ -295,14 +340,17 @@ function foe(stage: Stage, s: Party, m: Raider, dt: number, low: boolean) {
     coat: role === 'doctor' ? 'doctor' : m.type,
     shield: role === 'shield',
     drum: role === 'drummer',
-    attack: m.wind > 0 ? clamp(m.wind / 0.29) : m.charge > 0 ? 0.62 : 0,
+    attack: role === 'marksman' ? clamp(((m.skill ?? 0) - s.now - 3.78) / 0.22) : blade,
+    contact: 0.61,
+    beat: charging ? 4 : m.id % 2 ? 1 : 2,
+    charging: m.charge > 0,
     stagger: clamp(m.hit / 0.16),
     low,
   });
   if (m.burn > 0) v.sparks.add(x, y + 24, z, 15, 40, 0xff6622, 0.72);
   if (s.blitz) v.sparks.add(x, y + 34, z, 20, 45, 0x6ee2ff, 0.58);
   if (m.hit > 0.04) v.sparks.add(x, y + 28, z, 29, 31, 0xffb364, clamp(m.hit * 5));
-  const at = b.at(m, 86 * size);
+  const at = b.at(point, 86 * size);
   if (m.wind > 0 || m.charge > 0) {
     const c = b.c;
     const timed = imminent(m, s) || (s.ally && imminent(m, s.ally));
@@ -346,8 +394,8 @@ export function render(stage: Stage, s: Party, dt: number, low: boolean, aims: A
   items(b, s, low);
   objectives(b, s, low);
   ballistics(b, s);
-  for (const m of s.enemies) if (m.hp > 0) foe(stage, s, m, dt, low);
-  champion(stage, s, dt, low, aims[0]);
+  for (const m of s.enemies) if (m.hp > 0) foe(stage, s, m, low);
+  champion(stage, s, low, aims[0]);
   if (s.ally) {
     const a = s.ally;
     if (dist2(s.hero, a.hero) > 422 ** 2) {
@@ -355,7 +403,7 @@ export function render(stage: Stage, s: Party, dt: number, low: boolean, aims: A
       b.line(b.at(s.hero), b.at(a.hero), '#ffdd9761', 1.64);
       b.c.setLineDash([]);
     }
-    champion(stage, a, dt, low, aims[1]);
+    champion(stage, a, low, aims[1]);
     effects(b, a, low);
   }
   effects(b, s, low);

@@ -68,7 +68,7 @@ export class Battlefield {
   field: HTMLElement;
   pane: HTMLElement;
   map: HTMLElement;
-  art: FieldArt;
+  art: FieldArt & { beforeStep?: () => void; fraction?: number };
   b: Front;
   focus: Focus = emptyFocus();
   speed = 1;
@@ -577,7 +577,8 @@ export class Battlefield {
   }
   advance(dt: number) {
     if (!this.frozen && (this.focus.site < 0 || this.focus.order)) {
-      this.b.frame(dt * this.speed * (this.focus.order ? 0.35 : 1));
+      const fraction = this.b.frame(dt * this.speed * (this.focus.order ? 0.35 : 1), this.art.beforeStep);
+      if (this.art.beforeStep) this.art.fraction = fraction;
       if (this.b.clock - this.lastSave > 360) this.save();
     }
     this.draw();

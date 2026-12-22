@@ -18,8 +18,8 @@ export class Footsteps {
   private gust = 0;
   play(p: Walker, seconds: number, climate: string) {
     if (!mixer || mixer.suspended || mixer.scene !== 'run') return;
-    if (p.distance - this.last > 0.978 && p.pace > 0.22 && p.grounded) {
-      this.last = p.distance;
+    if (p.contacts !== this.last && p.grounded) {
+      this.last = p.contacts;
       const deck = onBridge(p.x, p.z);
       mixer.sample(deck ? board : grass, deck ? 0.076 : 0.168, {
         gap: 0.135,

@@ -662,7 +662,7 @@ export class HomesteadView {
       s = this.s,
       tick = calm ? 0 : s.time;
     this.eyes.update(dt);
-    this.players.update(s.time, dt);
+    this.players.update(s.time, dt, this.age);
     if (this.eyes.walking) this.steps.play(this.eyes.person, this.age, s.climate);
     this.fields.update(
       tick,
@@ -676,7 +676,7 @@ export class HomesteadView {
     this.birds(tick);
     this.weather.update(this.eyes, tick, s.climate);
     this.ink.climate(s.climate);
-    this.ink.draw(tick);
+    this.ink.draw(tick, this.eyes.walking ? 0 : this.eyes.scale);
     this.project();
   }
 }

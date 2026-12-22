@@ -190,6 +190,7 @@ export class MillValley {
   }
   paint(t: number) {
     if (this.host.hidden) return;
+    const dt = t - this.millis;
     this.millis = t;
     const v = world(),
       tall = v.w < v.h;
@@ -240,6 +241,6 @@ export class MillValley {
         true,
       );
     }
-    v.end();
+    v.end(dt);
   }
 }

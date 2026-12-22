@@ -70,44 +70,6 @@ function sparkShower(
     v.sparks.add(x1, yy, z1, 1.36, 4.21 * (1 - u) + 1, col, 1 - u, -0.41, a + u);
   }
 }
-function slice(b: Ink, e: Fx, f: number) {
-  const { v, c } = b,
-    x = e.x,
-    z = e.y,
-    u = 1 - f;
-  const r = e.size,
-    a = e.angle + 1.69 - Math.pow(u, 0.83) * 3.21;
-  const count = 32,
-    span = Math.min(1.84, u * 6.5);
-  c.save();
-  for (let j = 0; j < 3; j++) {
-    c.beginPath();
-    const radius = r * (1 - j * 0.115);
-    for (let k = 0; k <= count; k++) {
-      const q = k / count,
-        o = a + (1 - q) * span;
-      const m = x + Math.cos(o) * radius,
-        n = z + Math.sin(o) * radius;
-      const p = v.xy(m, v.groundY(m, n) + 12 + q * 14, n);
-      c.lineTo(p.x, p.y);
-      if (!j && k % 4 === 2) v.sparks.add(m, v.groundY(m, n) + 18, n, 9, 7, 0xff9823, 0.54 * q * f);
-    }
-    for (let k = count; k >= 0; k--) {
-      const q = k / count,
-        o = a + (1 - q) * span,
-        d = radius - ((j ? 11 : 5.2) * q * r) / 128;
-      const m = x + Math.cos(o) * d,
-        n = z + Math.sin(o) * d;
-      const p = v.xy(m, v.groundY(m, n) + 12 + q * 14, n);
-      c.lineTo(p.x, p.y);
-    }
-    c.globalAlpha = clamp(f * (j === 0 ? 1.1 : 0.29));
-    c.fillStyle = j === 0 ? '#ffda76' : '#ff8415';
-    c.fill();
-  }
-  c.restore();
-}
-
 export function effects(b: Ink, p: Gunner, low: boolean) {
   const { v, c } = b;
   for (const q of p.flames) {
@@ -124,7 +86,22 @@ export function effects(b: Ink, p: Gunner, low: boolean) {
     if (!e.to && !v.visible(x, y, z, Math.max(93, e.size * 1.24))) continue;
     switch (e.kind) {
       case 'cut':
-        slice(b, e, f);
+        // The sword itself draws the arc. Let the contact effect mark only
+        // the edge of a heavy sweep, not a second, independent swing.
+        if (!low && e.span > 0.27 && u < 0.43) {
+          for (const side of [-1, 1]) {
+            const a = e.angle + side * u * 3.4;
+            v.sparks.add(
+              x + Math.cos(a) * e.size * 0.77,
+              y + 29 + u * 13,
+              z + Math.sin(a) * e.size * 0.77,
+              7,
+              4.3,
+              0xffce6b,
+              0.72 * (1 - u / 0.43),
+            );
+          }
+        }
         break;
       case 'dust':
         b.circle(e, e.size * u, '#ffc173ac', 3);
@@ -189,18 +166,19 @@ export function effects(b: Ink, p: Gunner, low: boolean) {
         if (e.to) feather(b, e, u);
         break;
       case 'fall':
-        if (!low && u < 0.84) {
+        if (!low && u < 0.96) {
           const a = e.angle,
-            d = 18 * u;
+            d = 16 * (1 - (1 - u) ** 3);
           figure(v, {
             x: x + Math.cos(a) * d,
-            y: y - 29 * u * u,
+            y: y - 31 * clamp((u - 0.68) / 0.28) ** 2,
             z: z + Math.sin(a) * d,
-            yaw: -a + 0.29,
+            yaw: -Math.PI / 2 - a,
             coat: e.type ?? 'line',
-            size: (e.type === 'chief' ? 1.23 : 0.8) * (1 - 0.31 * u),
+            size: e.type === 'chief' ? 1.39 : e.type === 'runner' ? 0.73 : e.type === 'guard' ? 1 : 0.84,
             pose: 'fallen',
-            lean: u * 0.74,
+            fall: u,
+            stagger: 1 - u,
           });
         }
         if (!low) sparkShower(v, x, y + 21, z, u, e.angle, 0xff9218, 7);

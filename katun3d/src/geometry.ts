@@ -51,15 +51,19 @@ export const palette = {
 export const P = palette;
 export type Ring = [number, number, number?, number?, number?, number?]; // y, rx, rz, cx, cz, phase
 // A single indexed draw per sketch. Pigments are authored in display space, including the
-// hand-picked shadows and highlights. Hard edges are recovered from position in the shader.
+// hand-picked shadows and highlights. A zero normal asks the shader for a hard face.
+// Soft volumes use three extra bytes per vertex. Indexed wisps and wool share their vertices.
 export class Brush {
   private pos: number[] = [];
   private color: number[] = [];
+  private normal: number[] = [];
   private faces: number[] = [];
   get triangles() {
     return this.faces.length / 3;
   }
-  private vertex(p: V, c: number) {
+  private vertex(p: V, c: number, n?: V) {
+    if (n) this.normal.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127));
+    else this.normal.push(0, 0, 0);
     this.color.push((c >> 16) & 255, (c >> 8) & 255, c & 255);
     this.pos.push(...p);
     return this.pos.length / 3 - 1;
@@ -94,6 +98,43 @@ export class Brush {
       y + b * h * 0.5,
       z + (c * d * co - a * w * si) * 0.5,
     ];
+    // Catch a narrow strip of daylight on the arrises of the large timbers, stonework
+    // and plaster. Keep the tiny joinery and the hundreds of distant fence rails cheap.
+    const edge = Math.min(w, h, d);
+    if (edge >= 0.102 && Math.max(w, h, d) > 0.29) {
+      const bevel = Math.min(0.039, edge * 0.16);
+      const u = 1 - (2 * bevel) / w,
+        v = 1 - (2 * bevel) / h,
+        t = 1 - (2 * bevel) / d;
+      const loop = (y: number): V[] => [
+        at(-u, y, 1),
+        at(u, y, 1),
+        at(1, y, t),
+        at(1, y, -t),
+        at(u, y, -1),
+        at(-u, y, -1),
+        at(-1, y, -t),
+        at(-1, y, t),
+      ];
+      const low = loop(-v),
+        top = loop(v);
+      const corner = rgb(side, col, 0.55);
+      this.join(low, top, (i) => (i % 2 ? corner : i % 4 === 0 ? col : side));
+      for (const high of [false, true]) {
+        const y = high ? 1 : -1,
+          ring = high ? top : low,
+          flat = high ? cap : side;
+        const inner = [at(-u, y, t), at(u, y, t), at(u, y, -t), at(-u, y, -t)];
+        this.quad(inner[0], inner[1], inner[2], inner[3], flat);
+        for (let j = 0; j < 4; j++) {
+          const p = (j + 1) % 4,
+            c = rgb(flat, j % 2 ? side : col, 0.4);
+          this.quad(ring[2 * j], ring[2 * j + 1], inner[p], inner[j], c, c, flat, flat);
+          this.tri(ring[2 * j + 1], ring[2 * p], inner[p], c, c, flat);
+        }
+      }
+      return;
+    }
     const a = at(-1, -1, -1),
       b = at(1, -1, -1),
       c = at(1, -1, 1),
@@ -121,20 +162,30 @@ export class Brush {
         Math.sin(angle),
       );
     };
-    let prev = rad(0);
-    for (let i = 1; i <= n; i++) {
+    const slope = (r - end) / (Math.hypot(...delta(b, a)) || 1),
+      base = this.pos.length / 3;
+    for (let i = 0; i < n; i++) {
       const p = rad(i),
-        c = add(a, prev, r),
-        d = add(a, p, r),
-        f = add(b, p, end),
-        g = add(b, prev, end);
-      if (end === 0) this.tri(c, d, b, col);
-      else if (r === 0) this.tri(f, g, a, col);
-      else this.quad(c, d, f, g, col);
-      if (end > 0) this.tri(g, f, b, cap);
-      if (r > 0) this.tri(d, c, a, col);
-      prev = p;
+        side = unit(add(p, dir, slope));
+      this.vertex(add(a, p, r), col, side);
+      this.vertex(add(b, p, end), col, side);
     }
+    for (let i = 0; i < n; i++) {
+      const p = base + 2 * i,
+        q = base + 2 * ((i + 1) % n);
+      if (r > 0) this.faces.push(p, q, p + 1);
+      if (end > 0) this.faces.push(p + 1, q, q + 1);
+    }
+    if (r > 0)
+      this.cap(
+        Array.from({ length: n }, (_, i) => add(a, rad(i), r)),
+        col,
+      );
+    if (end > 0)
+      this.cap(
+        Array.from({ length: n }, (_, i) => add(b, rad(i), end)),
+        cap,
+      );
   }
   line(points: V[], width: number, col: number, n = 6) {
     for (let i = 1; i < points.length; i++) this.rod(points[i - 1], points[i], width, width, col, n);
@@ -157,13 +208,32 @@ export class Brush {
   cap(r: V[], col: number) {
     for (let i = 2; i < r.length; i++) this.tri(r[0], r[i - 1], r[i], col);
   }
+  // Closed horizontal sections. Share normals across colour seams, even when the
+  // surface is offset, tilted or pleated. Do not smooth the top and bottom caps.
+  surface(rings: V[][], dye: (band: number, i: number, upper: boolean) => number) {
+    const n = rings[0].length;
+    const normals = rings.map((row, j) =>
+      row.map((_, i) => {
+        const across = delta(row[(i + 1) % n], row[(i + n - 1) % n]);
+        const up = delta(rings[Math.min(rings.length - 1, j + 1)][i], rings[Math.max(0, j - 1)][i]);
+        return unit(cross(across, up));
+      }),
+    );
+    for (let j = 1; j < rings.length; j++) {
+      const base = this.pos.length / 3;
+      for (let i = 0; i < n; i++) {
+        this.vertex(rings[j - 1][i], dye(j - 1, i, false), normals[j - 1][i]);
+        this.vertex(rings[j][i], dye(j - 1, i, true), normals[j][i]);
+        const k = base + 2 * i,
+          l = base + 2 * ((i + 1) % n);
+        this.faces.push(k, l, l + 1, k, l + 1, k + 1);
+      }
+    }
+  }
   lathe(rings: Ring[], cols: number | number[], n = 10, facets = 0) {
     const a = rings.map((r) => this.ring(r[0], r[1], r[2], r[3], r[4], r[5], n));
     const c = (i: number) => (typeof cols === 'number' ? cols : cols[Math.min(i, cols.length - 1)]);
-    for (let i = 1; i < a.length; i++) {
-      const k = c(i - 1);
-      this.join(a[i - 1], a[i], facets === 0 ? k : (j) => tint(k, facets * (((j * 17) % 5) / 4 - 0.45)));
-    }
+    this.surface(a, (i, j) => (facets ? tint(c(i), facets * (((j * 17) % 5) / 4 - 0.45)) : c(i)));
     this.cap(a[0], c(0));
     this.cap(a[a.length - 1], c(a.length - 1));
   }
@@ -180,7 +250,7 @@ export class Brush {
     jitter = 0,
     rand = seed(22),
   ) {
-    let prev: V[] = [];
+    const base = this.pos.length / 3;
     for (let j = 0; j <= rows; j++) {
       const a = (pi * j) / rows,
         rad = Math.sin(a);
@@ -191,13 +261,23 @@ export class Brush {
           p[1] += jitter * (rand() - 0.5) * ry;
           p[2] += jitter * (rand() - 0.5) * rz;
         }
-      if (j)
-        for (let i = 0; i < n; i++) {
-          const k = (i + 1) % n;
-          if (j > 1) this.tri(prev[i], prev[k], ring[i], col);
-          if (j < rows) this.tri(ring[k], ring[i], prev[k], col);
-        }
-      prev = ring;
+      for (let i = 0; i < n; i++) {
+        const point = ring[i];
+        this.vertex(
+          point,
+          col,
+          unit([
+            (point[0] - x) / (rx * rx || 1),
+            (point[1] - y) / (ry * ry || 1),
+            (point[2] - z) / (rz * rz || 1),
+          ]),
+        );
+        if (j === 0) continue;
+        const k = base + (j - 1) * n + i,
+          q = base + (j - 1) * n + ((i + 1) % n);
+        if (j > 1) this.faces.push(k, q, k + n);
+        if (j < rows) this.faces.push(q + n, k + n, q);
+      }
     }
   }
   // Author in local coordinates, then stamp with a rigid transform into the same draw.
@@ -210,6 +290,13 @@ export class Brush {
         b = other.pos[i + 1],
         d = other.pos[i + 2];
       this.pos.push(x + a * co + d * si, y + b * s, z + d * co - a * si);
+      const nx = other.normal[i],
+        nz = other.normal[i + 2];
+      this.normal.push(
+        Math.round((nx * co + nz * si) / (s || 1)),
+        other.normal[i + 1],
+        Math.round((nz * co - nx * si) / (s || 1)),
+      );
       this.color.push(other.color[i], other.color[i + 1], other.color[i + 2]);
     }
     for (const v of other.faces) this.faces.push(v + start);
@@ -218,6 +305,7 @@ export class Brush {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('pigment', new BufferAttribute(new Uint8Array(this.color), 3, true));
+    g.setAttribute('normal', new BufferAttribute(new Int8Array(this.normal), 3, true));
     g.setIndex(this.faces);
     g.computeBoundingSphere();
     return g;

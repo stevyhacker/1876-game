@@ -1,4 +1,5 @@
 import path from 'node:path';
+import metadata from '../package.json' with { type: 'json' };
 import { fileURLToPath } from 'node:url';
 export const pc = fileURLToPath(new URL('../', import.meta.url));
 export const root = path.dirname(pc.slice(0, -1));
@@ -17,7 +18,7 @@ export function edition(sku) {
     game,
     sku,
     demo,
-    version: '1.0.0',
+    version: metadata.version,
     title: g.title + (demo ? ' · ' + g.demoTitle + ' Demo' : ''),
     exe: g.exe + (demo ? 'Demo' : ''),
   };

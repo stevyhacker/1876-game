@@ -103,7 +103,7 @@ export class Pasture {
       [-1.69, -0.79, 1.1, 0.49],
     ];
     for (const [i, [x, z, yaw, size]] of animals.entries()) {
-      const a = animal(ink.castMembers, ink.mat.stone, false, i, true);
+      const a = animal(ink.castMembers, ink.mat.actor, false, i, true);
       a.root.position.set(x, l.y(x, z), z);
       a.root.rotation.y = yaw;
       a.root.scale.setScalar(size);

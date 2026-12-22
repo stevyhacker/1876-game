@@ -5,7 +5,18 @@ import { outcrop, scrub } from './highlands.ts';
 import { rubble } from './paving.ts';
 import { lantern, type Hearths } from './forge.ts';
 type Roll = () => number;
-type Crossing = { z: number; slope: number; span: number; stone: boolean };
+type Crossing = {
+  t: number;
+  center: V;
+  cos: number;
+  sin: number;
+  grade: number;
+  length: number;
+  span: number;
+  stone: boolean;
+};
+type Wake = { x: number; z: number; time: number; size: number; force: number };
+const waterLevel = -3.69;
 const smooth = (v: number) => {
   v = clamp(v);
   return v * v * (3 - 2 * v);
@@ -31,6 +42,8 @@ export class Brook {
   private swap: boolean;
   private icy: boolean;
   private foam: V[] = [];
+  private footprints = new WeakMap<object, number>();
+  private wakes: Wake[] = [];
   constructor(info: River) {
     this.line = info.line;
     this.height = info.height;
@@ -44,10 +57,10 @@ export class Brook {
     return this.swap ? [z, this.height(z) + h, x] : [x, this.height(z) + h, z];
   }
   road(points: Path, span: number, arch = false) {
-    const p = (i: number) => (this.swap ? { x: points[i].y, y: points[i].x } : points[i]);
+    const point = (i: number) => (this.swap ? { x: points[i].y, y: points[i].x } : points[i]);
     for (let i = 1; i < points.length; i++) {
-      const a = p(i - 1),
-        b = p(i);
+      const a = point(i - 1),
+        b = point(i);
       const u = a.x - this.line(a.y),
         v = b.x - this.line(b.y);
       if (u < 0 === v < 0 || Math.abs(v - u) < 0.03) continue;
@@ -61,19 +74,33 @@ export class Brook {
       }
       const z = a.y + (b.y - a.y) * ((lo + hi) / 2);
       const slope = clamp((b.y - a.y) / (v - u), -1.14, 1.14);
-      if (this.crossings.every((other) => Math.abs(other.z - z) > (span + other.span) * 0.66 + 17))
-        this.crossings.push({ z, slope, span, stone: arch });
+      if (this.crossings.some((other) => Math.abs(other.t - z) <= (span + other.span) * 0.66 + 17)) continue;
+      // The constructed bridge is straight, even across a bend. Store its axes
+      // once so placement, the riverbank and both boots use the same plane.
+      const p = this.at(-this.r, z - this.r * slope),
+        q = this.at(this.r, z + this.r * slope);
+      const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+      this.crossings.push({
+        t: z,
+        center: this.at(0, z),
+        cos: (q[0] - p[0]) / len,
+        sin: (q[2] - p[2]) / len,
+        grade: (q[1] - p[1]) / len,
+        length: len + 33,
+        span,
+        stone: arch,
+      });
     }
     return this;
   }
-  private roadWeight(d: number, t: number) {
-    let weight = 0;
-    for (const c of this.crossings) {
-      const dz = t - c.z - d * c.slope;
-      const width = 0.5 * c.span * Math.sqrt(1 + c.slope * c.slope);
-      weight = Math.max(weight, smooth((width + 27 - Math.abs(dz)) / 27));
-    }
-    return weight;
+  private deck(c: Crossing, x: number, z: number) {
+    const dx = x - c.center[0],
+      dz = z - c.center[2];
+    const end = Math.abs(dx * c.cos + dz * c.sin) - 0.5 * c.length;
+    const side = Math.abs(dz * c.cos - dx * c.sin) - 0.5 * c.span;
+    // Keep the transition shallower than the viewing angle. A screen
+    // coordinate must identify one point on the ford, even at low zoom.
+    return smooth(1 - Math.max(end, side) / 35);
   }
   near(x: number, z: number, margin = 18) {
     const u = this.swap ? z : x,
@@ -91,9 +118,14 @@ export class Brook {
       const bank = smooth((this.r + 129 - ad) / 112),
         ground = base(x, z);
       if (!bank) return ground;
-      const bridge = this.roadWeight(d, t);
-      const river =
-        this.height(t) + 1.2 - (this.icy ? 4.1 : 7.6) * (1 - bridge) * smooth((this.r + 7 - ad) / 26);
+      let river = this.height(t) + 1.2 - (this.icy ? 4.1 : 10.7) * smooth((this.r + 16 - ad) / 45);
+      for (const c of this.crossings) {
+        const blend = this.deck(c, x, z);
+        if (!blend) continue;
+        const along = (x - c.center[0]) * c.cos + (z - c.center[2]) * c.sin;
+        const top = c.center[1] + 2 + along * c.grade;
+        river += (top - river) * blend;
+      }
       return ground + (river - ground) * bank;
     };
   }
@@ -104,15 +136,12 @@ export class Brook {
     return 21 * smooth((this.r + 12 - Math.abs(u - this.line(t)) + rough) / 27);
   };
   private bridge(g: Carve, c: Crossing, f: Hearths, r: Roll) {
-    const [x, y, z] = this.at(0, c.z),
-      q = this.at(this.r, c.z + this.r * c.slope),
-      p = this.at(-this.r, c.z - this.r * c.slope);
-    const length = Math.hypot(p[0] - q[0], p[2] - q[2]) + 33;
-    const angle = Math.atan2(p[2] - q[2], q[0] - p[0]);
-    const w = c.span;
+    const [x, y, z] = c.center,
+      { length, span: w } = c;
+    const angle = Math.atan2(-c.sin, c.cos);
     const n = Math.ceil(length / (c.stone ? 17 : 8.3)),
       l = length / n;
-    g.at(pose(x, y + 1.9, z, angle, 0, Math.atan2(q[1] - p[1], length - 33)), () => {
+    g.at(pose(x, y + 1.9, z, angle, 0, Math.atan(c.grade)), () => {
       for (const side of [-1, 1]) {
         g.block(
           0,
@@ -208,7 +237,7 @@ export class Brook {
             const left = (i * 0.4 - 1) * (this.r + 24),
               right = left + 0.4 * (this.r + 24);
             const color = this.icy ? 0x799296 : i === 0 || i === 4 ? 0x486457 : 0x275359;
-            const depth = this.icy ? -2.77 : -3.69;
+            const depth = this.icy ? -2.77 : waterLevel;
             g.face(
               this.at(left, z, depth),
               this.at(left, d, depth),
@@ -224,8 +253,8 @@ export class Brook {
           const side = i % 2 ? 1 : -1;
           const z = base + r() * 249,
             d = side * (this.r + 26 * r() - 4);
-          if (this.roadWeight(d, z) > 0.02) continue;
           const [x, y, q] = this.at(d, z);
+          if (this.crossings.some((c) => this.deck(c, x, q) > 0.02)) continue;
           if (!allow(x, q)) continue;
           const size = 2.74 + r() ** 2 * 10.71;
           g.atPoint(x, y - 4.24, q, r() * turn, () => {
@@ -250,7 +279,57 @@ export class Brook {
     }
     for (const c of this.crossings) v.fixed((g) => this.bridge(g, c, f, r));
   }
+  // Spawn a single ring at touchdown. Leave it in the river when the
+  // character moves on, so fast crossings leave a trail of footfalls.
+  plant(v: World, walker: object, side: number, x: number, z: number, size: number, force: number) {
+    if (this.icy || force < 0.15 || this.footprints.get(walker) === side) return;
+    this.footprints.set(walker, side);
+    const t = this.swap ? x : z;
+    if (!this.near(x, z, 0) || this.height(t) + waterLevel - v.groundY(x, z) < 0.22) return;
+    if (this.wakes.length < 112) this.wakes.push({ x, z, time: v.time, size, force });
+  }
+  private ripples(v: World) {
+    let n = 0;
+    for (const wake of this.wakes) {
+      const { x, z, time, size, force } = wake;
+      const dt = v.time - time;
+      if (dt < 0 || dt > 0.57) continue;
+      this.wakes[n++] = wake;
+      const y = this.height(this.swap ? x : z) + waterLevel + 1.04;
+      if (!v.visible(x, y, z, 24)) continue;
+      const f = dt / 0.57;
+      const k = (1 - f) ** 2 * force;
+      const radius = size * (4 + 22 * (1 - (1 - f) ** 1.6));
+      const u = this.swap ? dt * 6 : 0,
+        w = this.swap ? 0 : dt * 6;
+      v.dust.add(x + u, y, z + w, radius, radius * 0.94, 0xd4f9ff, 0.76 * k, 0.65 + 0.22 * f, 0, true);
+      v.dust.add(x + u, y + 0.04, z + w, radius * 0.82, radius * 0.78, 0xaff9ff, 0.33 * k, -1.6, 0, true);
+      for (let j = 0; j < 5; j++) {
+        const a = j * 2.4 + x + z;
+        const rise = dt / (0.177 + 0.031 * j);
+        if (rise > 1) continue;
+        const width = size * (0.86 + 0.26 * (j % 2));
+        const distance = size * (2 + rise * (4 + j * 2));
+        v.dust.add(
+          x + Math.cos(a) * distance,
+          y + size * force * rise * (1 - rise) * (12 + 7 * j),
+          z + Math.sin(a) * distance,
+          width,
+          width * (1.86 - rise),
+          0xe0f8ff,
+          0.94 * force * (1 - rise * rise),
+          -0.45,
+          Math.cos(a) * 0.65,
+        );
+      }
+    }
+    this.wakes.length = n;
+  }
   animate(v: World) {
+    if (!this.icy && v.time > 0) {
+      v.brook = this;
+      this.ripples(v);
+    } else if (this.wakes.length) this.wakes.length = 0;
     let i = 0;
     for (const [x, y, z] of this.foam) {
       const t = (v.time * 0.74 + i++ * 0.286) % 1;

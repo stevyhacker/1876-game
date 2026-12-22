@@ -34,8 +34,12 @@ void main(){
    float loose=smoothstep(1.,28.,-position.y);
    float a=position.y*.243+position.x*.137+t*6.67;
    float ripple=wind*loose;
-   world.z+=ripple*(sin(a)*2.18+sin(a*1.71+t)*1.27);
-   world.y+=(cos(a+t)*1.46+.51*sin(a*1.3))*ripple;
+   // Ripple along the local cape normal even if the fighter turns.
+   vec3 billow = vec3(0.,cos(a+t)*1.31+.51*sin(a*1.3),sin(a)*2.42+sin(a*1.71+t)*1.25);
+   #ifdef USE_INSTANCING
+    billow = mat3(instanceMatrix)*billow;
+   #endif
+   world+=billow*ripple;
    N=normalize(N+vec3(.45*cos(a),.24*sin(a),0.)*.41*ripple);
  }else if(kind>21.5&&kind<28.5){
    float a=world.x*.039+world.z*.021+t*2.13;
@@ -71,7 +75,7 @@ uniform float castBias,castWeight;
 uniform vec4 slab;
 uniform float texel;
 uniform vec4 fires[8];
-uniform vec3 watch[2];
+
 
 float sat(float v){return clamp(v,0.,1.);}
 // Perturb the geometric normal in the coordinate system of the projection.
@@ -117,14 +121,6 @@ void main(){
  vec3 n=normalize(N);
  float id=floor(kind+.5);
  vec3 v=eye;
- if(scenery>.5&&id!=13.&&id!=10.&&id!=6.&&id!=16.&&id!=9.){
-   for(int i=0;i<2;i++){
-    vec3 offset=world-watch[i];
-    float z=dot(offset,v);
-    float r=length(offset-v*z);
-    if(z>32. && r<46. && fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.989,74.23)))*43758.5)>.13+.87*smoothstep(23.,46.,r)) discard;
-   }
- }
  vec3 m=modelPoint;
  vec3 k=abs(n);
  vec3 axis=k.y>max(k.x,k.z)?vec3(0.,1.,0.):k.x>k.z?vec3(1.,0.,0.):vec3(0.,0.,1.);
@@ -162,14 +158,14 @@ void main(){
    float dirt=tex.a;
    vec4 gravel=texture2D(limestone,m.xz*.0097);
    rough=.91-.34*wet+.16*(gravel.a-.5);
-   n=bump(n,axis,(gravel.rg-.5)*.51);
+   n=bump(n,axis,(gravel.rg-.5)*.32);
    float worn=smoothstep(.62,.86,gravel.a+.21*(brush.b-.5));
    c=mix(c,vec3(.458,.371,.269),worn*.31);
    patina+=.599*(gravel.b-.5)+.071*(gravel.a-.5);
  } else if(id==0.||id==12.){
    vec4 grit=texture2D(limestone,tuv*.0123);
    vec4 seam=texture2D(limestone,tuv.yx*vec2(.0061,.0056)+.38);
-   n=bump(n,axis,(grit.rg-.5)*.406+(seam.gr-.5)*.16);
+   n=bump(n,axis,(grit.rg-.5)*.285+(seam.gr-.5)*.095);
    float powder=smoothstep(.61,.91,grit.a+.36*(brush.b-.54)+.25*(seam.a-.5));
    float stain=smoothstep(.4,.91,1.-seam.a+.27*(grit.a-.5));
    patina+=.41*(grit.b-.5)+.245*(seam.b-.5)+.061*powder-.136*stain;
@@ -197,7 +193,7 @@ void main(){
  }else if(id==4.||id==15.) {
    vec4 thread=texture2D(timber,(m.xz+vec2(-.33,.82)*m.y)*.032);
    patina+=.367*(thread.b-.5);
-   n=bump(n,axis,(thread.rg-.5)*.214);
+   n=bump(n,axis,(thread.rg-.5)*.11);
    rough=.784+.18*(thread.a-.5);
    if(id==15.&&dot(n,v)<0.)n=-n;
  }else if(id==19.||id==20.){
@@ -231,18 +227,29 @@ void main(){
     patina*=.36;
  }else if(id==11.) {patina*=.24;rough=.63;}
  else if(id==14.) {glow=.55;patina*=.12;}
- c*=max(.1,1.+patina*.86);
+ // Read broad brush planes at play distance. Reserve fine contrast
+ // for the metal trim, faces and the edge of the blade.
+ if(id==0.)c=mix(c,c*vec3(.85,.96,1.12),.61-.31*n.y);
+ if(id==12.)c=mix(c,c*vec3(1.21,.861,.86),.63);
+ if(id==1.)c*=vec3(1.088,.945,.897);
+ c*=max(.1,1.+patina*(id==13.?.43:.58));
  c*=c;
  float lit=min(shadow(n),actors(n));
  float nl=dot(n,sun);
- float diffuse=sat(nl*.873+.127);
+ float diffuse=mix(sat(nl*.813+.187),smoothstep(-.145,.85,nl),.38);
  float hemi=n.y*.48+.52;
  vec3 ambient=mix(bounce,sky,hemi);
  float clouds=texture2D(grain,vec2((world.x-world.y*.51+world.z*.46)*.00097,(world.z+world.y*.37)*.00066)).r;
  float direct=.79+.28*smoothstep(.23,.64,clouds);
  vec3 radiance=ambient+sunlight*lit*diffuse*direct;
  if(id==11.||id==4.||id==20.)radiance+=sunlight*(.107+.28*max(-nl,0.))*lit;
- if(id==11.)radiance+=vec3(.146,.063,.031);
+ if(id==11.)radiance+=vec3(.227,.122,.094);
+ // Sky wrap and a narrow warm kicker keep the moving contours readable
+ // against both the sunlit road and the deep blue mountain shadow.
+ if(scenery<.5){
+   float wrap=sat(.44+.46*n.y+.2*dot(n,v));
+   radiance+=vec3(.061,.086,.147)*wrap;
+ }
 
  float rim=pow(1.-max(0.,dot(n,v)),3.);
  vec3 f0=mix(vec3(.036),c,metalness);
@@ -270,12 +277,17 @@ void main(){
     bloom+=light*(.0013+.002*dark);
  }
  vec3 outC=c*(1.-metalness*.72)*radiance+glint + c*glow+bloom;
- outC+=rim*(.009+.031*dark)*vec3(.44,.71,.96)*(.18+hemi);
+ outC+=rim*(.02+.041*dark)*vec3(.29,.55,1.)*(.18+hemi);
+ if(scenery<.5 && (id==4.||id==11.||id==15.||id==19.||id==20.)){
+   float kick=smoothstep(.38,.93,1.-sat(dot(v,n)))*smoothstep(-.36,.77,n.y+dot(n,sun)*.58);
+   outC+=kick*mix(vec3(.153,.09,.043),vec3(.043,.127,.29),dark);
+   outC+=c*(.137+.105*hemi);
+ }
  if(id==10.){
-    vec3 scatter=vec3(.0017,.031,.042);
+    vec3 scatter=vec3(.0017,.068,.081);
     float glancing=pow(1.-sat(dot(n,v)),4.);
     vec3 sheen=haze*(.018+.41*glancing)*(.34+.66*lit);
-    outC=c*radiance*.63+glint*.61+scatter*(.38+.53*lit)+sheen;
+    outC=c*vec3(.394,.864,1.027)*radiance+glint*.72+scatter*(.38+.53*lit)+sheen;
  }
  if(id==11.||id==4.)outC+=c*vec3(.12,.093,.059);
  if(id==5.||id==6.||(id>21.5&&id<28.5))outC+=c*sunlight*.141*lit;
@@ -299,7 +311,7 @@ export const canopy = /*glsl*/ `
 varying vec3 world,N,base;
 varying float kind;
 varying vec4 lightSpace;
-uniform vec3 sun,sky,bounce,sunlight,haze,eye,focus,watch[2];
+uniform vec3 sun,sky,bounce,sunlight,haze,eye,focus;
 uniform sampler2D foliage;
 uniform highp sampler2DShadow shade;
 uniform float fog,falloff,dark;
@@ -309,17 +321,11 @@ void main(){
   float id=floor(kind+.5);
   vec4 sil=texture2D(foliage,branchUV(id,base.xy));
   if(sil.a<.273)discard;
-  if(id<26.){
-    for(int i=0;i<2;i++){
-     vec3 off=world-watch[i];
-     float d=dot(off,eye);
-     if(d>23. && length(off-eye*d)<39.)discard;
-    }
-  }
   float blade=clamp(sil.r/max(.163,sil.a),0.,1.);
-  vec3 colour=id==22.?vec3(.239,.304,.196):id==23.?vec3(.711,.751,.791):id==24.?vec3(.35,.419,.199):id==25.?vec3(.585,.327,.101):id==26.?vec3(.426,.463,.224):id==27.?vec3(.633,.511,.318):vec3(.531,.617,.618);
+  vec3 colour=id==22.?vec3(.143,.343,.268):id==23.?vec3(.709,.819,.925):id==24.?vec3(.294,.484,.137):id==25.?vec3(.75,.319,.073):id==26.?vec3(.334,.503,.171):id==27.?vec3(.58,.469,.231):vec3(.527,.665,.747);
   float fade=smoothstep(.08,.76,base.g);
-  vec3 c=colour*(base.b*(.75+blade*.92)*(.68+.51*fade));
+  vec3 c=colour*(base.b*(.957+blade*.69)*(.722+.425*fade));
+  if(id==22.||id==24.||id==26.) c=mix(c*vec3(.64,.91,1.21),c*vec3(1.41,1.07,.845),fade*fade);
   vec3 n=normalize(N+vec3(.23*(sil.r-.5),.19+.31*blade,.0));
   vec3 q=lightSpace.xyz*.5+.5;
   float lit=texture(shade,vec3(q.xy,q.z-.00092));
@@ -329,7 +335,8 @@ void main(){
     float k=max(0.,1.-dot(a,a)/max(1.,lamp.w*lamp.w));
     light+=k*k*(lamp.w>0.?vec3(.65,.18,.03):vec3(.07,.3,.49));
   }
-  vec3 radiance=c*c*light;
+  vec3 radiance=c*c*(light+vec3(.073,.171,.207)*(.51+.49*fade));
+  if(id==22.||id==24.) radiance+=vec3(.012,.03,.025)*fade*lit;
   vec3 rgb=sqrt(clamp((radiance*(2.51*radiance+.03))/(radiance*(2.43*radiance+.59)+.14),0.,1.));
   float mist=clamp(fog*clamp((dot(focus-world,eye)-45.)*falloff,0.,1.)+.044*dark+.018,0.,.97);
   gl_FragColor=vec4(mix(rgb,haze,mist),1.);
@@ -394,9 +401,10 @@ void main(){
 }
 `;
 export const finish = /*glsl*/ `
-uniform sampler2D image,glow,depthMap,grain,bodies;
+uniform sampler2D image,glow,depthMap,grain,bodies,fighters;
+uniform vec2 watch[2];
 uniform vec2 delta;
-uniform float time,night,portrait,film,veil,hurt,scale;
+uniform float time,night,portrait,film,veil,hurt,scale,upscale;
 varying vec2 st;
 // Orthographic horizon pairs cancel on a plane, including a tilted
 // staircase or roof. Near contact with a step, one side remains open.
@@ -420,11 +428,15 @@ vec3 aa(vec3 c){
  float sw=lum(texture2D(image,st-q).rgb);
  float light=lum(c),hi=max(light,max(max(nw,ne),max(sw,se))),lo=min(light,min(min(nw,ne),min(sw,se)));
  float amount=smoothstep(.043,.14,hi-lo);
- if(amount<.021)return c;
+ // Bring back the midtone contrast lost to bilinear upscaling, using the
+ // existing four samples. Limit the luma change at bright silhouettes.
+ float detail=light-.25*(nw+se+ne+sw);
+ float lift=upscale*clamp(.46*detail,-.043,.043);
+ if(amount<.021)return c+lift;
  vec2 line=vec2(nw+ne-sw-se,nw+sw-ne-se);
  line*=delta/(max(abs(line.x),abs(line.y))+.022);
  vec3 near=.5*(texture2D(image,st-line*.521).rgb+texture2D(image,st+line*.521).rgb);
- return mix(c,near,amount*.809);
+ return mix(c,near,amount*.809)+lift;
 }
 void main(){
  vec3 c=aa(texture2D(image,st).rgb);
@@ -436,7 +448,7 @@ void main(){
  shade+=(horizon(l,z,3.43)+horizon(r,z,3.43))*.097;
  shade+=(horizon(a,z,7.54)+horizon(b,z,7.54))*.084;
  shade+=(horizon(l,z,15.69)+horizon(r,z,15.69))*.051;
- c*=1.-min(shade,.59)*vec3(.952,1.,1.032);
+ c*=1.-min(shade,.54)*vec3(.97,.83,.65);
  if(portrait>.1){
    float dof=smoothstep(125.,430.,abs(z*9000.-4146.));
    vec2 radius=(.43+2.68*dof)*delta;
@@ -463,19 +475,26 @@ void main(){
     float strength=veil*smoothstep(.31,.82,layer)*(.25+.75*smoothstep(.34,1.,st.y));
     c=mix(c,vec3(.57,.76,.86),strength);
  }
- c*=1.-(.263+portrait*.173)*smoothstep(.04,.48,dot(p,p));
+ c*=1.-(.212+portrait*.203)*smoothstep(.04,.48,dot(p,p));
  float behind=texture2D(bodies,st).r;
  float mask=smoothstep(6.,16.,(behind-z)*9000.)*step(behind,.975);
  if(mask>.01){
-   vec2 w=delta*1.71;
+   // Only the exact pixels that hide a fighter become translucent. A tree
+   // remains intact around the limbs. This also works for bridges and roofs.
+   float r=min(length((st-watch[0])/delta),length((st-watch[1])/delta))/scale;
+   float closeup=1.-smoothstep(48.,97.,r);
+   vec2 w=delta*1.23;
    float farthest=max(max(texture2D(bodies,st+w).r,texture2D(bodies,st-w).r),
     max(texture2D(bodies,st+vec2(w.x,-w.y)).r,texture2D(bodies,st+vec2(-w.x,w.y)).r));
    float line=smoothstep(.06,.13,farthest-behind);
-   c=mix(c,mix(vec3(.18,.102,.05),vec3(1.,.732,.319),line),mask*(.31+.49*line));
+   vec3 reveal=texture2D(fighters,st).rgb;
+   vec3 rim=mix(vec3(.718,.802,.95),vec3(1.,.776,.408),closeup);
+   c=mix(c,mix(reveal,rim,line*.59),mask*(.533+.38*closeup));
  }
  c=mix(c,vec3(1.,.098,.065),hurt*.57*smoothstep(.06,.52,dot(p,p)));
- c=mix(c,vec3(dot(c,vec3(.26,.62,.12))),.172);
- c+=vec3(.027,.021,.022)*(1.-c);
+ float value=dot(c,vec3(.242,.651,.107));
+ c=mix(vec3(value),c,1.083);
+ c+=mix(vec3(.024,.041,.092),vec3(.052,.023,.01),smoothstep(.15,.74,value))*(1.-c);
  c+=(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*film;
  gl_FragColor=vec4(c,1.);
 }`;

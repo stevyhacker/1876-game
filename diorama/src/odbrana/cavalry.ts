@@ -1,3 +1,4 @@
+import { stepAt } from '../world/motion.ts';
 import {
   type Carve,
   pose,
@@ -174,30 +175,53 @@ export function cavalry(v: World, a: Actor, id: number, chief: boolean) {
     t = a.low ? 0 : v.time,
     travel = a.travel ?? 0;
   const bay = chief ? 0xc1ac8d : [0x844529, 0x66412e, 0x533426][id % 3];
-  const stride = travel / (size * 91),
-    lift = run * Math.cos((stride - 0.4) * turn * 2);
-  const y = 1.4 * lift;
+  const stride = travel / (size * 106) + id * 0.317,
+    lift = run * Math.cos((stride - 0.409) * turn * 2);
+  const nod = run * Math.sin(stride * turn * 2 - 0.72);
+  const bank = a.step?.bank ?? 0;
+  const y = 1.71 * lift + (1 - run) * 0.39 * Math.sin(t * 2.2 + id);
   const root = pose(a.x, a.y, a.z, a.yaw, 0, 0, size);
   v.contact(a.x, a.y, a.z, 22 * size, 1, 0.75);
-  v.put('horse' + bay, place(root, 0, y, 0), (g) => buildHorse(g, bay, chief ? 0x922823 : 0x183949));
-  v.put('mane' + bay, place(root, 0, 68 + y, 29, 0, 0.041 * lift + 0.055 * Math.sin(t * 2.6)), (g) =>
-    head(g, bay),
+  v.put('horse' + bay, place(root, 0, y, 0, 0, nod * 0.021, -0.072 * bank), (g) =>
+    buildHorse(g, bay, chief ? 0x922823 : 0x183949),
   );
-  v.put('tail', place(root, 0, 51 + y, -24, 0, run * 0.58, 0.13 * Math.sin(t * 3.88)), tail);
+  v.put(
+    'mane' + bay,
+    place(
+      root,
+      1.3 * bank,
+      68 + y - nod * 0.47,
+      29 + nod * 1.12,
+      bank * 0.28 + 0.061 * Math.sin(t * 1.83 + id),
+      0.084 * nod + 0.043 * Math.sin(t * 2.6),
+    ),
+    (g) => head(g, bay),
+  );
+  v.put(
+    'tail',
+    place(
+      root,
+      0,
+      51 + y,
+      -24,
+      -bank * 0.24,
+      run * 0.63 + lift * 0.079,
+      0.176 * Math.sin(t * 3.88 + id) + bank * 0.34,
+    ),
+    tail,
+  );
   for (const s of sides)
     for (const front of sides) {
-      const f = (stride + (s === front ? 0.5 : 0)) % 1;
-      const u = clamp((f - 0.371) / 0.629);
-      const reach =
-        run * (f < 0.371 ? (0.1855 - f) * 91 : -16.88 * Math.cos(Math.PI * u) - 4.2 * Math.sin(u * turn));
-      const up = run * Math.sin(Math.PI * u) * (10 + 4 * Math.cos(u * Math.PI));
+      const step = stepAt(stride + (s === front ? 0.5 : 0) + (front < 0 ? 0.035 : 0), 106, 1);
+      const reach = run * step.along;
+      const up = run * step.lift * (front > 0 ? 0.93 : 0.72);
       const endZ = front * 17 + reach + s * 1.53,
         endX = s * 6.46;
       const X = a.x + size * (Math.cos(a.yaw) * endX + Math.sin(a.yaw) * endZ);
       const Z = a.z + size * (Math.cos(a.yaw) * endZ - Math.sin(a.yaw) * endX);
       const dh = clamp((v.groundY(X, Z) - a.y) / size, -3, 3);
       const ankle: V = [endX, dh + 6 + up, endZ - 1],
-        high: V = [endX, 44 + y, front * 16];
+        high: V = [endX, 44 + y - nod * 0.36 * front, front * 16];
       const dz = ankle[2] - high[2],
         dy = ankle[1] - high[1],
         d = Math.hypot(dz, dy);
@@ -205,8 +229,9 @@ export function cavalry(v: World, a: Actor, id: number, chief: boolean) {
       const joint: V = [endX, high[1] + dy * 0.5 + (flex * dz) / d, high[2] + dz * 0.5 - (flex * dy) / d];
       v.put('thigh' + bay, beamPose(joint, high).premultiply(root), (g) => thigh(g, bay));
       v.put('shank' + bay, beamPose(ankle, joint).premultiply(root), (g) => shank(g, bay));
-      v.put('hoof', place(root, endX, dh + up, endZ, 0, up * 0.025), hoof);
+      v.put('hoof', place(root, endX, dh + up, endZ, 0, step.flex * run * 0.47), hoof);
     }
-  a.y += (y + 20.3) * size;
+  a.y += (20.3 + y * 0.92 - nod * 0.81) * size;
+  a.lean = 0.034 - nod * 0.073;
   a.pose = 'saddle';
 }

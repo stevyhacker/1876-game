@@ -37,32 +37,27 @@ export function portable() {
   ];
   const row = groups
     .map(([name, base, story]) => {
-      const edition = (kind, text) => {
+      const edition = (kind, label, content, style) => {
         const slug = base + '-' + kind;
         assert.ok(assets.has(slug + '.html'), slug);
-        return '<a href="' + slug + '.html" aria-label="' + name + ' · ' + text + '">' + text + '</a>';
+        return `<a class="${style}" href="${slug}.html" aria-label="${name} · ${label}">${content}</a>`;
       };
-      return (
-        '<article><a href="' +
-        base +
-        '-3d.html"><span class="art"><img width="1200" height="630" src="' +
-        base +
-        '-3d.jpg" alt="' +
-        name +
-        '"></span><span class="caption">' +
-        name +
-        '<span class="play">Igraj 3D</span></span></a>' +
-        '<div class="choices">' +
-        edition('pc', 'PC 2D') +
-        edition('mobile', 'Na dodir') +
-        '</div>' +
-        '<div class="choices"><b>' +
-        story +
-        '</b>' +
-        edition('pc-demo', 'Demo 2D') +
-        (base === 'katun' ? '' : edition('3d-demo', 'Demo 3D')) +
-        '</div></article>'
-      );
+      const play = (dimension) => `<span class="play">Igraj ${dimension}</span>`;
+      const demo = base !== 'katun';
+      return `<article>
+        <span class="art"><img width="1200" height="630" src="${base}-3d.jpg" alt=""></span>
+        <div class="launches">
+          <h3>${name}</h3>
+          ${edition('3d', 'Igraj 3D', play('3D'), 'three')}
+          ${edition('pc', 'Igraj 2D za računar', play('2D'), 'pc')}
+          ${edition('mobile', 'Igraj 2D na dodir', '<span class="alternate">Na dodir</span>' + play('2D'), 'touch')}
+        </div>
+        <div class="choices${demo ? '' : ' pc'}">
+          <b>${story}</b>
+          ${edition('pc-demo', 'Demo 2D', 'Demo 2D', 'pc')}
+          ${demo ? edition('3d-demo', 'Demo 3D', 'Demo 3D', 'demo') : ''}
+        </div>
+      </article>`;
     })
     .join('');
   const html = '<section><h2>Proširena izdanja</h2><div class="row">' + row + '</div></section>';

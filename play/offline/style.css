@@ -282,6 +282,79 @@ a:active .art {
 
 .row article {
   min-width: 0;
+  position: relative;
+}
+.launches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 0.6rem;
+  margin-block: 0.25rem 0.8rem;
+}
+.launches h3 {
+  grid-area: 1 / 1 / 2 / -1;
+  margin: 0;
+  align-self: center;
+  padding-right: 4.65rem;
+  font:
+    700 clamp(1rem, 1.56vw, 1.37rem)/1.1 Vollkorn,
+    Georgia,
+    serif;
+}
+.launches a {
+  grid-row: 2;
+  min-height: 44px;
+  display: grid;
+  align-items: center;
+  border-radius: 6px;
+}
+.launches .play {
+  justify-content: center;
+  min-height: 44px;
+  color: var(--night);
+  background: linear-gradient(#ffdc99, var(--gold));
+  border-radius: inherit;
+}
+.launches .three::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1200 / 630;
+  z-index: 1;
+}
+.launches .touch {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.launches .touch .play {
+  display: none;
+}
+.launches .alternate {
+  color: var(--gold);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.launches a:is(:hover, :focus-visible) .play {
+  background: var(--cream);
+}
+@media (max-width: 739px), (pointer: coarse) {
+  article .pc,
+  .launches .alternate {
+    display: none;
+  }
+  .launches h3 {
+    min-height: 44px;
+    padding: 0;
+    display: grid;
+    align-items: center;
+  }
+  .launches .touch {
+    grid-area: 2 / 2;
+    justify-self: stretch;
+  }
+  .launches .touch .play {
+    display: flex;
+  }
 }
 .choices {
   display: flex;

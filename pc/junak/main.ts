@@ -88,7 +88,7 @@ const commit = () => write(key + 'book', l);
 const bookAt = () => Math.floor(id / 6);
 let id = unlocked(l);
 let s: Party | null = null,
-  b: Stage | null = null,
+  b: (Stage & { beforeStep?(state: Party): void; fraction?: number }) | null = null,
   drawHud: (pads: number) => void = () => {};
 let last = performance.now(),
   accum = 0,
@@ -531,8 +531,8 @@ function tick(now: number) {
   game.poll(now);
   if (!document.hidden && !openDesk()) {
     if (!s) {
-      if (!reduced() && now - previous > 32) {
-        poster.paint((angle += dt * 1.65));
+      if (!reduced() && (threeD || now - previous > 32)) {
+        poster.paint((angle += dt * (threeD ? 1 : 1.65)));
         previous = now;
       }
     } else if (b && playing()) {
@@ -541,6 +541,7 @@ function tick(now: number) {
       accum += dt;
       if (accum >= quantum) aims = game.sample(s, b);
       while (accum >= quantum && !s.end && !delayed(s)) {
+        if (threeD && accum < 2 * quantum) b.beforeStep?.(s);
         step(s, aims[0], aims[1]);
         accum -= quantum;
         for (const a of aims) {
@@ -551,6 +552,7 @@ function tick(now: number) {
       foley(song, s, travel);
       s.events.length = 0;
       if (s.shots !== shots) song.sample(clips.crack, 0.148, { gap: 0.14, rate: 1.13, jitter: 0.06 });
+      if (threeD && b.beforeStep) b.fraction = Math.min(1, accum / quantum);
       render(b, s, dt, reduced(), aims);
       drawHud(game.pads.length);
       if (s.end) done(s);

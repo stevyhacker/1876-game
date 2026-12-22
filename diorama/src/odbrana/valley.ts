@@ -35,10 +35,10 @@ export function air(m: Stage): Atmosphere {
 function colorsOf(m: Stage): Dye {
   if (m.weather === 'frost') return frost;
   if (m.weather === 'heat') return { ...autumn, field: 0x9d884c, trail: 0xd7b178 };
-  if (m.terrain === 3) return { ...karst, field: 0x897e61, grass: 0x837f47, trail: 0xcbb28e };
+  if (m.terrain === 3) return { ...karst, field: 0x897e61, grass: 0x729042, trail: 0xcbb28e };
   if (m.terrain === 2 || m.size?.width === 1600) return { ...alpine, trail: 0xd0ac7c };
-  if (m.terrain === 1) return { ...karst, field: 0x597954, trail: 0xd2ac7b };
-  return { ...meadow, field: 0x556744, grass: 0x7f934a, loam: 0x5d4736, trail: 0xbb956b, accent: 0xc69243 };
+  if (m.terrain === 1) return { ...karst, field: 0x477949, trail: 0xd2ac7b };
+  return { ...meadow, field: 0x427949, grass: 0x88be44, loam: 0x693f29, trail: 0xbc8659, accent: 0xc69243 };
 }
 export class Landscape {
   readonly walk: Height;

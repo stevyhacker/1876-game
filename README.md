@@ -16,7 +16,7 @@
 | Posljednji junak | [Igraj](https://play.bogosavljevic.me/posljednji-junak-3d) | [Igraj](https://play.bogosavljevic.me/posljednji-junak-pc) | [Igraj](https://play.bogosavljevic.me/posljednji-junak-mobile) | Glasnik · [2D](https://play.bogosavljevic.me/posljednji-junak-pc-demo) / [3D](https://play.bogosavljevic.me/posljednji-junak-3d-demo) |
 | Katun | [Igraj](https://katun.bogosavljevic.me/) | [Igraj](https://play.bogosavljevic.me/katun-pc) | [Igraj](https://play.bogosavljevic.me/katun-mobile) | Prvo ljeto · [2D](https://play.bogosavljevic.me/katun-pc-demo) |
 
-[**Preuzmi svih 20 izdanja**](https://github.com/stevyhacker/1876-game/releases/download/v1.0.0/1876-browser-games.zip) · [Windows i Linux x64](https://github.com/stevyhacker/1876-game/releases/tag/v1.0.0) · [Android i iOS](mobile/) · [PC](pc/) · [Komande za 3D](diorama/) · [Katun 3D](katun3d/)
+[**Preuzmi svih 20 izdanja**](https://github.com/stevyhacker/1876-game/releases/download/v1.1.0/1876-browser-games.zip) · [Windows i Linux x64](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.0) · [Android i iOS](mobile/) · [PC](pc/) · [Komande za 3D](diorama/) · [Katun 3D](katun3d/)
 
 Za igranje bez interneta raspakuj ZIP i otvori `index.html`. Svaka igra čuva napredak na uređaju. Preuzimanja za Windows i Linux su nepotpisana. Sve igre rade bez naloga i kupovine.
 

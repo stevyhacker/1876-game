@@ -1,5 +1,7 @@
+import { smooth } from '../../../src/math.ts';
+import { motion, fencing, difference, stepAt, type Step } from './motion.ts';
 import * as rank from './ranks.ts';
-import { Vector3, type Matrix4 } from 'three';
+import { Vector3, Matrix4, Quaternion } from 'three';
 const unit = new Vector3();
 import {
   Carve,
@@ -48,8 +50,15 @@ export type Actor = {
   gun?: number;
   attack?: number;
   guard?: boolean;
-  reverse?: boolean;
-  finisher?: boolean;
+  key?: object;
+  step?: Step;
+  clock?: number;
+  beat?: number;
+  contact?: number;
+  dash?: number;
+  charging?: boolean;
+  across?: boolean;
+  fall?: number;
   stagger?: number;
   lean?: number;
   pose?: 'lookout' | 'kneel' | 'charge' | 'fallen' | 'saddle';
@@ -265,12 +274,36 @@ function bone(parent: Matrix4, near: V, far: V, width: number) {
     y = near[1] - far[1],
     z = near[2] - far[2];
   unit.set(x, y, z);
-  side.set(y, -x, 0).normalize();
-  if (side.lengthSq() < 0.1) side.set(1, 0, 0);
+  // Project the lateral axis onto the bone's normal plane. When an arm
+  // points directly forward the cuff must not flip 180 degrees.
+  const k = x / Math.max(0.0001, unit.lengthSq());
+  side.set(1 - k * x, -k * y, -k * z);
+  if (side.lengthSq() < 0.001) side.set(-z, 0, x);
+  side.normalize();
   forward.crossVectors(side, unit).setLength(width);
   const m = parent.clone().makeBasis(side.multiplyScalar(width), unit, forward);
   m.setPosition(far[0] + x * 0.5, far[1] + y * 0.5, far[2] + z * 0.5);
   return m.premultiply(parent);
+}
+
+const tip = new Vector3(),
+  grip = new Vector3(),
+  axis = new Vector3();
+const correction = new Matrix4(),
+  liftBlade = new Quaternion();
+function clearGround(v: World, blade: Matrix4, size: number) {
+  tip.set(0, 38.4, 4.22).applyMatrix4(blade);
+  grip.setFromMatrixPosition(blade);
+  const minY = v.groundY(tip.x, tip.z) + 4.2 * size;
+  if (tip.y >= minY) return;
+  const bladeLength = tip.sub(grip).length();
+  tip.normalize();
+  // Rotate about the wrist, never stretch the steel or break the grip.
+  const y = clamp((minY - grip.y) / bladeLength, -0.97, 0.36);
+  axis.set(tip.x, 0, tip.z).setLength(Math.sqrt(1 - y * y));
+  axis.y = y;
+  liftBlade.setFromUnitVectors(tip, axis);
+  blade.premultiply(correction.makeRotationFromQuaternion(liftBlade)).setPosition(grip);
 }
 
 export function figure(v: World, a: Actor) {
@@ -281,75 +314,103 @@ export function figure(v: World, a: Actor) {
     v.drawingFigure = false;
   }
 }
+function blendPoint(p: V, q: V, k: number): V {
+  return [mix(p[0], q[0], k), mix(p[1], q[1], k), mix(p[2], q[2], k)];
+}
+
 function drawBody(v: World, a: Actor) {
-  const {
-    x,
-    y,
-    z,
-    yaw,
-    coat: c,
-    size = 1,
-    pose: mode,
-    player = false,
-    gun = 0,
-    travel = 0,
-    pace = 0,
-    offset = 0,
-  } = a;
+  const { x, y, z, coat: c, size = 1, pose: mode, player = false, gun = 0, offset = 0 } = a;
   const t = (a.low ? 0 : v.time) + offset,
     stand = mode === 'lookout',
     kneel = mode === 'kneel',
     fallen = mode === 'fallen',
     mounted = mode === 'saddle';
+  const move = a.step ?? motion(a.key, a, a.clock ?? v.time);
   const friendly = friend(c),
     attack = clamp(a.attack ?? 0),
-    stagger = clamp(a.stagger ?? 0),
+    stagger = move.hurt,
     full = stand || player;
-  const far = !full && !lady(c) && v.scale * size < 2.63;
+  const far = !full && !lady(c) && v.scale * size < 2.41;
   const lod = far ? 'rank:' : '';
-  const run = mounted || kneel || fallen || stand ? 0 : clamp(pace);
-  const idle = Math.sin(t * 2.31) * 0.313;
-  const stride = (a.stride ?? yaw) - yaw;
-  const phase = (travel / (size * 85.6)) % 1,
-    swing = Math.cos((phase + 0.093) * turn) * run;
-  const crouch = kneel ? 17 : mode === 'charge' ? 7 : fallen ? 9 : run * 3.77;
-  const hip = 36.72 - crouch + Math.cos((phase - 0.408) * turn * 2) * 1.63 * run;
-  const width = lady(c) ? 0.906 : 1;
-  const root = pose(x, y + (fallen ? 7 : 0), z, yaw, fallen ? 0.41 : 0, fallen ? 1.48 : 0, size);
-  if (!mounted) v.contact(x, y, z, 16.22 * size, 0.89, 0.77);
-  const pants = friendly ? blue : 0x293140;
-  // A 37% support phase translates at exactly the reverse of the character's
-  // travel. During recovery the heel lifts first, followed by the knee.
+  const { phase, yaw } = move;
+  const strike = fencing(gun || !attack ? 0 : 1 - attack, a.contact ?? 0.37, a.beat ?? 1);
+  const dash = move.lunge;
+  const brace = gun ? 0 : move.brace * (1 - strike.power);
+  const stride = difference(yaw, move.stride);
+  const walk = mounted || kneel || fallen || stand ? 0 : move.activity;
+  const run = move.run * walk,
+    bound = a.charging ? 0 : dash;
+  const weight = walk * (1 - 0.93 * bound);
+  const swing = Math.cos((phase + 0.068) * turn) * weight * (1 - 0.39 * strike.power);
+  const pelvisYaw = 0.34 * Math.sin(stride * 2) * weight - 0.128 * swing * Math.cos(stride);
+  const sideShift = Math.sin((phase + 0.04) * turn) * weight * (1.63 - 0.82 * run) - move.bank * 1.35;
+  const idle = Math.sin(t * 2.31) * (0.34 - 0.17 * walk);
+  const drop = a.fall ?? (fallen ? 1 : 0);
+  const collapse = smooth((drop - 0.07) / 0.66);
+  const recoil = gun ? smooth(move.kick) : 0;
+  const across = gun || stand || fallen ? 0 : move.across * (1 - brace) * (1 - bound);
+  const crouch = kneel
+    ? 17
+    : fallen
+      ? 5 + collapse * 4
+      : walk * (1.67 + move.run * 2.13) + 4.8 * dash + brace * 4.07 + strike.lower + stagger * 1.19;
+  const lift = bound * Math.sin(Math.PI * (a.dash ?? 0));
+  const hip =
+    36.75 - crouch + Math.cos((phase - 0.406) * turn * 2) * (0.78 + 1.02 * move.run) * weight + lift * 2.48;
+  const width = lady(c) ? 0.945 : 1.035;
+  const root = pose(
+    x,
+    y + (collapse * 7.5 + lift * 3.1) * size,
+    z,
+    yaw,
+    -collapse * 1.46,
+    -collapse * 0.37,
+    size,
+  );
+  if (!mounted) v.contact(x, y, z, (15.75 + collapse * 9) * size, 0.89 - 0.45 * lift, 0.77);
+  const pants = friendly ? blue : 0x283859;
+  const lunge = strike.shift + dash * 3.22 - stagger * 2.42;
+  const ready = Math.max(strike.power, brace);
   for (const i of pair) {
-    const f = (phase + (i < 0 ? 0.5 : 0)) % 1,
-      u = clamp((f - 0.37) / 0.63),
-      raise = Math.sin(u * Math.PI) * run;
-    const along =
-      (f < 0.37 ? (0.185 - f) * 85.6 : -15.836 * Math.cos(Math.PI * u) - 3.8 * Math.sin(u * turn)) * run;
+    const step = stepAt(phase + (i < 0 ? 0.5 : 0), move.length, move.run);
+    const raise = step.air * weight;
+    const lateral = Math.sin(stride);
+    const forward = Math.cos(stride);
+    const stance = stand ? 7.01 : 5.42 + 1.23 * ready - weight * (1.47 + 0.56 * move.run);
+    const along = step.along * weight;
     const foot: V = mounted
       ? [i * 13.46, hip - 21.61, 7.91]
       : kneel
         ? [i * 6.24, 2.79, i < 0 ? -17.43 : 17.87]
         : [
-            i * (stand ? 7.01 : 5.81 - run * 2.47) + Math.sin(stride) * along * 0.78,
-            2.81 + raise * (10.61 + 4.81 * Math.cos(Math.PI * u)),
-            Math.cos(stride) * along + (stand ? -i * 5.8 : i * 2.04 * (1 - run)),
+            i * stance + lateral * along * 0.82 + i * Math.abs(lateral) * (2.95 * weight + 2.7 * raise),
+            2.81 + step.lift * weight + (i < 0 ? 5.08 : 9.1) * bound + (i > 0 ? 4.7 : 0) * collapse,
+            forward * along +
+              (stand ? -i * 5.8 : -i * (3.2 + 4.6 * ready) * (1 - walk)) -
+              i * (i < 0 ? 10.4 : 16.8) * bound +
+              i * 7.8 * collapse +
+              0.81 * strike.shift,
           ];
+    const flex = step.flex * weight + (i === 1 ? 1.02 : -0.18) * bound + (kneel && i === -1 ? 1.32 : 0);
+    if (!mounted && !fallen && !kneel)
+      foot[1] = Math.max(foot[1], 2.76 * Math.cos(flex) + (flex > 0 ? 6.3 : -2.1) * Math.sin(flex));
     const ax = x + (Math.cos(yaw) * foot[0] + Math.sin(yaw) * foot[2]) * size,
       az = z + (Math.cos(yaw) * foot[2] - Math.sin(yaw) * foot[0]) * size;
     if (!mounted && !fallen) foot[1] += clamp((v.groundY(ax, az) - v.groundY(x, z)) / size, -2.63, 2.63);
-    const pelvis: V = [i * 3.91 + 1.08 * swing, hip, -i * 1.12 * swing];
+    if (v.brook && weight > 0.15 && !a.low && (phase < 0.5 ? 1 : -1) === i) {
+      v.brook.plant(v, move, i, ax, az, size, weight * (0.71 + 0.29 * run));
+    }
+    const pelvis: V = [i * 3.91 + sideShift, hip + i * 0.61 * swing, -i * 4.4 * pelvisYaw + lunge];
     const knee = mounted
       ? ([i * 11.97, hip - 9.92, 12.34] as V)
       : kneel && i < 0
         ? ([i * 5.16, 3.47, 1.91] as V)
-        : joint(pelvis, foot, [i * 0.169 + Math.sin(stride) * run * 0.31, 0.22, 1], 17.82, 17.53);
+        : joint(pelvis, foot, [i * (0.242 + ready * 0.174) + pelvisYaw, 0.12, 1], 17.82, 17.53);
     v.put(lod + 'breeches' + pants, bone(root, pelvis, knee, width), (g) => (far ? rank.leg : leg)(g, pants));
     v.put(lod + 'spat' + friendly, bone(root, knee, foot, width), (g) =>
       (far ? rank.shin : shin)(g, friendly),
     );
-    const flex = raise * (0.622 + 0.693 * Math.cos(u * Math.PI)) + (kneel && i === -1 ? 1.32 : 0);
-    if (!mounted && !fallen && raise < 0.62)
+    if (!mounted && !fallen && raise < 0.76 && bound < 0.45)
       v.shadow.add(
         ax,
         y + foot[1] * size - 1.17 * size,
@@ -364,29 +425,34 @@ function drawBody(v: World, a: Actor) {
       );
     v.put(
       lod + 'shoe',
-      place(root, ...foot, i * 0.174 + 0.31 * Math.sin(stride) * run, flex),
+      place(root, ...foot, i * (0.144 + ready * 0.19) + pelvisYaw + 0.24 * lateral * weight, flex),
       far ? rank.shoe : shoe,
     );
   }
 
-  const cut = gun ? 0 : attack,
-    arc = (1.35 - cut * 2.76) * (a.reverse ? -1 : a.finisher ? 1.22 : 1);
-  const reach = Math.sin(cut * Math.PI),
-    thrust = clamp(attack * 6) * clamp((1.08 - attack) * 4);
-  const twist = a.guard ? 0.34 : gun === 2 ? -0.344 : gun ? -0.135 : cut > 0 ? arc * 0.34 * thrust : 0;
-  const tilt = (a.lean ?? 0) + run * 0.258 - stagger * 0.31 + (kneel ? 0.38 : mounted ? 0.21 : 0);
-  const torso = place(
-    root,
-    1.08 * swing,
-    hip + idle,
-    0,
-    swing * 0.184 + twist,
-    tilt + 0.079 + reach * 0.11,
-    stagger * 0.18 + swing * 0.049,
-    width,
-    1,
-    1,
-  );
+  const twist =
+    0.28 * across * (1 - strike.power) +
+    (gun === 2 ? -0.344 : gun ? -0.135 : 0.26 * brace + strike.twist) +
+    (gun ? 0.068 : 0.176) * swing * Math.cos(stride) -
+    0.104 * move.bank -
+    0.16 * stagger;
+  const tilt =
+    (a.lean ?? 0) +
+    (0.092 * walk + run * 0.148) * Math.cos(stride) * (1 - strike.power) +
+    dash * 0.58 -
+    stagger * 0.36 +
+    (kneel ? 0.38 : mounted ? 0.18 : 0) +
+    0.112 * brace +
+    strike.tilt -
+    recoil * 0.063;
+  const roll =
+    strike.roll +
+    stagger * 0.223 +
+    swing * 0.041 -
+    0.17 * move.bank -
+    Math.sin(stride) * weight * 0.13 -
+    bound * 0.14;
+  const torso = place(root, sideShift, hip + idle, lunge, twist, tilt + 0.079, roll, width, 1, 1);
   v.put(lod + 'coat' + c + full, torso, (g) => (far ? rank.tunic(g, c) : coat(g, c, full)));
   v.put(
     lod + 'head' + c + full,
@@ -395,21 +461,37 @@ function drawBody(v: World, a: Actor) {
       0,
       29.19,
       1.46,
-      stand ? -0.19 + 0.16 * Math.sin(t * 0.69) : -twist * 0.85 - 0.129 * swing,
-      stand ? -0.086 + 0.062 * Math.cos(0.97 * t) : -0.061 - 0.69 * tilt,
-      stand ? 0.041 : -0.028 * swing,
+      stand
+        ? -0.19 + 0.16 * Math.sin(t * 0.69)
+        : -twist * 0.8 + move.bank * 0.33 + 0.067 * Math.sin(t * 1.4) * (1 - walk),
+      stand ? -0.086 + 0.062 * Math.cos(0.97 * t) : -0.122 - 0.72 * tilt - 0.32 * stagger + 0.034 * idle,
+      stand ? 0.041 : -0.62 * roll,
+      full ? 1.1 : 1.08,
+      1.067,
+      1.075,
     ),
     (g) => (far ? rank.head(g, c) : face(g, c, full)),
   );
   if (player || stand)
     v.put(
       'cape' + c,
-      place(torso, 0, 19.43, -4.28, 0, 0.139 + run * 0.55 + 0.047 * Math.sin(t * 3.3), 0.034),
+      place(
+        torso,
+        0,
+        19.43,
+        -4.28,
+        -twist * 0.29 - move.bank * 0.32,
+        0.17 + move.drive * 0.64 + dash * 0.3 + 0.068 * Math.sin(t * 3.3) + swing * 0.067 - tilt * 0.21,
+        0.034 + 0.205 * move.bank - 0.047 * swing,
+        1.076,
+        1.12,
+        1.04,
+      ),
       (g) => cloak(g, c),
     );
   // Both hands follow the same stock transform through the recoil.
-  const butt: V = [-7.23, 16.72 + 1.24 * attack, 10.97 - 2.97 * attack];
-  const pitch = -0.019 - attack * 0.21 - tilt;
+  const butt: V = [-7.23, 16.72 + 1.24 * recoil + swing * 0.58, 10.97 - 2.97 * recoil];
+  const pitch = -0.019 - recoil * 0.21 - tilt + swing * 0.049;
   const grip: V = [
     butt[0] + Math.sin(0.343) * 10.12 * Math.cos(pitch),
     butt[1] - 0.44 - 10.12 * Math.sin(pitch),
@@ -421,32 +503,38 @@ function drawBody(v: World, a: Actor) {
     const main = i < 0;
     const shoulder: V = [i * 8.94, 18.44, 0.24];
     let hand: V = [
-      i * (11.54 + run * 1.31),
-      -3.42 + run * 10.83 - i * 3.23 * swing,
-      -0.18 + run * 3.71 - i * 13.89 * swing,
+      i * (11.74 + weight * 1.72),
+      -3.24 + weight * 6.72 + run * 4.86 - i * 4.14 * swing,
+      2.1 + weight * 3.21 - i * 12.57 * swing * Math.cos(stride),
     ];
-    if (a.drum) hand = [i * 7.8, 10.23 + i * Math.sin(t * 16) * 4.67, 12.61];
-    else if (a.guard) hand = main ? [-9.34, 11.81, 16.74] : [8.26, 13.5, 9.41];
+    if (mounted && !main) hand = [4.52, 7.22 + idle, 16.42];
+    else if (a.drum) hand = [i * 7.8, 10.23 + i * Math.sin(t * 16) * 4.67, 12.61];
     else if (main && stand) hand = [-12.82, -2.84, 6.24 + idle];
     else if (stand) hand = [11.98, -2.94, 1.29 - 2 * idle];
     else if (main && gun === 2) hand = butt;
     else if (!main && gun === 2) hand = grip;
-    else if (main && gun === 1) hand = [-7.44, 10.91 + attack * 6.1, 18.88 - 2.84 * attack];
-    else if (a.shield && !main) hand = [9.42, 10.71, 11.83];
+    else if (main && gun === 1) hand = [-7.44, 11.8 + recoil * 5.81, 18.88 - 2.84 * recoil];
+    else if (a.shield && !main) hand = [9.42, 10.71 + 1.49 * swing, 11.83];
     else if (main) {
-      const resting: V = [
-        -12.26 - 1.82 * run,
-        1.21 + idle + run * 3.81 + 2.46 * swing,
-        10.42 - run * 11.32 + swing * 11.07,
-      ];
-      const swinging: V = [-6.46 + 13.22 * Math.sin(arc), 11.88 + 7.17 * cut, 19.61 - 7.21 * Math.abs(arc)];
       hand = [
-        mix(resting[0], swinging[0], thrust),
-        mix(resting[1], swinging[1], thrust),
-        mix(resting[2], swinging[2], thrust),
+        -12.48 - 1.84 * weight,
+        2.16 + idle + weight * 5.13 + 2.31 * swing,
+        10.48 - weight * 5.52 + swing * 8.43 * Math.cos(stride),
       ];
-    } else if (cut) hand = [14.39, 2.39 + 9.18 * reach, 1.72 - 10.31 * reach];
-    const elbow = joint(shoulder, hand, [i * (gun ? 0.33 : 0.321), -1, -0.97], 12.41, 11.53);
+      hand = blendPoint(hand, [1.54, 11.95, 15.4], across);
+      hand = blendPoint(hand, [-14.78, 5.33, -10.78], bound);
+      hand = blendPoint(hand, [-11.48, 12.98, 16.27], brace);
+      hand = blendPoint(hand, [strike.x, strike.y, strike.z], strike.power);
+    } else {
+      hand = blendPoint(hand, [13.87, 12.41, 3.57], across);
+      hand = blendPoint(hand, [9.65, 12.55, 15.16], bound);
+      hand = blendPoint(hand, [7.62, 13.37, 10.91], brace);
+      hand = blendPoint(hand, [13.97, 10.37 + strike.shift * 0.51, 0.44 - strike.shift * 1.97], strike.power);
+    }
+    if (!gun) hand = blendPoint(hand, [i * 16.7, 6.39, -8.7], 0.54 * stagger + 0.42 * collapse);
+    const reach = Math.hypot(hand[0] - shoulder[0], hand[1] - shoulder[1], hand[2] - shoulder[2]);
+    if (reach > 23.81) hand = blendPoint(shoulder, hand, 23.81 / reach);
+    const elbow = joint(shoulder, hand, [i * (gun ? 0.37 : 0.61), -0.94, -0.78], 12.41, 11.53);
     v.put(lod + 'sleeve' + sleeve + friendly, bone(torso, shoulder, elbow, 1), (g) =>
       far ? rank.arm(g, sleeve) : upperArm(g, sleeve, friendly),
     );
@@ -461,17 +549,38 @@ function drawBody(v: World, a: Actor) {
         g.cone(0, -1, 0, 0.42, 12, 0.76, 0xc09361, wood, 6),
       );
     else if (main) {
-      const ry = a.guard ? 0.92 : gun === 2 ? 0.343 : gun ? 0.137 : mix(-0.38 - 2.14 * run, arc, thrust);
-      const rx = a.guard
-        ? 1.07
-        : gun
-          ? pitch
-          : stand
-            ? 2.347 + idle * 0.047
-            : mix(1.73 - tilt * 0.65 + 0.13 * swing + 0.56 * run, 1.72 - 0.74 * cut, thrust);
-      v.put(lod + 'weapon' + gun, place(torso, ...hand, ry, rx, gun ? 0 : 0.144), (g) =>
-        (far ? rank.weapon : weapon)(g, gun),
+      const carry = mounted ? -0.76 : -0.54 - 0.85 * run - 0.39 * weight + 0.149 * swing;
+      const readyYaw = mix(mix(mix(carry, 0.865, across), -2.64, bound), 0.79, brace);
+      const readyPitch = mix(
+        mix(1.58 - tilt * 0.71 + 0.088 * swing + 0.462 * run, 1.42, across),
+        0.89,
+        brace,
       );
+      const ry = gun === 2 ? 0.343 : gun ? 0.137 : mix(readyYaw, strike.yaw - twist * 0.64, strike.power);
+      const rx = gun
+        ? pitch
+        : stand
+          ? 2.347 + idle * 0.047
+          : mix(mix(readyPitch, 1.95, bound), strike.pitch - tilt * 0.71, strike.power);
+      // Shoulder width belongs to the costume. Apply it to the grip position,
+      // then remove it before rotating the rigid blade or rifle.
+      const frame = torso.clone().scale(side.set(1 / width, 1, 1));
+      const blade = place(
+        frame,
+        hand[0] * width,
+        hand[1],
+        hand[2],
+        ry,
+        rx,
+        gun ? 0 : 0.113 * (1 - strike.power),
+        gun ? 1 : 1.13,
+        gun || stand ? 1 : player ? 1.23 : 1.075,
+        1,
+      );
+      if (!gun && !mounted && !fallen && !stand && (player || rx + tilt > 1.81)) clearGround(v, blade, size);
+      v.put(lod + 'weapon' + gun, blade, (g) => (far ? rank.weapon : weapon)(g, gun));
+      if (a.key && !gun && !a.drum && !a.low)
+        v.trails.record(a.key, blade, a.clock ?? v.time, a.charging ? 0 : strike.trail, player, friendly);
     } else if (a.shield) v.put('shield', place(torso, ...hand, 0.07, 1.59), shield);
   }
 }
