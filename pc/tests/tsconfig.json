@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["*.ts", "../core/types.d.ts", "../../src/imports.d.ts"]
+}

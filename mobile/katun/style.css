@@ -1,0 +1,460 @@
+@import '../../v6/src/style.css';
+@import '../core/shell.css';
+.e6.handheld #game {
+  --gap: clamp(4px, 0.72vw, 12px);
+}
+.e6.handheld .rural button {
+  width: clamp(68px, 9.6vw, 130px);
+  font-size: clamp(12px, 1.45vw, 19px);
+  min-height: 46px;
+}
+.e6.handheld .rural .icon {
+  height: 1.9em;
+  width: 1.9em;
+  color: #ed8150;
+}
+.e6.handheld .mission {
+  white-space: normal;
+  text-wrap: balance;
+  max-width: 24vw;
+  text-align: left;
+  font-size: clamp(12px, 1.55vw, 19px);
+  min-height: 44px;
+}
+.e6.handheld .mission .icon {
+  flex-shrink: 0;
+}
+.e6.handheld .season {
+  height: auto;
+  min-height: 44px;
+  max-width: 45vw;
+}
+.e6.handheld .mailbox {
+  position: absolute;
+  right: calc(var(--safe-right) + var(--side));
+  top: calc(var(--safe-top) + var(--top) + 58px);
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  flex-direction: column;
+}
+.e6.handheld .mailbox button {
+  display: flex;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 24px;
+  position: relative;
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 14px;
+}
+.e6.handheld .mailbox button[data-action='progress'] {
+  padding: 2px 10px;
+}
+.e6.handheld .mailbox button .icon {
+  width: 1.8em;
+  height: 1.8em;
+}
+.e6.handheld .mailbox i {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  font: 800 12px/19px var(--sans);
+  width: 20px;
+  border-radius: 100%;
+  background: #c8371e;
+  color: var(--cream);
+  border: 1px solid #ffce75;
+}
+.e6.handheld .photo .mailbox {
+  display: none;
+}
+.e6.handheld dialog.fold {
+  width: min(94vw, 558px);
+}
+.e6.handheld .fold .sheet {
+  padding: clamp(14px, 3vh, 27px) clamp(12px, 4vw, 28px);
+  border-radius: 18px;
+}
+.fold .sheet header {
+  margin-bottom: 0.72em;
+}
+.fold .sheet .switch {
+  gap: 3px;
+  padding-block: 0.2em;
+}
+.fold .switch button {
+  border-radius: 8px;
+  flex: 1;
+  font-size: 0.96em;
+  line-height: 1.1;
+  padding: 5px 4px;
+  min-height: 44px;
+}
+.fold .switch button.on {
+  border: 1px solid #16181063;
+  background: linear-gradient(#284745, #163138);
+  color: #ffdfa2;
+  box-shadow:
+    inset 0 0 0 2px #213136,
+    inset 0 0 0 3px #f4c26b77;
+}
+.fold .sheet .farm-row,
+.fold .contract {
+  width: 100%;
+  text-align: left;
+  border: 1px solid #8844193d;
+  background: linear-gradient(170deg, #fff7e15e, #c3853524);
+  border-radius: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 10px;
+  margin: 6px auto;
+  line-height: 1.13;
+  min-height: 54px;
+  color: #273232;
+}
+.fold .sheet .farm-row > span:not(.bill, .place-art) {
+  flex: 1;
+}
+.fold .farm-row small {
+  display: block;
+  font-size: 0.89em;
+  color: #704523;
+  margin: 4px 0 0;
+}
+.fold .farm-row b {
+  font: 820 1.05em/1.09 var(--serif);
+}
+.fold .farm-row > .icon,
+.fold .contract > .icon {
+  color: #a6301b;
+  flex: none;
+}
+.fold .farm-row > .good {
+  font-size: 1.35em;
+}
+.fold :is(.farm-row, .contract, .ink-action, .fine) .bill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  font: 800 0.97em/1 var(--sans);
+  vertical-align: middle;
+}
+.fold .farm-row > .bill {
+  max-width: 6em;
+  flex-shrink: 0;
+}
+.fold .bill .good {
+  height: 1.48em;
+  width: 1.48em;
+}
+.fold .lacks {
+  color: #ae2915;
+}
+#app.handheld .fold .farm-row.selected {
+  border-color: #26725e8a;
+  background: #4168411f;
+  opacity: 1;
+}
+.fold .farm-row.selected > .icon {
+  color: #266042;
+}
+.fold .farm-intro {
+  line-height: 1.28;
+  text-wrap: balance;
+  margin: 0.7em auto;
+}
+.fold .storeroom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.fold .storeroom > div {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 5px;
+  font: 640 0.9em/1.1 var(--sans);
+  text-align: left;
+  border-radius: 7px;
+  padding: 4px 6px;
+  border: 1px solid #7349223a;
+  background: #fff5d480;
+}
+.fold .storeroom > div b {
+  margin-left: auto;
+  font-weight: 830;
+  color: #832614;
+}
+.fold .storeroom .good {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.fold .storeroom + .fine {
+  text-align: center;
+  margin-top: 12px;
+}
+.fold .sheet .tool[data-action='close'] {
+  float: right;
+  position: sticky;
+  top: 0;
+  right: 0;
+  border-radius: 50%;
+  background: #ffefc4;
+  box-shadow: 0 1px 5px #4b301c50;
+  min-width: 44px;
+  min-height: 44px;
+}
+.fold .sheet header {
+  margin-left: 42px !important;
+}
+.fold .farm-stats {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 2px;
+  margin: 0.75em 0;
+}
+.fold .farm-stats div {
+  font: 640 0.95em var(--sans);
+  flex: 1;
+}
+.fold .farm-stats div + div {
+  border-left: 1px solid #70402555;
+}
+.fold .farm-stats strong {
+  font: 900 1.5em/1.1 var(--serif);
+  display: block;
+  color: #a32d15;
+}
+.fold .kin-face {
+  height: 3.3em;
+  width: 3.3em;
+  flex: none;
+}
+.fold .person,
+.fold .choose-ewe,
+.fold .crafts {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+.fold .person {
+  font-size: 1.28em;
+}
+.fold .record-entry {
+  background: #ffecb463;
+  border-top: 1px solid #86481960;
+  padding: 8px 0;
+}
+.fold .dye,
+.fold .place-art {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #ffd983,
+    0 0 0 3px #8b663890;
+}
+.fold .place-art {
+  background: linear-gradient(125deg, #75a55b, #123736);
+  color: #ffe6a0;
+}
+.fold .place-art.district1 {
+  background: linear-gradient(125deg, #95abb1, #233b59);
+}
+.fold .place-art.district2 {
+  background: linear-gradient(125deg, #d18838, #873618);
+}
+.fold .dye {
+  border-radius: 5px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+}
+.fold .choose-ewe {
+  justify-content: space-around;
+  line-height: 1.2;
+}
+.fold .choose-ewe > div > .good {
+  display: block;
+  margin: 0 auto;
+  font-size: 1.6em;
+}
+.fold .choose-ewe small {
+  display: block;
+  color: #734622;
+}
+.fold .dial,
+.fold .queued {
+  min-width: 44px;
+  height: 44px;
+  background: #183436;
+  color: #ffd885;
+  border-radius: 28px;
+  gap: 0.38em;
+}
+.fold .queued {
+  font: 700 0.9em var(--sans);
+  padding: 2px 9px;
+}
+.fold .queued .icon {
+  width: 17px;
+}
+.fold .neighbor {
+  border: 1px solid #8144214a;
+  border-radius: 14px;
+  background: #faeabc80;
+  margin: 8px auto;
+  overflow: hidden;
+}
+#app.handheld .fold .neighbor .farm-row {
+  opacity: 1;
+  background: transparent;
+  border: none;
+  margin: 0;
+  padding: 7px 11px;
+}
+#app.handheld .fold .neighbor .contract {
+  margin: 0;
+  background: #183636;
+  border-radius: 0;
+  color: #ffe9c5;
+}
+#app.handheld .fold .neighbor .contract .icon {
+  color: #ffcb68;
+}
+#app.handheld .fold .neighbor .contract .lacks {
+  color: #ff9873;
+}
+#app.handheld .fold .farm-row[data-action^='guide:'] {
+  opacity: 1;
+}
+.fold .contract .icon {
+  margin-inline: 8px;
+}
+.fold .ink-action {
+  margin: 3px;
+}
+.fold h3 {
+  margin: 9px 0 5px;
+}
+@media (max-aspect-ratio: 103/100) {
+  .e6.handheld .village-top {
+    padding-bottom: 47px;
+  }
+  .e6.handheld .season {
+    max-width: 78vw;
+    min-height: 40px;
+  }
+  .e6.handheld .rural button {
+    min-width: 0;
+    width: auto;
+    font-size: clamp(11px, 3vw, 18px);
+  }
+  .e6.handheld .rural {
+    gap: 3px;
+  }
+  .e6.handheld .mission {
+    max-width: 95%;
+    font-size: clamp(14px, 3.65vw, 21px);
+  }
+  .e6.handheld .mailbox {
+    top: calc(var(--safe-top) + var(--top) + clamp(44px, 6.2vh, 63px) + 4px);
+  }
+  .e6.handheld .larder {
+    gap: 3px;
+    padding: 0 0.35em;
+  }
+}
+@media (min-aspect-ratio: 104/100) and (max-width: 1000px) {
+  .e6.handheld .village-bottom {
+    gap: 5px;
+  }
+  .e6.handheld .mission {
+    max-width: 26%;
+    gap: 4px;
+  }
+  .e6.handheld .rural {
+    /* Let the row shrink inside both safe areas even with a longer task. */
+    flex: 1;
+    min-width: 0;
+    max-width: 680px;
+  }
+  .e6.handheld .rural button {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+    white-space: normal;
+    padding-inline: 1px;
+  }
+  .e6.handheld .mailbox {
+    top: calc(var(--safe-top) + 57px);
+    right: calc(var(--safe-right) + 4px);
+  }
+  .e6.handheld .season {
+    left: 57%;
+    font-size: 12px;
+  }
+}
+@media (min-aspect-ratio: 104/100) and (max-width: 495px) {
+  .e6.handheld .village-bottom {
+    flex-direction: column;
+    gap: 0;
+    padding-top: 0;
+  }
+  .e6.handheld .mission {
+    max-width: 97%;
+  }
+  .e6.handheld .rural {
+    width: 100%;
+    flex: none;
+  }
+}
+@media (max-width: 380px) {
+  .e6.handheld .rural button {
+    font-size: 10px;
+  }
+  .e6.handheld .larder .good {
+    width: 1.23em;
+    height: 1.23em;
+  }
+  .e6.handheld .larder {
+    font-size: 12px;
+  }
+  .e6.handheld .season {
+    left: 47%;
+    font-size: 11.5px;
+  }
+  .e6.handheld .fold .sheet {
+    padding-inline: 9px;
+    font-size: 15px;
+  }
+}
+
+/* Leave a strip of sky between the date and the headscarf. Scale about
+   the feet so the figure stays planted on the illustrated ground. */
+@media (max-aspect-ratio: 103/100) {
+  .e6.handheld .mast {
+    top: min(calc(15% + var(--safe-top) * 0.46), calc(26% - var(--size) * 0.24));
+  }
+  .e6.handheld #cover .portrait {
+    transform-origin: center bottom;
+    transform: scale(0.935);
+  }
+}
+@media (min-aspect-ratio: 52/100) and (max-aspect-ratio: 103/100) {
+  .e6.handheld #cover {
+    --size: min(78vw, 47vh);
+  }
+  .e6.handheld .mast {
+    top: min(calc(13.7% + var(--safe-top) * 0.37), calc(26% - var(--size) * 0.24));
+  }
+}

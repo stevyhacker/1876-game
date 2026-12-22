@@ -1,0 +1,364 @@
+import { clamp, pose, metal, lit, wood, turn } from '../world/carve.ts';
+import { world } from '../world/stage.ts';
+import { Ink, ink, gold, aqua, danger, path } from '../world/ink.ts';
+import { figure } from '../world/figures.ts';
+import { onBeat, imminent } from '../../../pc/junak/duel.ts';
+import { type Hearths } from '../world/forge.ts';
+import { dist2, type Point } from '../../../v5/src/field.ts';
+import { bossKind } from '../../../mobile/junak/adventure.ts';
+import { classes, weapons, type Party, type Raider, type Gunner, type Aim } from '../../../pc/junak/arms.ts';
+import { aidRadius, aidSeconds } from '../../../pc/junak/party.ts';
+import { isRedoubt } from './redoubt.ts';
+import { rivers, daylight, elevation, highlands } from './basin.ts';
+import { items, objectives } from './goals.ts';
+import { effects, ballistics } from './sparks.ts';
+
+const basis = Math.PI * 0.5;
+const bearing = (a: number) => basis - a;
+const delta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const suits = ['vuk', 'jela', 'novak', 'soko'] as const;
+const lights = new WeakMap<Party, Hearths>();
+export class Stage {
+  zoom = 1;
+  readonly v = world();
+  readonly b: Ink;
+  private x = 0;
+  private z = 0;
+  private scale = 0;
+  private offsetY = 0;
+  private facing = new WeakMap<Point, number>();
+  private game: Party;
+  constructor(canvas: HTMLCanvasElement, w: number, h: number, s: Party) {
+    this.game = s;
+    this.v.mount(canvas.parentElement!, w, h, s, daylight(s), elevation(s), (v) =>
+      lights.set(s, highlands(v, s)),
+    );
+    this.b = new Ink(canvas, this.v);
+  }
+  pick(x: number, y: number) {
+    const s = this.game;
+    // Snap to a directly visible torso as well as to the terrain under it.
+    let best = Infinity,
+      who: Point | undefined;
+    for (const m of s.enemies) {
+      if (m.hp <= 0) continue;
+      const a = this.b.at(m, 36 * sizeOf(m)),
+        d = (x - a.x) ** 2 + (0.72 * (y - a.y)) ** 2;
+      if (d < (m.r * 1.37 * this.scale) ** 2 && d < best) {
+        best = d;
+        who = m;
+      }
+    }
+    return who ? { x: who.x, y: who.y } : this.v.pick(x, y);
+  }
+  heading(q: Point, initial: number) {
+    return this.facing.get(q) ?? initial;
+  }
+  face(q: Point, target: number, rate: number) {
+    const old = this.facing.get(q) ?? target,
+      turn = old + delta(old, target) * (1 - Math.exp(-rate));
+    this.facing.set(q, turn);
+    return turn;
+  }
+  begin(s: Party, dt: number, low: boolean) {
+    const v = this.v,
+      { w, h } = v,
+      p = s.hero,
+      q = s.ally?.hero;
+    const tilt = 0.616;
+    const smooth = dt > 0 && !low ? 1 - Math.exp(-dt * 9.1) : 1;
+    const single =
+      (w < h ? Math.max(Math.min(w / 438, h / 631), h / 1180) : Math.min(w / 740, h / 449)) * this.zoom;
+    const wide = q
+      ? Math.min(single, w / (Math.abs(p.x - q.x) + 386), h / (Math.abs(p.y - q.y) * 0.736 + 375))
+      : single;
+    this.scale += (wide - this.scale) * smooth;
+    const sw = w / this.scale,
+      sh = h / this.scale;
+    const speed = low ? 0 : 0.12;
+    const fx = q ? (p.x + q.x) * 0.5 + (p.vx + q.vx) * speed * 0.5 : p.x + p.vx * speed;
+    const fz = q ? (p.y + q.y) * 0.5 + (p.vy + q.vy) * speed * 0.5 : p.y + p.vy * speed;
+    const xlim = Math.min(921, Math.max(0, 1542 - sw * 0.5)),
+      zlim = Math.min(605, Math.max(0, 1080 - sh * 0.68));
+    this.x += (clamp(fx, -xlim, xlim) - this.x) * smooth;
+    this.z += (clamp(fz, -zlim, zlim) - this.z) * smooth;
+    this.offsetY += (v.groundY(this.x, this.z) + 30 - this.offsetY) * smooth;
+    const j = low ? 0 : Math.max(0, s.hit - 0.17, (s.ally?.hit ?? 0) - 0.17) * 18;
+    v.start(
+      low ? 0 : s.now,
+      this.x + j * Math.cos(85 * s.now),
+      this.offsetY,
+      this.z + j * Math.sin(105 * s.now),
+      this.scale,
+      tilt,
+      low,
+    );
+    this.b.reset();
+    lights.get(s)?.light(v);
+    rivers.get(s)?.animate(v);
+    if (isRedoubt(s.quest?.id)) {
+      v.lamp(-150, 59, 242, 189, false, 1.89);
+      for (let k = 0; k < 89; k++) {
+        const f = (v.time * (0.041 + 0.023 * (k % 5)) + k * 0.329) % 1;
+        const z = 126 + ((k * 347) % 391);
+        const x = ((k * 94.31) % 731) - 328 + 41 * Math.sin(f * 3.92 + k);
+        v.sparks.add(
+          x,
+          4 + f * 269,
+          z,
+          0.42 + (k % 2) * 0.29,
+          1.17,
+          k % 4 ? 0xefd0a6 : 0xff8b31,
+          0.62 * Math.sin(f * Math.PI),
+          -0.89,
+          0.33,
+        );
+      }
+    }
+  }
+}
+const sizeOf = (m: Raider) =>
+  m.type === 'chief' ? 1.39 : m.type === 'runner' ? 0.73 : m.type === 'guard' ? 1 : 0.84;
+function champion(stage: Stage, p: Gunner, dt: number, low: boolean, aim: Aim) {
+  const { b, v } = stage,
+    c = b.c,
+    h = p.hero,
+    first = p.number === 1;
+  const x = h.x,
+    z = h.y,
+    y = v.groundY(x, z);
+  const speed = Math.hypot(h.vx, h.vy),
+    moving = speed > 9,
+    stride = Math.atan2(h.vx, h.vy);
+  const du = p.duel;
+  const cutting = du?.swing === 'cut' && (du.animation > 0 || du.link > 0);
+  const blocking = !!du?.guard;
+  const gun = blocking || cutting ? 0 : p.weapon;
+  const fire = gun ? clamp(p.recoil / 0.22) : clamp(p.swing / 0.26);
+  const desired =
+    p.dash > 0
+      ? bearing(p.dashAngle)
+      : du && (du.guard || du.animation)
+        ? bearing(du.angle)
+        : fire > 0
+          ? bearing(gun ? p.lastAim : p.direction)
+          : aim.look !== undefined
+            ? bearing(aim.look)
+            : moving
+              ? stride
+              : stage.heading(h, first ? -0.52 : 0.48);
+  const yaw = stage.face(h, desired, dt === 0 ? 100 : dt * (fire ? 0.88 : 0.44) * 57);
+  const tone = first ? gold : aqua;
+  const s = 1.09;
+  v.guard(x, y + 34, z, first ? 0 : 1);
+  v.lamp(x - 16, y + 84, z + 56, first ? 124 : -120, false, 2.64);
+  v.sparks.add(x, y + 3, z, 35, 31, first ? 0xffb545 : 0x54dbff, 0.27, -1.75, 0, true);
+  figure(v, {
+    x,
+    y,
+    z,
+    yaw,
+    stride,
+    size: s,
+    travel: h.travel,
+    pace: clamp(speed / 152),
+    player: true,
+    coat: suits[p.kit.hero],
+    gun,
+    attack: fire,
+    guard: blocking,
+    reverse: cutting && du?.beat === 2,
+    finisher: cutting && du?.beat === 3,
+    stagger: clamp(p.hit * 4),
+    lean: p.dash > 0 ? 0.51 : 0,
+    pose: !p.hp ? 'kneel' : undefined,
+    low,
+  });
+  v.shadow.add(x, y + 3.43, z, 25, 25, 0x120d1a, 0.82, 0.76, 0, true);
+  v.sparks.add(x, y + 4.1, z, 24, 24, first ? 0xffb332 : 0x51bbff, 1, 0.827, 0, true);
+  if (!p.hp) {
+    b.circle(h, aidRadius, '#ffa590ae', 2, 1, '#b1251b2f');
+    b.circle(h, 38, tone, 4, p.aid / aidSeconds);
+    b.prompt(h, 57, '#ff946a', (c) => path(c, 'M-3 -9H3V-3H9V3H3V9H-3V3H-9V-3H-3Z', '#fff'));
+    return;
+  }
+  if (du) {
+    if (blocking) {
+      b.circle(h, 42, '#072535', 5, 0.462, '', du.angle - 1.45, 9);
+      b.circle(h, 42, du.success ? gold : '#a7efff', 3, 0.462, '', du.angle - 1.45, 9);
+      v.sparks.add(
+        x + Math.cos(du.angle) * 21,
+        y + 40,
+        z + Math.sin(du.angle) * 21,
+        27,
+        27,
+        du.success ? 0xffc461 : 0x78d7ff,
+        0.39,
+      );
+    }
+    if (du.beats || du.counter) {
+      const q = b.at(h, 99),
+        c = b.c;
+      c.save();
+      c.translate(q.x, q.y);
+      for (let j = 0; j < 3; j++) {
+        c.save();
+        c.translate((j - 1) * 10, 0);
+        const ready = du.counter > 0 || (j === du.beats && onBeat(du));
+        if (ready) c.scale(1.32, 1.32);
+        path(
+          c,
+          'M0 -4L4 0L0 4L-4 0Z',
+          ready ? '#ffffdd' : j < du.beats ? gold : '#402e1a',
+          ready ? '#ff9e23' : ink,
+          1.58,
+        );
+        c.restore();
+      }
+      c.restore();
+    }
+  }
+  if (p.haste) b.circle(h, 33, gold, 2.4, p.haste / 7);
+  if (p.slowed) b.circle(h, 38, '#c183fe', 3);
+  const tip = b.at(h, 90 + Math.sin(v.time * 3.81) * 1.89);
+  c.save();
+  c.translate(tip.x, tip.y);
+  path(c, 'M-7 -3L0 0L7 -3L0 5Z', tone, ink, 1.67);
+  c.restore();
+  if (aim.look !== undefined) {
+    const dir = aim.look,
+      r = weapons[p.weapon].reach;
+    const target = { x: x + Math.cos(dir) * r, y: z + Math.sin(dir) * r };
+    const a = b.at(h, 6),
+      d = b.at(target, 6);
+    c.setLineDash([7, 5]);
+    b.line(a, d, tone + 'ba', 1.5);
+    c.setLineDash([]);
+    if (!p.weapon) b.circle(h, r, tone + 'a5', 1.8, 0.551, '', dir - turn * 0.275);
+    b.ring(d.x, d.y, 6.65, tone, 2);
+  }
+  if (p.recoil > 0.124 && p.weapon) {
+    const len = p.weapon === 2 ? 52 : 32;
+    const a = x + len * Math.cos(p.lastAim),
+      d = z + len * Math.sin(p.lastAim);
+    v.sparks.add(a, y + 50, d, 25, 25, 0xffcd60, 0.94);
+    v.lamp(a, y + 46, d, 117, false, 3);
+  }
+}
+function foe(stage: Stage, s: Party, m: Raider, dt: number, low: boolean) {
+  const { v, b } = stage,
+    x = m.x,
+    z = m.y,
+    y = v.groundY(x, z),
+    size = sizeOf(m);
+  if (!v.visible(x, y, z, 110) && !m.prepare) return;
+  const chief = m.type === 'chief',
+    fast = m.type === 'runner',
+    role = m.role;
+  const speed = Math.hypot(m.vx, m.vy),
+    stride = Math.atan2(m.vx, m.vy);
+  const facing = m.prepare
+    ? bearing(m.direction!)
+    : m.wind > 0 || m.charge > 0
+      ? bearing(m.angle)
+      : m.brace !== undefined
+        ? bearing(m.brace)
+        : speed > 2
+          ? stride
+          : Math.atan2(s.hero.x - x, s.hero.y - z);
+  const yaw = stage.face(m, facing, dt ? dt * 19 : 100);
+  if (m.wind > 0) {
+    if (chief || fast) b.aimed(m, chief ? 227 : 159, danger + 'cd', '#b617183f', m.angle, 0.31);
+    else b.aimed(m, m.r + 41, danger, '#b2241b24', m.angle, 2.4);
+  }
+  if (m.prepare) {
+    const a = m.direction!,
+      to = { x: x + 489 * Math.cos(a), y: z + 489 * Math.sin(a) };
+    b.trail([m, to], 4, '#ad241899', 7);
+    b.trail([m, to], 4, '#ff6338d9', 3.32);
+    b.c.setLineDash([6, 5]);
+    b.trail([m, to], 4, '#fff0ba', 1.47);
+    b.c.setLineDash([]);
+  }
+  figure(v, {
+    x,
+    y,
+    z,
+    yaw,
+    size,
+    pace: clamp(speed / 84),
+    travel: m.travel,
+    stride,
+    offset: m.id * 0.47,
+    gun: role === 'marksman' ? 2 : 0,
+    pose: m.charge > 0 ? 'charge' : undefined,
+    coat: role === 'doctor' ? 'doctor' : m.type,
+    shield: role === 'shield',
+    drum: role === 'drummer',
+    attack: m.wind > 0 ? clamp(m.wind / 0.29) : m.charge > 0 ? 0.62 : 0,
+    stagger: clamp(m.hit / 0.16),
+    low,
+  });
+  if (m.burn > 0) v.sparks.add(x, y + 24, z, 15, 40, 0xff6622, 0.72);
+  if (s.blitz) v.sparks.add(x, y + 34, z, 20, 45, 0x6ee2ff, 0.58);
+  if (m.hit > 0.04) v.sparks.add(x, y + 28, z, 29, 31, 0xffb364, clamp(m.hit * 5));
+  const at = b.at(m, 86 * size);
+  if (m.wind > 0 || m.charge > 0) {
+    const c = b.c;
+    const timed = imminent(m, s) || (s.ally && imminent(m, s.ally));
+    c.save();
+    c.translate(at.x, at.y - 13);
+    const k = timed ? 1.28 : 0.94;
+    c.scale(k, k);
+    path(c, 'M0 -10L8 -1L0 9L-8 -1Z', timed ? '#ffe38a' : '#9d2818', ink, 2.52);
+    path(c, 'M-1 -6L1 -6L.7 0H-.7ZM-1 2H1V4H-1Z', timed ? '#42250e' : '#ffdfa1');
+    c.restore();
+  } else if (role || chief) {
+    const accent = chief ? ['#ff8934', '#69dbff', '#d78aff'][bossKind(s, m)] : classes[role!].color;
+    const c = b.c;
+    c.save();
+    c.translate(at.x, at.y - 6);
+    path(
+      c,
+      chief
+        ? 'M-9 1L-12 -7L-5 -4L0 -11L5 -4L12 -7L9 1Z'
+        : role === 'doctor'
+          ? 'M-2 -7H2V-3H6V1H2V5H-2V1H-6V-3H-2Z'
+          : 'M-5 -2L0 -8L5 -2L0 3Z',
+      accent,
+      ink,
+      1.81,
+    );
+    c.restore();
+    if (role === 'sapper')
+      v.put('fuse', pose(x + 10, y + 32, z + 6), (g) => {
+        g.oval(0, 0, 0, 8, 8, 8, 0x393743, metal, 7);
+        g.rod([0, 5, 0], [4, 13, 0], 1.83, 0x74442a, wood);
+        g.cone(4, 12, 0, 2, 4, 0, 0xffac36, lit);
+      });
+  }
+  if (m.hp < m.max || chief)
+    b.meter(at.x, at.y, chief ? 59 : 26, m.hp / m.max, m.hit > 0.04 ? '#ffcf82' : danger, chief ? 5 : 3.2);
+}
+export function render(stage: Stage, s: Party, dt: number, low: boolean, aims: Aim[]) {
+  const { b, v } = stage;
+  stage.begin(s, dt, low);
+  items(b, s, low);
+  objectives(b, s, low);
+  ballistics(b, s);
+  for (const m of s.enemies) if (m.hp > 0) foe(stage, s, m, dt, low);
+  champion(stage, s, dt, low, aims[0]);
+  if (s.ally) {
+    const a = s.ally;
+    if (dist2(s.hero, a.hero) > 422 ** 2) {
+      b.c.setLineDash([5, 6]);
+      b.line(b.at(s.hero), b.at(a.hero), '#ffdd9761', 1.64);
+      b.c.setLineDash([]);
+    }
+    champion(stage, a, dt, low, aims[1]);
+    effects(b, a, low);
+  }
+  effects(b, s, low);
+  b.weather(s.climate, s.now, low);
+  v.end(dt);
+}

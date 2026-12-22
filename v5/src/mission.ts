@@ -212,12 +212,18 @@ function objective(s: Run, index: number, p: Point, name: string) {
   s.events.push('goal');
   notify(s, name, 1.6);
   effect(s, 'flare', p, 0.7, 0, 118);
-  s.hp = Math.min(s.spec.health, s.hp + 9 + (s.vow === 2 ? 12 : 0));
-  s.power = Math.min(100, s.power + 17);
+  s.hp = Math.min(s.spec.health, s.hp + (s.limitedSupplies ? 4 : 9) + (s.vow === 2 ? 12 : 0));
+  s.power = Math.min(100, s.power + (s.limitedSupplies ? 8 : 17));
 }
-function travel(s: Run, a: Chapter, q: Quest, dt: number) {
+// Both players can light beacons and pick up letters. A fallen partner
+// cannot progress an objective simply by remaining in its circle.
+function approach(s: Run, p: Point, partner?: Run) {
+  const first = s.hp > 0 ? distance(s.hero, p) : Infinity;
+  return partner && partner.hp > 0 ? Math.min(first, distance(partner.hero, p)) : first;
+}
+function travel(s: Run, a: Chapter, q: Quest, dt: number, partner?: Run) {
   const wagon = q.escort,
-    close = distance(s.hero, wagon) < 192;
+    close = approach(s, wagon, partner) < 192;
   const next = a.stops[q.leg + 1];
   const guards = s.enemies.filter((m) => m.goal && dist2(m, wagon) < 90 ** 2);
   if (next && close && !guards.length) {
@@ -268,9 +274,9 @@ function hold(s: Run, a: Chapter, q: Quest, dt: number) {
   notify(s, ['Sa sjeverozapada!', 'Četa zdesna!', 'Dolaze s juga!', 'Posljednji nalet!'][i]);
   s.events.push(boss ? 'boss' : 'wave');
 }
-function summit(s: Run, q: Quest) {
+function summit(s: Run, q: Quest, partner?: Run) {
   const a = chapters[q.id];
-  if (q.done === 2 && !(q.awake & 4) && distance(s.hero, a.exit) < 390) ambush(s, 2);
+  if (q.done === 2 && !(q.awake & 4) && approach(s, a.exit, partner) < 390) ambush(s, 2);
   const boss = s.enemies.find((m) => m.type === 'chief' && m.band === 2);
   if (boss && q.phase === 1 && boss.hp < boss.max * 0.54) {
     q.phase = 2;
@@ -289,11 +295,15 @@ function summit(s: Run, q: Quest) {
     }
   }
 }
-export function missionStep(s: Run, dt: number) {
+// An occupied objective is unsafe to search or light in close combat.
+export function contested(s: Run, at: Point) {
+  return s.enemies.some((m) => m.hp > 0 && m.stun <= 0 && dist2(at, m) < 103 ** 2);
+}
+export function missionStep(s: Run, dt: number, partner?: Run, secure = false) {
   const q = s.quest!,
     a = chapters[q.id];
   q.invulnerable = Math.max(0, q.invulnerable - dt);
-  if (!q.seal && distance(s.hero, a.seal) < 63) {
+  if (!q.seal && approach(s, a.seal, partner) < 63) {
     q.seal = true;
     notify(s, 'Pronađen je pečat!');
     effect(s, 'flare', a.seal, 0.7, 0, 140);
@@ -302,7 +312,7 @@ export function missionStep(s: Run, dt: number) {
     s.power = 100;
   }
   if (a.mission === 'caravan') {
-    travel(s, a, q, dt);
+    travel(s, a, q, dt, partner);
     return;
   }
   if (a.mission === 'defend') {
@@ -311,18 +321,19 @@ export function missionStep(s: Run, dt: number) {
   }
   if (q.done === 3) {
     if (a.mission === 'scouts' && s.enemies.some((m) => m.band === 3)) {
-      if (distance(s.hero, a.exit) < 128 && s.now >= q.until) notify(s, 'Oslobodi prolaz!', 1.3);
+      if (approach(s, a.exit, partner) < 128 && s.now >= q.until) notify(s, 'Oslobodi prolaz!', 1.3);
       return;
     }
-    if (distance(s.hero, a.exit) < 85) {
+    if (approach(s, a.exit, partner) < 85) {
       if (a.mission !== 'summit' || (q.fills[2] += dt / 2.7) >= 1) s.end = 'won';
     } else if (a.mission === 'summit') q.fills[2] = Math.max(0, q.fills[2] - dt * 0.25);
     return;
   }
   for (const [i, p] of a.stops.entries()) {
     if (lit(q, i) || (a.mission === 'summit' && i === 2)) continue;
-    const d = distance(s.hero, p);
+    const d = approach(s, p, partner);
     if (d < 315 && !(q.awake & (1 << i))) ambush(s, i);
+    if (secure && (a.mission === 'letters' || a.mission === 'fires') && d < 99 && contested(s, p)) continue;
     if (a.mission === 'letters' && d < 59) {
       objective(s, i, p, 'Pisma · ' + (q.done + 1) + '/3');
       if (q.done === 3) squad(s, a.exit, 8, 3);
@@ -338,7 +349,7 @@ export function missionStep(s: Run, dt: number) {
       }
     }
   }
-  if (a.mission === 'summit') summit(s, q);
+  if (a.mission === 'summit') summit(s, q, partner);
   if (q.done === 3 && a.mission === 'fires') s.end = 'won';
 }
 // Freed scouts travel in a staggered formation. The player never loses a

@@ -1,0 +1,10 @@
+import { supported } from '../device.ts';
+import { Frontispiece as Classic } from '../../../v2/src/cover.ts';
+import { FieldArt as Painted } from '../../../mobile/odbrana/art.ts';
+import { scenery as flat } from '../../../pc/odbrana/scenery.ts';
+import { MillValley } from './cover.ts';
+import { Diorama } from './scene.ts';
+export { iconsWithin, portrait, postcard } from '../../../mobile/odbrana/art.ts';
+export const Frontispiece = supported ? MillValley : Classic;
+export const FieldArt = supported ? Diorama : Painted;
+export const scenery = supported ? () => undefined : flat;

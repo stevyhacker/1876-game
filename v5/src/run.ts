@@ -17,7 +17,7 @@ import {
 } from './field.ts';
 import { type Gift, attributes, need, roll, rank, duration } from './abilities.ts';
 
-function harm(s: Run, n: number, angle: number) {
+export function harm(s: Run, n: number, angle: number) {
   if (s.grace > 0 || s.dash > 0 || s.hp <= 0) return;
   s.chain = 0;
   s.hp = Math.max(0, s.hp - n);
@@ -28,7 +28,7 @@ function harm(s: Run, n: number, angle: number) {
   s.hero.vy += Math.sin(angle) * 145;
   effect(s, 'hit', s.hero, 0.35, angle, 1.8);
 }
-function restore(s: Run, n: number) {
+export function restore(s: Run, n: number) {
   s.hp = Math.min(s.hp + n, s.spec.health);
   effect(s, 'heal', s.hero, 0.71);
 }
@@ -46,18 +46,19 @@ function credit(s: Run, m: Enemy, angle: number) {
   };
   loot('star', big ? 18 : m.type === 'guard' ? 3 : 1);
   if (big || s.kills % 44 === 0) loot('magnet', 0, -18);
-  if (big || s.kills % 21 === 0) loot('fruit', 23, 20);
+  if (big || s.kills % (s.limitedSupplies ? 32 : 21) === 0) loot('fruit', s.limitedSupplies ? 14 : 23, 20);
 }
-function damage(s: Run, m: Enemy, n: number, angle: number, kick: number) {
+export function damage(s: Run, m: Enemy, n: number, angle: number, kick: number) {
   if (m.hp <= 0) return;
-  m.hp -= Math.ceil(n * s.spec.power);
+  const blocked = m.brace !== undefined && s.dash <= 0 && m.stun <= 0 && Math.cos(angle - m.brace) < -0.45;
+  m.hp -= Math.ceil(n * s.spec.power * (blocked ? 0.35 : 1));
   m.hit = 0.16;
   const weight = m.type === 'chief' ? 0.17 : m.type === 'guard' ? 0.54 : 1;
   m.vx += Math.cos(angle) * kick * weight;
   m.vy += Math.sin(angle) * kick * weight;
   if (m.hp <= 0) credit(s, m, angle);
 }
-function move(s: Run, i: Input, dt: number) {
+export function move(s: Run, i: Input, dt: number) {
   const h = s.hero,
     v = s.spec.speed,
     d = Math.hypot(i.x, i.y),
@@ -114,7 +115,7 @@ function move(s: Run, i: Input, dt: number) {
   contain(h, terrain(s));
   h.travel += Math.hypot(h.x - x, h.y - y);
 }
-function nearest(s: Run, p: Point, r: number, skip?: Set<Enemy>) {
+export function nearest(s: Run, p: Point, r: number, skip?: Set<Enemy>) {
   let best: Enemy | undefined,
     d = r * r;
   for (const m of s.enemies) {
@@ -127,16 +128,16 @@ function nearest(s: Run, p: Point, r: number, skip?: Set<Enemy>) {
   }
   return best;
 }
-function strike(s: Run, dt: number) {
+export function strike(s: Run, dt: number, look?: number) {
   const h = s.hero;
   const { period, radius, angle } = s.spec;
   s.swing = Math.max(0, s.swing - dt);
   if ((s.strike -= dt) <= 0 && s.dash <= 0) {
     const target = nearest(s, h, radius);
-    if (target) {
+    if (target || look !== undefined) {
       s.strike = period;
       s.swing = Math.min(0.37, period);
-      const dir = Math.atan2(target.y - h.y, target.x - h.x);
+      const dir = look ?? Math.atan2(target!.y - h.y, target!.x - h.x);
       s.direction = dir;
       h.face = Math.cos(dir) < 0 ? -1 : 1;
       effect(s, 'cut', h, 0.24, dir, radius);
@@ -149,9 +150,16 @@ function strike(s: Run, dt: number) {
       }
     } else s.strike = 0.04;
   }
-  const bird = s.rank.hawk,
+  companions(s, dt);
+}
+
+// The PC combat rules can gate gifts on a successful strike. The original
+// survival game continues to use the clock alone.
+export function companions(s: Run, dt: number, trigger = true) {
+  const h = s.hero,
+    bird = s.rank.hawk,
     bolt = s.rank.thunder;
-  if (bird && (s.bird -= dt) <= 0) {
+  if (bird && (s.bird -= dt) <= 0 && trigger) {
     s.bird = 1.57 - bird * 0.176;
     const q = s.now * 2.6,
       p = { x: h.x + Math.cos(q) * 81, y: h.y + Math.sin(q) * 73 };
@@ -164,7 +172,7 @@ function strike(s: Run, dt: number) {
         if (dist2(foe, m) < (44 + bird * 7) ** 2) damage(s, m, 32 + bird * 13, dir, 160);
     }
   }
-  if (bolt && (s.bolt -= dt) <= 0) {
+  if (bolt && (s.bolt -= dt) <= 0 && trigger) {
     const chain = new Set<Enemy>();
     let o: Point = h;
     for (let j = 0; j < 1 + bolt * 2; j++) {
@@ -179,18 +187,18 @@ function strike(s: Run, dt: number) {
     s.bolt = 2.86 - 0.21 * bolt;
   }
 }
-function contacts(s: Run, dt: number) {
-  const points = orbit(s);
+export function contacts(s: Run, dt: number, powered = true, dashDamage = 38) {
+  const points = powered ? orbit(s) : [];
   for (const f of s.flames) f.life -= dt;
   if (s.flames.length) s.flames = s.flames.filter((f) => f.life > 0);
   for (const m of s.enemies) {
     if (m.hp <= 0) continue;
     const a = Math.atan2(m.y - s.hero.y, m.x - s.hero.x);
-    if (m.dash !== s.dashId && s.dash > 0 && dist2(m, s.hero) < (m.r + 39) ** 2) {
+    if (dashDamage && m.dash !== s.dashId && s.dash > 0 && dist2(m, s.hero) < (m.r + 39) ** 2) {
       m.dash = s.dashId;
       m.stun = 0.42;
       m.wind = m.charge = 0;
-      damage(s, m, 38, s.dashAngle, 275);
+      damage(s, m, dashDamage, s.dashAngle, 275);
     }
     if (m.orbit < s.now && points.some((p) => dist2(m, p) < (21 + m.r) ** 2)) {
       m.orbit = s.now + 0.4;
@@ -202,7 +210,8 @@ function contacts(s: Run, dt: number) {
     }
   }
 }
-function steer(s: Run, m: Enemy, dt: number) {
+type Intercept = (defender: Run, attacker: Enemy) => boolean;
+function steer(s: Run, m: Enemy, dt: number, intercept?: Intercept) {
   if (m.sentry && m.hp === m.max && dist2(m.sentry, s.hero) > 315 ** 2) {
     m.vx = m.vy = 0;
     return;
@@ -218,7 +227,7 @@ function steer(s: Run, m: Enemy, dt: number) {
     fast = m.type === 'runner';
   const contact = () => {
     if (objective) protectHit(s, m);
-    else harm(s, m.power, m.angle);
+    else if (!intercept?.(s, m)) harm(s, m.power, m.angle);
   };
   m.hit = Math.max(0, m.hit - dt);
   m.cooldown -= dt;
@@ -230,7 +239,7 @@ function steer(s: Run, m: Enemy, dt: number) {
     vx = Math.cos(m.angle) * (big ? 421 : 348);
     vy = Math.sin(m.angle) * (big ? 421 : 348);
     if (d < m.r + 20) contact();
-    if (m.charge <= 0) {
+    if (m.charge <= 0 && m.stun <= 0) {
       m.cooldown = big ? 1.83 : 2.8;
       m.stun = 0.34;
     }
@@ -239,20 +248,20 @@ function steer(s: Run, m: Enemy, dt: number) {
     if (m.wind <= 0) {
       if (fast || big) m.charge = big ? 0.54 : 0.45;
       else {
-        if (d < m.r + 32) contact();
+        if (d < m.r + (intercept ? 41 : 32)) contact();
         m.cooldown = 1.03;
-        m.stun = 0.15;
+        m.stun = Math.max(m.stun, 0.15);
       }
     }
   } else if ((fast || big) && m.cooldown <= 0 && d < (big ? 223 : 132)) {
     m.wind = big ? 0.81 : 0.53;
     m.angle = Math.atan2(dy, dx);
-  } else if (d < m.r + 19) {
+  } else if (d < m.r + (intercept ? 32 : 19)) {
     if (m.cooldown <= 0) {
       m.angle = Math.atan2(dy, dx);
       if (big || fast) m.wind = 0.55;
       else {
-        m.wind = 0.225;
+        m.wind = intercept ? 0.39 : 0.225;
         m.cooldown = 1.18;
       }
     }
@@ -288,13 +297,15 @@ function steer(s: Run, m: Enemy, dt: number) {
 const gridWidth = 48;
 const heads = new Int32Array(gridWidth * 34),
   links = new Int32Array(384);
-function crowd(s: Run, dt: number) {
+export function crowd(s: Run, dt: number, partner?: Run, intercept?: Intercept) {
   const list = s.enemies;
   heads.fill(-1);
   for (let i = 0; i < list.length; i++) {
     const m = list[i];
     if (m.hp <= 0) continue;
-    steer(s, m, dt);
+    const target =
+      partner && partner.hp > 0 && (!s.hp || dist2(m, partner.hero) < dist2(m, s.hero)) ? partner : s;
+    steer(target, m, dt, intercept);
     const col = Math.floor(m.x / 48) + 24,
       row = Math.floor(m.y / 48) + 17,
       id = row * gridWidth + col;
@@ -318,12 +329,12 @@ function crowd(s: Run, dt: number) {
       }
     links[i] = heads[id];
     heads[id] = i;
-    const h = s.hero,
+    const h = target.hero,
       dx = m.x - h.x,
       dy = m.y - h.y,
       r = m.r + h.r,
       d2 = dx * dx + dy * dy;
-    if (d2 < r * r && s.dash <= 0 && !m.charge) {
+    if (d2 < r * r && target.dash <= 0 && !m.charge) {
       const z = r / (Math.sqrt(d2) || 1) - 1;
       m.x += dx * z;
       m.y += dy * z;
@@ -332,12 +343,14 @@ function crowd(s: Run, dt: number) {
   }
   for (const m of list) contain(m, terrain(s));
 }
-function gather(s: Run, dt: number) {
-  const h = s.hero;
+export function gather(s: Run, dt: number, partner?: Run, threshold = need(s.level)) {
   for (const q of s.drops) {
     q.life -= dt;
+    const collector =
+      partner && partner.hp > 0 && (!s.hp || dist2(q, partner.hero) < dist2(q, s.hero)) ? partner : s;
+    const h = collector.hero;
     const d2 = dist2(q, h),
-      limit = q.kind === 'star' ? s.spec.pickup : 64;
+      limit = q.kind === 'star' ? collector.spec.pickup : 64;
     if (d2 < limit * limit) q.drawn = true;
     if (q.drawn) {
       const d = Math.sqrt(d2);
@@ -345,13 +358,13 @@ function gather(s: Run, dt: number) {
       if (d < 18 + stride) {
         q.life = 0;
         if (q.kind === 'fruit') {
-          restore(s, q.value);
+          restore(collector, q.value);
           s.events.push('heart');
         } else if (q.kind === 'magnet') {
           for (const l of s.drops) if (l.kind === 'star') l.drawn = true;
           s.events.push('heart');
         } else {
-          s.xp += q.value;
+          if (Number.isFinite(threshold)) s.xp += q.value;
           s.events.push('loot');
         }
         effect(s, 'spark', q, 0.35);
@@ -362,8 +375,8 @@ function gather(s: Run, dt: number) {
     }
   }
   s.drops = s.drops.filter((q) => q.life > 0);
-  if (s.xp >= need(s.level) && !s.draft.length && s.hp > 0) {
-    s.xp -= need(s.level);
+  if (s.xp >= threshold && !s.draft.length && (s.hp > 0 || (partner && partner.hp > 0))) {
+    s.xp -= threshold;
     s.level++;
     s.draft = roll(s.rank, () => rollSeed(s));
   }
@@ -375,7 +388,7 @@ export function choose(s: Run, k: Gift) {
   s.draft = [];
   s.grace = Math.max(s.grace, 0.75);
   if (k === 'heart' || k === 'bread') restore(s, k === 'bread' ? s.spec.health : 45);
-  else restore(s, 5);
+  else if (!s.limitedSupplies) restore(s, 5);
   if (k === 'hawk') s.bird = 0.14;
   if (k === 'thunder') s.bolt = 0.16;
   effect(s, 'flare', s.hero, 0.58, 0, 110);
@@ -391,11 +404,11 @@ export function redraw(s: Run) {
   }
   return true;
 }
-function rockfall(s: Run, dt: number) {
+export function rockfall(s: Run, dt: number, partner?: Run) {
   s.slide -= dt;
   if (s.slide <= 0) {
     s.slide = Math.max(3.3, 6.3 - s.step * 0.38);
-    const h = s.hero;
+    const h = partner && partner.hp > 0 && (!s.hp || s.serial % 2) ? partner.hero : s.hero;
     const n = Math.min(5, 1 + Math.floor(s.step / 2));
     const angle = rollSeed(s) * Math.PI * 2;
     for (let i = 0; i < n; i++) {
@@ -411,13 +424,14 @@ function rockfall(s: Run, dt: number) {
   for (const d of s.danger)
     if ((d.life -= dt) <= 0) {
       if (dist2(s.hero, d) < d.r * d.r) harm(s, 22 + Math.min(s.step, 9), s.aim);
+      if (partner && dist2(partner.hero, d) < d.r * d.r) harm(partner, 22 + Math.min(s.step, 9), partner.aim);
       effect(s, 'dust', d, 0.59, 0, d.r);
       for (const e of s.enemies)
         if (dist2(e, d) < d.r * d.r) damage(s, e, 26, Math.atan2(e.y - d.y, e.x - d.x), 118);
     }
   if (s.danger.length) s.danger = s.danger.filter((q) => q.life > 0);
 }
-function incoming(s: Run, dt: number) {
+export function incoming(s: Run, dt: number, manual = false) {
   const last = s.mode !== 'endless' && s.now >= 150;
   if (s.now >= s.shift && (!last || s.step < 6)) {
     s.step++;
@@ -425,7 +439,9 @@ function incoming(s: Run, dt: number) {
     if (s.vow === 2) restore(s, 12);
     const leader = s.step % 3 === 0;
     s.events.push(leader ? 'boss' : 'wave');
-    const wave = [0, 0, 17, 28, 45, 75, 142][s.step] ?? 132;
+    const wave = manual
+      ? ([0, 0, 8, 11, 15, 20, 24][s.step] ?? 28)
+      : ([0, 0, 17, 28, 45, 75, 142][s.step] ?? 132);
     if (leader && s.enemies.length >= 280)
       s.enemies.splice(
         Math.max(
@@ -446,7 +462,7 @@ function incoming(s: Run, dt: number) {
         ? 'guard'
         : 'line';
   spawn(s, type);
-  s.cool = 1 / Math.min(24, 2.8 + s.now * 0.078);
+  s.cool = manual ? 1 / Math.min(7, 1.63 + s.now * 0.015) : 1 / Math.min(24, 2.8 + s.now * 0.078);
 }
 export function update(s: Run, input: Input, dt: number) {
   if (s.end || s.draft.length) return;

@@ -1,0 +1,459 @@
+import { keepCover } from '../core/cover.ts';
+import { logical } from '../core/keys.ts';
+import '../core/entry.ts';
+import { paper } from '../../src/art/cover.ts';
+import { Frontispiece } from '../../v2/src/cover.ts';
+import { DefenseSound } from '../../v2/src/sound.ts';
+import { blank } from '../../v2/src/records.ts';
+import soundtrack from '../../assets/music/odbrana.mp3?inline';
+import { Front, trial, type Tape, type Position } from '../../mobile/odbrana/front.ts';
+import { chapters, maps, titleOf, weekAt, type Stage } from '../../mobile/odbrana/campaign.ts';
+import { iconsWithin } from '../../mobile/odbrana/art.ts';
+import { talents, doctrines } from '../../mobile/odbrana/arsenal.ts';
+import type { Sink } from '../../v2/src/battle.ts';
+import {
+  button,
+  t,
+  clean,
+  el,
+  icon,
+  openDesk,
+  closeDesk,
+  modal,
+  notify,
+  setup,
+  english,
+  pic,
+  quit,
+  time,
+  reduced,
+} from '../core/desk.ts';
+import { switchLanguage } from '../../mobile/core/platform.ts';
+import { Battlefield } from './battle.ts';
+import {
+  allowed,
+  free,
+  group,
+  heroOpen,
+  mark,
+  modeName,
+  modes,
+  next,
+  rows,
+  save,
+  sessions,
+  settings,
+  settle,
+  team,
+  total,
+  unlocked,
+  type Mode,
+} from './profile.ts';
+import * as sheets from './sheets.ts';
+
+type View = 'home' | 'campaign' | 'company' | 'battle' | 'editor';
+interface Maker {
+  show(): void;
+  key(code: string, e: KeyboardEvent): boolean;
+  command(id: string, n: number, b: HTMLButtonElement): void;
+  won(): void;
+  save(): void;
+}
+const threeD = typeof __DIORAMA__ !== 'undefined' && __DIORAMA__;
+const resumeKey = threeD ? (__DEMO__ ? 'odbrana-3d-demo-return' : 'odbrana-3d-return') : 'o-return';
+const app = el('#app');
+paper();
+app.innerHTML = `<section id="cover"><canvas class="panorama"></canvas><canvas class="wind"></canvas><div class="motes"></div></section><section id="o-pages"></section><section id="o-battle" hidden></section><div class="grain"></div>`;
+const cover = el('#cover'),
+  pages = el('#o-pages'),
+  field = el('#o-battle');
+const music = new DefenseSound(true, soundtrack);
+const poster = keepCover(cover, new Frontispiece(cover));
+document.documentElement.lang = english ? 'en' : 'cnr-Latn';
+let view: View = 'home',
+  from: 'home' | 'campaign' = 'home';
+let chosen = next(),
+  ch = maps[chosen].chapter;
+let maker: Maker | null = null,
+  battle: Battlefield | null = null,
+  angle = 0,
+  stamp = performance.now(),
+  resized = 0;
+const artist = (kind: string) => kind === 'editor' || kind === 'campaign' || kind === 'company';
+const terrainName = (n: number) => clean(titleOf(n, english));
+const custom = () => battle && battle.b.field.id >= total;
+const signal: Sink = (id, p, v) => {
+  if (!battle || id === 'end') return;
+  const { art, b } = battle;
+  if (id === 'start' && b.wave === 1) art.effects = [];
+  art.event(id, p, v, b.time);
+  music.signal(id, (art.a.screen(p).x / art.a.width - 0.5) * 0.9, v);
+};
+function show(page: View) {
+  closeDesk();
+  if (battle && page !== 'battle') {
+    battle.save();
+    battle = null;
+    field.replaceChildren();
+    field.className = '';
+    maps.length = total;
+  }
+  view = page;
+  app.dataset.page = view;
+  pages.hidden = page === 'battle';
+  field.hidden = !pages.hidden;
+  cover.hidden = page === 'battle' || page === 'editor';
+  if (!pages.hidden) music.set('menu');
+  pages.classList.toggle('o-shade', artist(page));
+  if (page === 'editor') {
+    maker?.show();
+    return;
+  }
+  pages.innerHTML =
+    page === 'home'
+      ? sheets.home()
+      : page === 'campaign'
+        ? sheets.atlas(ch, chosen)
+        : page === 'company'
+          ? sheets.company(from)
+          : '';
+  if (page === 'campaign') sheets.engrave(pages, ch);
+  if (!cover.hidden && (poster.w !== innerWidth || poster.h !== innerHeight))
+    poster.resize(innerWidth, innerHeight);
+}
+async function edit() {
+  if (__DEMO__) return;
+  if (!__DEMO__ && !maker) {
+    const { Editor } = await import('./editor.ts');
+    maker = new Editor(pages, (m: Stage) => {
+      maps[total] = m;
+      launch('story', undefined, m);
+    });
+  }
+  if (maker) show('editor');
+}
+function choose(n: number) {
+  if (n >= 0 && n < total) {
+    chosen = n;
+    ch = maps[n].chapter;
+    show('campaign');
+  }
+}
+function chooseChapter(c: number) {
+  const p = chapters[c];
+  if (!p) return;
+  const missing = rows.findIndex((a, i) => i >= p.start && i <= p.end && !a.stars);
+  choose(missing === -1 ? p.start : missing);
+}
+function launch(mode: Mode, old?: Tape | Position, special?: Stage) {
+  const id = special ? total : old ? old.config.id : mode === 'weekly' ? trial(weekAt()).id : chosen;
+  if (!special && !allowed(id, mode)) return;
+  let b: Front;
+  try {
+    b = old ? Front.resume(old, signal) : new Front(settings(id, mode), signal);
+    if (b.over) throw Error('completed');
+  } catch {
+    if (old) mark(mode, null);
+    closeDesk();
+    return notify(t('Snimak se ne može otvoriti.', 'That save could not be restored.'));
+  }
+  if (!special) {
+    chosen = id;
+    ch = maps[id].chapter;
+  }
+  battle = null;
+  show('battle');
+  field.className = '';
+  battle = new Battlefield(field, b);
+  battle.save();
+  music.set('run');
+  stamp = performance.now();
+}
+function request(mode: Mode) {
+  if (!modes.includes(mode)) return;
+  const record = sessions().find((s) => s.save.config.mode === mode);
+  if (!record) return launch(mode);
+  modal(
+    t('Sačuvana bitka', 'Battle in progress'),
+    `<p>${terrainName(record.save.config.id)} · ${modeName(mode)}</p><p>${t('Novi pokušaj će zamijeniti snimak.', 'Starting over replaces this save.')}</p><div class="p-strip">${button('resume:' + mode, t('Nastavi', 'Continue'), 'primary')}${button('fresh:' + mode, t('Nova bitka', 'New battle'))}</div>`,
+    true,
+  );
+}
+function resume(mode: Mode) {
+  const data = sessions().find((s) => s.save.config.mode === mode);
+  if (data) launch(mode, data.save);
+  else {
+    closeDesk();
+    show('home');
+    notify(t('Izazov je istekao.', 'This challenge expired.'));
+  }
+}
+function continueList() {
+  modal(
+    t('Sačuvane bitke', 'Saved battles'),
+    `<div class="o-column">${sessions()
+      .map(({ save: s }) =>
+        button(
+          'resume:' + s.config.mode,
+          pic('play', modeName(s.config.mode) + ' · ' + terrainName(s.config.id)),
+        ),
+      )
+      .join('')}</div>`,
+    true,
+  );
+}
+function help() {
+  modal(t('Priručnik', 'Field guide'), sheets.help());
+  iconsWithin(el('#p-modal'));
+}
+function pause() {
+  if (!battle || battle.b.over || openDesk()) return;
+  battle.save();
+  modal(
+    t('Pauza', 'Paused'),
+    `<div class="o-column"><p>${terrainName(battle.b.field.id)} · ${time(battle.b.time)}</p>
+  ${button('closeDesk', pic('play', t('Nastavi', 'Resume')), 'primary')}
+  ${button('retry', pic('restart', t('Ponovi', 'Restart')))}
+  ${button('help', pic('book', t('Priručnik', 'Field guide')))}
+  ${button('settings', pic('sound', t('Podešavanja', 'Settings')))}
+  ${custom() ? button('editor', pic('map', t('Nazad na kartu', 'Back to editor'))) : button('home', pic('home', t('Sačuvaj i izađi', 'Save and return to menu')))}
+  ${quit()}</div>`,
+    true,
+    () => {
+      stamp = performance.now();
+    },
+  );
+}
+function finish() {
+  const b = battle!.b,
+    won = b.mode === 'won',
+    id = b.field.id;
+  const rewards = settle(b);
+  if (custom() && won) maker?.won();
+  music.finish(won);
+  const screen = custom() ? 'editor' : 'campaign';
+  const dest = b.config.mode === 'weekly' ? 'home' : screen;
+  const last = __DEMO__ && id === 2 && won;
+  modal(
+    last
+      ? t('Tri straže završene', 'Three watches complete')
+      : won
+        ? t('Pobjeda', 'Victory')
+        : b.endless
+          ? t('Kraj straže', 'Watch ended')
+          : t('Put je izgubljen', 'The road fell'),
+    `<div class="o-result">${won ? sheets.medalsBar(b.stars) : icon('flag')}
+    <h3>${terrainName(id)}</h3>
+    <div class="o-resultstats"><div>${t('Bodovi', 'Score')}<b>${b.score}</b></div><div>${t('Talasi', 'Waves')}<b>${b.cleared}</b></div><div>${t('Vrijeme', 'Time')}<b>${time(b.time)}</b></div></div>
+    ${rewards.map((r) => `<p class="p-gold">${r}</p>`).join('')}
+    ${won && !custom() && b.config.mode === 'story' ? sheets.afterWin(id) : ''}
+    <div class="p-strip">${button('retry', pic('restart', t('Ponovi', 'Retry')), won ? '' : 'primary')}
+    ${button(dest, pic(dest === 'home' ? 'home' : 'map', custom() ? t('Kartograf', 'Map editor') : dest === 'home' ? t('Meni', 'Menu') : t('Karta', 'Atlas')))}</div></div>`,
+    true,
+    () => {
+      if (view === 'battle' && battle?.b.over)
+        queueMicrotask(() => {
+          if (view === 'battle' && battle?.b === b) show(dest as View);
+        });
+    },
+  );
+}
+function back() {
+  if (view === 'battle') {
+    if (!battle?.cancel()) pause();
+  } else if (view === 'company') show(from);
+  else if (view === 'editor') {
+    maker?.save();
+    show('home');
+  } else if (view !== 'home') show('home');
+  else if (window.highlands)
+    modal(
+      t('Izađi iz igre?', 'Quit game?'),
+      `<div class="p-strip">${button('closeDesk', t('Nastavi', 'Continue'), 'primary')}${quit()}</div>`,
+      true,
+    );
+}
+function command(cmd: string, b: HTMLButtonElement) {
+  const [id, arg] = cmd.split(':'),
+    n = Number(arg ?? 0);
+  if (id.startsWith('edit-')) return maker?.command(id, n, b);
+  switch (id) {
+    case 'home':
+      if (view === 'editor') maker?.save();
+      show('home');
+      break;
+    case 'campaign':
+      if (chosen >= total || !unlocked(chosen)) chosen = next();
+      choose(chosen);
+      break;
+    case 'editor':
+      void edit();
+      break;
+    case 'region':
+      chooseChapter(n);
+      break;
+    case 'pick':
+      choose(n);
+      break;
+    case 'launch':
+      request(arg as Mode);
+      break;
+    case 'fresh':
+      launch(arg as Mode);
+      break;
+    case 'resume':
+      resume(arg as Mode);
+      break;
+    case 'following':
+      choose(next(chosen));
+      break;
+    case 'company':
+      from = view === 'campaign' ? 'campaign' : 'home';
+      show('company');
+      break;
+    case 'lead':
+      if (heroOpen(n)) {
+        team.hero = n;
+        save();
+        show('company');
+      }
+      break;
+    case 'guild':
+      if (doctrines[n]) {
+        team.school = n;
+        save();
+        show('company');
+      }
+      break;
+    case 'reset':
+      team.perks = blank();
+      save();
+      show('company');
+      break;
+    case 'assign':
+      if (free() > 0 && talents[n] && team.perks[talents[n].id] < 3) {
+        team.perks[talents[n].id]++;
+        save();
+        show('company');
+      }
+      break;
+    case 'crest':
+      if (chapters[n] && group(n).sealed) {
+        team.seal = team.seal === n ? -1 : n;
+        save();
+        show('company');
+      }
+      break;
+    case 'saves':
+      continueList();
+      break;
+    case 'weekly':
+      if (!__DEMO__) {
+        modal(t('Sedmični izazov', 'Weekly challenge'), sheets.challenge(), true);
+        sheets.engrave(el('#p-modal'), ch);
+      }
+      break;
+    case 'help':
+      help();
+      break;
+    case 'pause':
+      pause();
+      break;
+    case 'retry':
+      if (battle) launch(battle.b.config.mode, undefined, custom() ? battle.b.field : undefined);
+      break;
+    default:
+      battle?.command(id, n);
+  }
+}
+function suspend() {
+  battle?.save();
+  if (view === 'editor') maker?.save();
+}
+setup(music, {
+  suspend,
+  command,
+  help,
+  language: () => {
+    suspend();
+    const target =
+      battle && !battle.b.over && !custom()
+        ? battle.b.config.mode
+        : view === 'campaign'
+          ? String(chosen)
+          : 'menu';
+    sessionStorage.setItem(resumeKey, target);
+    switchLanguage('menu');
+  },
+});
+window.addEventListener('keydown', (e) => {
+  if (openDesk() || e.altKey || e.metaKey) return;
+  if (view === 'editor' && maker?.key(e.code, e)) {
+    e.preventDefault();
+    return;
+  }
+  if ((e.target as HTMLElement).matches('input,textarea,select')) return;
+  if (e.code === 'Escape') {
+    e.preventDefault();
+    back();
+    return;
+  }
+  if (e.repeat) return;
+  if (view === 'battle' && battle?.input(logical(e.code))) {
+    e.preventDefault();
+    return;
+  }
+  if (view === 'campaign' && ['ArrowRight', 'ArrowLeft'].includes(e.code)) {
+    choose(chosen + (e.code === 'ArrowRight' ? 1 : -1));
+    return;
+  }
+  if (e.code === 'Enter' && !(e.target as Element).closest('button')) {
+    if (view === 'home') el<HTMLButtonElement>('.o-play button').click();
+    else if (view === 'campaign' && unlocked(chosen)) request('story');
+  }
+});
+if (threeD) window.addEventListener('diorama-lost', pause);
+window.addEventListener('blur', () => {
+  if (!document.hidden && !openDesk()) pause();
+});
+document.addEventListener('visibilitychange', () => {
+  music.suspended = document.hidden;
+  music.level();
+  if (document.hidden) {
+    suspend();
+    pause();
+  }
+  stamp = performance.now();
+});
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(resized);
+  resized = requestAnimationFrame(() => {
+    if (battle) {
+      battle.resize();
+      if (threeD) battle.draw();
+    } else if (!cover.hidden) poster.resize(innerWidth, innerHeight);
+  });
+});
+function frame(now: number) {
+  const dt = Math.min(0.095, Math.max(0, (now - stamp) / 1000));
+  stamp = now;
+  if (!document.hidden && !openDesk()) {
+    if (view === 'home' && !reduced()) {
+      angle += dt;
+      poster.paint(angle);
+    }
+    if (battle && !battle.b.over) {
+      battle.advance(dt);
+      if (battle.b.over) finish();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+show('home');
+const restore = sessionStorage.getItem(resumeKey);
+sessionStorage.removeItem(resumeKey);
+if (restore && modes.includes(restore as Mode)) {
+  resume(restore as Mode);
+  pause();
+} else if (restore && /^\d+$/.test(restore)) choose(+restore);
+requestAnimationFrame(frame);

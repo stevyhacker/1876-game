@@ -1,0 +1,67 @@
+import { start } from './ui.mjs';
+import assert from 'node:assert/strict';
+const [sku = 'katun', w = 1280, h = 720, locale = 'en-US'] = process.argv.slice(2);
+const { page, by, click, press, shot, end } = await start(sku, { width: +w, height: +h, locale });
+const close = () => press('Escape');
+try {
+  await shot('title');
+  if (sku === 'katun') {
+    await click('regions');
+    await shot('farms');
+    await close();
+  }
+  await click('begin');
+  await shot('estate');
+  await click('goal:0');
+  await click('goal:2');
+  await click('goal:1');
+  await shot('placing');
+  await press('Enter');
+  await click('pace:4');
+  await click('build');
+  await shot('catalogue');
+  await click('tasks');
+  await page.waitForTimeout(2200);
+  await shot('grazing');
+  await click('family');
+  await shot('family');
+  await click('tab:1');
+  await click('visit:0');
+  await shot('visits');
+  await close();
+  await click('market');
+  await click('tab:1');
+  await shot('trades');
+  await close();
+  await click('craft');
+  await shot('craft');
+  await click('tasks');
+  await click('flock');
+  await click('shear');
+  await shot('flock');
+  await close();
+  await click('journal');
+  await shot('journal');
+  await close();
+  await click('pantry');
+  await shot('pantry');
+  await close();
+  await click('next');
+  await shot('ascent', 2070);
+  await click('pause');
+  await shot('pause');
+  await click('settings');
+  const before = await page.evaluate(() => document.documentElement.lang);
+  await Promise.all([page.waitForEvent('load'), page.locator('#p-modal [data-pc=language]').click()]);
+  assert.notEqual(await page.evaluate(() => document.documentElement.lang), before);
+  await by('pause').waitFor();
+  assert.match(await page.locator('#k-date').innerText(), /Ljeto|Summer/);
+  await shot('translated');
+  await click('pause');
+  await click('home');
+  await page.reload();
+  await click('begin');
+  assert.match(await page.locator('#k-date').innerText(), /Ljeto|Summer/);
+} finally {
+  await end();
+}

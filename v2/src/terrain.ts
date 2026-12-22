@@ -19,7 +19,7 @@ import type { Pair, Point } from './field.ts';
 import type { Atlas } from './map.ts';
 import { box, halo, ink, path, stroke } from './stone.ts';
 
-interface Palette {
+export interface Palette {
   sky: string[];
   peak: string[];
   field: string[];
@@ -27,6 +27,11 @@ interface Palette {
   earth: string[];
   rock: string[];
   grass: string[];
+}
+type Clearance = (spot: Point, radius: number, height: number) => boolean;
+export interface TerrainStyle {
+  palette: Palette;
+  paint: (c: Pen, a: Atlas) => Clearance | undefined;
 }
 const colors: Palette[] = [
   {
@@ -228,8 +233,7 @@ function bridge(c: Pen, a: Atlas) {
   c.restore();
 }
 
-function roads(c: Pen, a: Atlas, p: Palette, r: Seed, stage: number) {
-  const routes = fields[stage].roads;
+function roads(c: Pen, a: Atlas, p: Palette, r: Seed, stage: number, routes: (typeof fields)[number]['roads']) {
   c.save();
   c.lineJoin = 'round';
   c.lineCap = 'round';
@@ -376,9 +380,8 @@ const villages: Pair[][] = [
     [941, 457],
   ],
 ];
-function decorate(c: Pen, a: Atlas, p: Palette, r: Seed, stage: number, marks: Landmark[]) {
+function decorate(c: Pen, a: Atlas, p: Palette, r: Seed, stage: number, marks: Landmark[], f: (typeof fields)[number], allowed?: Clearance) {
   const { width: w, height: h, u } = a;
-  const f = fields[stage];
   const props: Prop[] = [];
   const sites = f.sites.map((b) => a.screen(b));
   const track = f.roads.flatMap((route) =>
@@ -395,6 +398,7 @@ function decorate(c: Pen, a: Atlas, p: Palette, r: Seed, stage: number, marks: L
       (v.x - q.x) ** 2 + (v.y - clamp(v.y, q.y, q.y + tall * u)) ** 2 > (gap * u) ** 2;
     return (
       dry(v) &&
+      (!allowed || allowed(v, radius, tall)) &&
       sites.every((q) => far(q, radius + 42)) &&
       track.every((q) => far(q, radius + 35)) &&
       props.every((q) => far(q, radius + q.h * 0.25))
@@ -482,14 +486,15 @@ function decorate(c: Pen, a: Atlas, p: Palette, r: Seed, stage: number, marks: L
 
 // Painted once per map or orientation change. The interactive layer then moves
 // just cloth, units, smoke, water glints, light and the player's orders.
-export function terrain(c: Pen, a: Atlas, stage: number) {
-  const p = colors[stage],
-    r = random(480 + stage);
+export function terrain(c: Pen, a: Atlas, stage: number, field = fields[stage], seed = stage, style?: TerrainStyle) {
+  const p = style?.palette ?? colors[stage],
+    r = random(480 + seed);
   const marks: Landmark[] = [];
   background(c, a, p, r, stage);
+  const allowed = style?.paint(c, a);
   if (stage === 1) river(c, a, p, r);
-  roads(c, a, p, r, stage);
-  decorate(c, a, p, r, stage, marks);
+  roads(c, a, p, r, stage, field.roads);
+  decorate(c, a, p, r, stage, marks, field, allowed);
   const { width: w, height: h, u } = a;
   const gradient = c.createRadialGradient(
     w * 0.5,

@@ -268,7 +268,7 @@ function opponent(b: Basin, m: Enemy, t: number) {
     );
   }
 }
-function vuk(b: Basin, s: Run) {
+export function vuk(b: Basin, s: Run) {
   const { c } = b,
     h = s.hero,
     { x, y, s: u } = b.locate(h);
@@ -343,16 +343,7 @@ function warnings(b: Basin, s: Run) {
         x + 12 * u,
         v,
       ]);
-      poly(c, '#da8752', [
-        x - 17 * u,
-        v,
-        x - 7 * u,
-        v - 28 * u,
-        x + 7 * u,
-        v - 29 * u,
-        x - 5 * u,
-        v - 19 * u,
-      ]);
+      poly(c, '#da8752', [x - 17 * u, v, x - 7 * u, v - 28 * u, x + 7 * u, v - 29 * u, x - 5 * u, v - 19 * u]);
     }
   }
   for (const m of s.enemies) {
@@ -367,8 +358,14 @@ function warnings(b: Basin, s: Run) {
     stroke(c, '#ffcc7e', q.s * 2, pts);
   }
 }
-type Row = { y: number; enemy?: Enemy; rock?: Stone; marker?: Marker; ally?: number; hero?: boolean };
-export function paint(b: Basin, s: Run, dt: number, low: boolean) {
+type Row = { y: number; enemy?: Enemy; rock?: Stone; marker?: Marker; ally?: number; hero?: Run };
+export type PaintLayers = {
+  partner?: Run;
+  ground?: (b: Basin, s: Run, low: boolean) => void;
+  hero?: (b: Basin, s: Run) => void;
+  opponent?: (b: Basin, m: Enemy, t: number) => void;
+};
+export function paint(b: Basin, s: Run, dt: number, low: boolean, layers?: PaintLayers) {
   b.follow(s, dt, low);
   const { w, h, c } = b,
     t = s.now;
@@ -380,7 +377,12 @@ export function paint(b: Basin, s: Run, dt: number, low: boolean) {
   box(c, 'rgba(20,27,65,' + night * 0.56 + ')', 0, 0, w, h);
   const h1 = b.locate(s.hero);
   if (night > 0.12) halo(c, h1.x, h1.y, 275 * h1.s, '#fff1994b');
-  for (const f of s.flames) {
+  const second = layers?.partner;
+  if (second && night > .12) {
+    const loc = b.locate(second.hero);
+    halo(c, loc.x, loc.y, 275 * loc.s, '#96ebff4b');
+  }
+  for (const f of second ? s.flames.concat(second.flames) : s.flames) {
     const { x, y, s: u } = b.locate(f);
     const heat = clamp(f.life * 2);
     oval(c, '#e4571888', x, y, 35 * u * heat, 20 * u * heat);
@@ -398,6 +400,7 @@ export function paint(b: Basin, s: Run, dt: number, low: boolean) {
       ]);
     }
   }
+  layers?.ground?.(b, s, low);
   const pins = s.quest ? markers(s) : [];
   if (s.quest) trail(b, s, pins);
   warnings(b, s);
@@ -419,7 +422,8 @@ export function paint(b: Basin, s: Run, dt: number, low: boolean) {
   for (const marker of pins) rows.push({ y: marker.y - 1, marker });
   if (s.quest) for (const [i, scout] of s.quest.team.entries()) rows.push({ y: scout.y, ally: i });
   for (const enemy of s.enemies) rows.push({ y: enemy.y, enemy });
-  rows.push({ y: s.hero.y, hero: true });
+  rows.push({ y: s.hero.y, hero: s });
+  if (second) rows.push({ y: second.hero.y, hero: second });
   rows.sort((a, b) => a.y - b.y);
   oval(c, '#381e185e', h1.x, h1.y, 42 * h1.s, 22 * h1.s);
   c.beginPath();
@@ -428,8 +432,10 @@ export function paint(b: Basin, s: Run, dt: number, low: boolean) {
   c.strokeStyle = '#ffe684';
   c.stroke();
   for (const r of rows) {
-    if (r.enemy) opponent(b, r.enemy, t);
-    else if (r.rock) scenery(b, r.rock, t, s.hero);
+    if (r.enemy) {
+      opponent(b, r.enemy, t);
+      layers?.opponent?.(b, r.enemy, t);
+    } else if (r.rock) scenery(b, r.rock, t, s.hero, second?.hero);
     else if (r.marker) landmark(b, s, r.marker);
     else if (r.ally !== undefined) {
       const scout = s.quest!.team[r.ally],
@@ -449,18 +455,10 @@ export function paint(b: Basin, s: Run, dt: number, low: boolean) {
             : 'rest',
         scout.swing ? 1 - scout.swing / 0.32 : scout.travel / 79,
       );
-    } else vuk(b, s);
+    } else if (r.hero) (layers?.hero ?? vuk)(b, r.hero);
   }
-  if (s.rank.hawk && s.bird > 0.32) {
-    const k = t * 2.6,
-      q = b.point(s.hero.x + Math.cos(k) * 81, s.hero.y + Math.sin(k) * 73);
-    falcon(c, q.x, q.y - 120 * q.s, q.s, t, Math.sin(k) > 0 ? -1 : 1);
-  }
-  for (const q of orbit(s)) {
-    const { x, y, s: u } = b.locate(q);
-    halo(c, x, y - 18 * u, 22 * u, '#ffb112cc');
-    star(c, x, y - 18 * u, u * 14, true);
-  }
+  drawGifts(b,s);
+  if (second) drawGifts(b,second);
   for (const e of s.fx) if (e.kind !== 'fall' && e.kind !== 'dash') particle(b, e, s);
   if (!s.quest) for (const m of s.enemies) if (m.type === 'chief') arrow(b, m, '#ff9a39');
   if (!low)
@@ -477,4 +475,19 @@ export function paint(b: Basin, s: Run, dt: number, low: boolean) {
   c.fillRect(0, 0, w, h);
   if (s.quest) guideArrow(b, s, pins);
   c.restore();
+}
+
+function drawGifts(b: Basin, s: Run) {
+  if (s.hp <= 0) return;
+  const t=s.now, c=b.c;
+  if (s.rank.hawk && s.bird > 0.32) {
+    const k = t * 2.6,
+      q = b.point(s.hero.x + Math.cos(k) * 81, s.hero.y + Math.sin(k) * 73);
+    falcon(c, q.x, q.y - 120 * q.s, q.s, t, Math.sin(k) > 0 ? -1 : 1);
+  }
+  for (const q of orbit(s)) {
+    const { x, y, s: u } = b.locate(q);
+    halo(c, x, y - 18 * u, 22 * u, '#ffb112cc');
+    star(c, x, y - 18 * u, u * 14, true);
+  }
 }

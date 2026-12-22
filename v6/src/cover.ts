@@ -196,13 +196,13 @@ function ewe(c: Pen, x: number, y: number, s: number, t: number, dir: number) {
   c.restore();
 }
 export class Pasture extends Cover {
-  resize(w: number, h: number) {
+  resize(w: number, h: number, subjectX?: number) {
     this.width = w;
     this.height = h;
     const small = (this.small = w / h <= 1.03);
     const hh = (this.hh = small ? Math.min(0.438 * h, 0.94 * w) : Math.min(0.72 * h, 0.526 * w));
     const y = (this.hy = h * (small ? 0.684 : 0.826)),
-      x = (this.hx = w * (small ? 0.59 : 0.676));
+      x = (this.hx = w * (subjectX ?? (small ? 0.59 : 0.676)));
     this.el.querySelector<HTMLElement>('.portrait')!.style.cssText =
       'width:' +
       (hh * 327) / 590 +

@@ -1,0 +1,536 @@
+.diorama.accelerated #cover .motes {
+  display: none;
+}
+.odbrana.diorama.pc .o-cover-shade {
+  background:
+    linear-gradient(90deg, #0b1726ed, #0b1627cb 32%, transparent 62%),
+    linear-gradient(0deg, #09121dd9, transparent 22%);
+}
+.odbrana.diorama .o-print {
+  color: #ffe5ac;
+  filter: drop-shadow(0 0.36em 0.48em #0d0f17);
+}
+.odbrana.diorama .o-print svg {
+  fill: currentColor;
+}
+.odbrana.diorama .o-arms,
+.odbrana.diorama .o-year {
+  color: #f2bd74;
+}
+.odbrana.diorama .o-year em,
+.odbrana.diorama .o-trial {
+  color: #e89752;
+}
+.odbrana.diorama .o-year:before,
+.odbrana.diorama .o-year:after {
+  background: linear-gradient(90deg, transparent, #e9bc75);
+}
+
+.diorama.accelerated .o-map .terrain {
+  display: none;
+}
+.diorama.accelerated .o-map {
+  touch-action: none;
+}
+.diorama.accelerated .o-map .o-pad {
+  cursor: pointer;
+}
+.diorama.accelerated .o-map .o-pad:hover {
+  box-shadow: none;
+}
+
+/* Brass inlaid walnut and dark enamel, with the game's original red
+   reserved for the next wave and confirmation buttons. */
+.odbrana.diorama.pc .o-sidebar {
+  background:
+    linear-gradient(140deg, #5d43302e, transparent 48%), linear-gradient(102deg, #261f1c, #19191b 80%);
+  box-shadow:
+    -1px 0 #daa965,
+    -3px 0 #251409,
+    -7px 0 24px #10090650,
+    inset 0 0 0 1px #503927;
+  border-color: #d296527d;
+}
+.odbrana.diorama.pc .o-theatre {
+  background: #121314;
+}
+.odbrana.diorama.pc .o-sidebar header,
+.odbrana.diorama.pc .o-sidebar footer {
+  background: linear-gradient(140deg, #4f33222b, #0f0d0c6b);
+}
+.odbrana.diorama.pc .o-sidebar h2 {
+  color: #ffdfa5;
+}
+.odbrana.diorama.pc .o-sidebar small {
+  color: #d5bf9b;
+}
+.odbrana.diorama.pc .o-theatre :is(.o-meters, .o-speeds, .o-zoom, .o-belt, .o-message, .o-boss, .p-tool) {
+  background: linear-gradient(150deg, #352821f9, #151416f5);
+  border-color: #c2935b;
+  box-shadow:
+    0 2px 0 #120e0db8,
+    0 3px 10px #160a0578,
+    inset 0 0 0 2px #15110f,
+    inset 0 0 0 3px #89592f57;
+}
+.odbrana.diorama.pc .o-theatre .p-btn:not(.p-primary, .chosen, .active) {
+  background: linear-gradient(165deg, #473729, #241c17);
+  box-shadow: inset 0 0 0 1px #211208;
+  border-color: #a37a4c;
+}
+.odbrana.diorama.pc .o-theatre .p-btn:not(.p-primary, .chosen, .active):is(:hover, :focus-visible):enabled {
+  background: linear-gradient(#694322, #372010);
+  border-color: #f1c37a;
+}
+.odbrana.diorama.pc .o-theatre .p-btn:disabled {
+  filter: saturate(0.4);
+}
+.odbrana.diorama.pc .o-theatre kbd {
+  background: #1b120c;
+  border-color: #ac844c;
+}
+.odbrana.diorama.pc .o-tabs,
+.odbrana.diorama.pc .o-ribbon {
+  background: linear-gradient(#181413e6, #241b14bb);
+}
+.odbrana.diorama.pc :is(.o-dispatch, .o-skill) {
+  background: linear-gradient(145deg, #413228, #181715);
+  box-shadow:
+    inset 0 0 0 3px #1b1510,
+    inset 0 0 0 4px #ffc8814c,
+    0 5px 20px #180f0c59;
+}
+.odbrana.diorama.pc #o-pages.o-shade {
+  background: radial-gradient(ellipse at 60% 12%, #37281fe5, #100e0dfc);
+}
+.odbrana.diorama.pc .o-theatre {
+  --safe: max(0.5em, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+.odbrana.diorama.pc .o-sidebar > footer {
+  padding-bottom: max(1em, env(safe-area-inset-bottom));
+}
+.odbrana.diorama.pc .o-topline {
+  top: max(1.6%, env(safe-area-inset-top));
+  left: max(1.5%, env(safe-area-inset-left));
+}
+.odbrana.diorama.pc .o-zoom {
+  left: max(1.5%, env(safe-area-inset-left));
+}
+.odbrana.diorama.pc .o-tools {
+  top: max(2.5%, env(safe-area-inset-top));
+  right: max(2.5%, env(safe-area-inset-right));
+}
+@media (max-aspect-ratio: 11/10), (max-height: 560px), (max-width: 880px) {
+  .odbrana.diorama.pc .o-theatre kbd {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-sidebar {
+    min-height: 0;
+    height: 100%;
+    padding-right: env(safe-area-inset-right);
+  }
+  .odbrana.diorama.pc .o-topline {
+    gap: 0.4em;
+  }
+  .odbrana.diorama.pc .o-meters {
+    position: static;
+    transform: none;
+    gap: 0;
+    height: 2.75em;
+    padding: 0.12em 0.29em;
+    font-size: 1em;
+  }
+  .odbrana.diorama.pc .o-meters > span {
+    padding: 0.1em 0.58em;
+    font-size: 1.07em;
+    gap: 0.25em;
+  }
+  .odbrana.diorama.pc .o-topline > .p-tool {
+    width: 2.75em;
+    height: 2.75em;
+  }
+  .odbrana.diorama.pc .o-speeds,
+  .odbrana.diorama.pc .o-zoom,
+  .odbrana.diorama.pc .o-belt {
+    padding: 0.17em;
+    gap: 0.17em;
+  }
+  .odbrana.diorama.pc .o-speeds .p-btn,
+  .odbrana.diorama.pc .o-zoom .p-btn {
+    padding: 0.26em;
+    min-width: 2.48em;
+    min-height: 2.45em;
+    font-size: 0.94em;
+  }
+  .odbrana.diorama.pc .o-zoom [data-pc='fit'] {
+    min-width: 3.2em;
+  }
+  .odbrana.diorama.pc .o-belt .o-power {
+    width: 3.24em;
+    min-width: 2.5em;
+    min-height: 3em;
+    justify-content: center;
+    padding: 0.21em 0.31em;
+  }
+  .odbrana.diorama.pc .o-belt .o-power .hero-face {
+    width: 2.2em;
+    height: 2.2em;
+  }
+  .odbrana.diorama.pc .o-belt {
+    left: auto;
+    transform: none;
+    right: 1.5%;
+  }
+  .odbrana.diorama.pc :is(.o-belt, .o-zoom) {
+    bottom: 0.4em;
+  }
+  .odbrana.diorama.pc :is(.o-message, .o-boss) {
+    top: 3.96em;
+    padding: 0.29em 0.7em;
+    font-size: 0.91em;
+    max-width: 87%;
+  }
+  .odbrana.diorama.pc .o-message {
+    pointer-events: none;
+  }
+  .odbrana.diorama.pc .o-ribbon {
+    gap: 0.48em;
+    font-size: 13px;
+    padding: 0.43em max(0.55em, env(safe-area-inset-left));
+  }
+  .odbrana.diorama.pc .o-regions {
+    overflow-x: auto;
+    flex-shrink: 0;
+    grid-template-columns: repeat(9, minmax(86px, 1fr));
+    scroll-snap-type: x proximity;
+  }
+  .odbrana.diorama.pc .o-tab {
+    scroll-snap-align: center;
+  }
+  .odbrana.diorama.pc .o-tab b {
+    font-size: 12px;
+  }
+  .odbrana.diorama.pc .o-dispatch {
+    padding: 0.94em 1em;
+    gap: 0.42em;
+  }
+  .odbrana.diorama.pc .o-product {
+    padding: 0.25em 0.12em;
+    font-size: 0.87em;
+  }
+  .odbrana.diorama.pc .o-market {
+    gap: 0.27em;
+  }
+  .odbrana.diorama.pc .o-buytitle {
+    margin-bottom: 0.39em;
+  }
+  .odbrana.diorama.pc .o-supply {
+    padding: 0.64em;
+  }
+  .odbrana.diorama.pc .o-sidebar > :is(header, footer) {
+    padding: 0.6em 0.75em;
+  }
+  .odbrana.diorama.pc .o-counter {
+    margin: 0 0 0.35em;
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  .odbrana.diorama.pc .o-theatre {
+    font-size: clamp(12.5px, 3.4vw, 18px);
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1.6fr) minmax(225px, 1fr);
+  }
+  .odbrana.diorama.pc .o-sidebar {
+    border-left: none;
+    border-top: 3px double #a67a48;
+    box-shadow: 0 -2px 12px #211107a8;
+  }
+  .odbrana.diorama.pc .o-sidebar header {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+    padding: 0.32em 0.72em;
+  }
+  .odbrana.diorama.pc .o-sidebar header .p-kicker {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-sidebar h2 {
+    font-size: 1.23em;
+    flex-shrink: 0;
+    overflow-wrap: anywhere;
+    max-width: 56%;
+  }
+  .odbrana.diorama.pc .o-sidebar .o-market {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.38em;
+  }
+  .odbrana.diorama.pc .o-product canvas {
+    height: 2.1em;
+  }
+  .odbrana.diorama.pc .o-sidebar footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85em;
+    padding-bottom: max(0.52em, env(safe-area-inset-bottom));
+  }
+  .odbrana.diorama.pc .o-sidebar .o-counter {
+    width: 48%;
+    margin: 0;
+  }
+  .odbrana.diorama.pc .o-sidebar .o-next {
+    max-width: 46%;
+  }
+  .odbrana.diorama.pc .o-sidebar .o-orders h3 {
+    margin: 0.18em 0;
+    font-size: 1.26em;
+  }
+  .odbrana.diorama.pc .o-unit {
+    padding: 0.36em 0;
+  }
+  .odbrana.diorama.pc .o-fort {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .odbrana.diorama.pc .o-fort > :is(p, b, small) {
+    grid-column: 1/-1;
+  }
+  .odbrana.diorama.pc .o-fort > canvas {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-cover-shade {
+    background: linear-gradient(#0b1421bb, transparent 46%, #0c1215ab 67%, #0c1116e8);
+  }
+  .odbrana.diorama.pc .o-print {
+    width: 85%;
+    left: 7.5%;
+    top: 12%;
+  }
+  .odbrana.diorama.pc .o-year {
+    font-size: 3.3vw;
+  }
+  .odbrana.diorama.pc .o-arms {
+    height: 10vw;
+  }
+  .odbrana.diorama.pc .o-play {
+    left: 50%;
+    top: auto;
+    bottom: 12%;
+    max-width: 98%;
+  }
+  .odbrana.diorama.pc .o-play .primary {
+    font-size: clamp(16px, 5vw, 28px);
+    width: min(74vw, 34vh);
+  }
+  .odbrana.diorama.pc .o-paths .p-btn {
+    font-size: clamp(11px, 3.6vw, 20px);
+    padding: 0.52em 0.63em;
+    gap: 0.24em;
+  }
+  .odbrana.diorama.pc .o-trial {
+    font-size: clamp(11px, 3.35vw, 21px);
+    margin-top: 1em;
+  }
+  .odbrana.diorama.pc .o-play {
+    width: 96vw;
+    min-width: 0;
+    left: 50%;
+    gap: 0.65vh;
+    bottom: max(10vh, env(safe-area-inset-bottom));
+  }
+  .odbrana.diorama.pc .o-paths {
+    width: 100%;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .odbrana.diorama.pc .o-play .o-paths .p-btn {
+    width: auto;
+    min-width: 0;
+    min-height: 3em;
+    padding: 0.35em 0.12em;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+    flex-direction: column;
+  }
+  .odbrana.diorama.pc .o-paper-area > p {
+    display: block;
+    text-align: center;
+    padding: 0.4em 1em;
+    font-size: clamp(13px, 1.87vh, 18px);
+  }
+  .odbrana.diorama.pc .o-paths:has([data-pc='campaign']) .p-btn {
+    flex-direction: column;
+    font-size: clamp(11px, 3.35vw, 19px);
+  }
+  .odbrana.diorama.pc .o-paths {
+    max-width: 97vw;
+  }
+  .odbrana.diorama.pc .o-homefoot small {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-homefoot {
+    justify-content: center;
+    bottom: max(1vh, env(safe-area-inset-bottom));
+  }
+  .odbrana.diorama.pc .o-atlas {
+    grid-template-rows: minmax(0, 1.34fr) minmax(190px, 1fr);
+    grid-template-columns: 100%;
+    gap: 0.5em;
+    padding: 0.37em 0 max(0.48em, env(safe-area-inset-bottom));
+  }
+  .odbrana.diorama.pc .o-paper-area {
+    gap: 0.45em;
+  }
+  .odbrana.diorama.pc .o-paper-area > p {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-paper {
+    width: min(100%, 54vh);
+  }
+  .odbrana.diorama.pc .o-marker {
+    font-size: clamp(9px, 2.52vw, 14px);
+  }
+  .odbrana.diorama.pc .o-dispatch canvas {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-ribbon .p-kicker {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-dispatch {
+    width: 100%;
+    font-size: 13px;
+    justify-content: flex-start;
+  }
+  .odbrana.diorama.pc .o-dispatch-actions {
+    position: sticky;
+    bottom: -1em;
+    background: #221c19;
+    padding: 0.24em 0.24em 0.68em;
+    z-index: 1;
+  }
+  .odbrana.diorama.pc .o-dispatch-actions .p-btn.p-primary {
+    min-height: 2.8em;
+  }
+  .odbrana.diorama.pc .o-dispatch .o-facts {
+    gap: 0.4em;
+    display: flex;
+    justify-content: space-between;
+  }
+  .odbrana.diorama.pc .o-dispatch .o-facts b {
+    white-space: normal;
+  }
+  .odbrana.diorama.pc .o-guild {
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .odbrana.diorama.pc .o-heroes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 11/10) {
+  .odbrana.diorama.pc .o-theatre {
+    font-size: 12.5px;
+    grid-template-columns: minmax(0, 1fr) clamp(174px, 26%, 225px);
+  }
+  .odbrana.diorama.pc .o-sidebar header small,
+  .odbrana.diorama.pc .o-sidebar header .p-kicker,
+  .odbrana.diorama.pc .o-homefoot small {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-play {
+    top: 54%;
+    font-size: 0.9em;
+    gap: 0.3em;
+  }
+  .odbrana.diorama.pc .o-sidebar h2 {
+    margin: 0;
+    font-size: 1.32em;
+  }
+  .odbrana.diorama.pc .o-paths {
+    padding: 0.14em;
+  }
+  .odbrana.diorama.pc .o-paths .p-btn {
+    min-height: 2.3em;
+    padding: 0.24em 0.54em;
+    font-size: 0.92em;
+  }
+  .odbrana.diorama.pc .o-market {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .odbrana.diorama.pc .o-product canvas {
+    height: 1.82em;
+  }
+  .odbrana.diorama.pc .o-dispatch canvas,
+  .odbrana.diorama.pc .o-paper-area > p {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-paper {
+    width: min(96%, 76vh);
+  }
+  .odbrana.diorama.pc .o-marker {
+    font-size: clamp(9px, 2.25vh, 13px);
+  }
+  .odbrana.diorama.pc .o-marker:not(.selected):not(:focus-visible) > span:not(.o-stars) {
+    display: none;
+  }
+  .odbrana.diorama.pc .o-papertitle h2 {
+    font-size: 1.31em;
+  }
+  .odbrana.diorama.pc .o-marker.selected span:not(.o-stars) {
+    font-size: 1.27em;
+  }
+  .odbrana.diorama.pc .o-marker:focus-visible {
+    z-index: 3;
+  }
+  .odbrana.diorama.pc .o-dispatch h2 {
+    font-size: 1.34em;
+  }
+  .odbrana.diorama.pc .o-ribbon {
+    padding-block: 0.2em;
+  }
+  .odbrana.diorama.pc .o-atlas {
+    padding-block: 0.4em;
+  }
+}
+
+@media (max-aspect-ratio: 11/10) and (min-height: 735px) {
+  .odbrana.diorama.pc .o-atlas {
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 1.3vh;
+    padding-bottom: max(3vh, env(safe-area-inset-bottom));
+  }
+  .odbrana.diorama.pc .o-dispatch {
+    max-height: 31vh;
+    padding: 0.98em 1.14em;
+    font-size: clamp(14px, 1.78vh, 18px);
+  }
+  .odbrana.diorama.pc .o-paper-area > p {
+    display: block;
+    font-size: clamp(13px, 1.75vh, 18px);
+    line-height: 1.36;
+    margin: 1em 0.2em 0;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 379px) {
+  .odbrana.diorama.pc .o-zoom .p-btn {
+    min-width: 2.06em;
+  }
+  .odbrana.diorama.pc .o-belt .o-power {
+    width: 2.91em;
+  }
+  .odbrana.diorama.pc .o-dispatch .o-facts {
+    font-size: 0.86em;
+  }
+}
+@media (max-height: 680px) and (max-aspect-ratio: 11/10) {
+  .odbrana.diorama.pc .o-paper {
+    width: min(99%, 49vh);
+  }
+  .odbrana.diorama.pc .o-marker:not(.selected) > span:not(.o-stars) {
+    display: none;
+  }
+}

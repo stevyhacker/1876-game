@@ -52,13 +52,13 @@ function crowd(c: Pen, w: number, h: number, small: boolean) {
   }
 }
 export class Dusk extends Cover {
-  resize(w: number, h: number) {
+  resize(w: number, h: number, subjectX?: number) {
     this.width = w;
     this.height = h;
     const small = (this.small = w / h < 1.04),
       r = random(146);
     const hh = (this.hh = small ? Math.min(w * 0.91, h * 0.412) : clamp(w * 0.328, h * 0.49, h * 0.685));
-    const x = (this.hx = w * (small ? 0.574 : 0.744)),
+    const x = (this.hx = w * (subjectX ?? (small ? 0.574 : 0.744))),
       y = (this.hy = small ? h * 0.706 : Math.min(h * 0.81, h * 0.18 + hh));
     const c = fit(this.el.querySelector('.panorama')!, w, h, 1.8);
     this.wind = fit(this.el.querySelector('.wind')!, w, h, 1.65);

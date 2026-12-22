@@ -13,7 +13,7 @@ import { Atlas } from './map.ts';
 import type { Insets } from './map.ts';
 import { halo, ink, path, stroke } from './stone.ts';
 import { shadow, terrain, weather } from './terrain.ts';
-import type { Landmark } from './terrain.ts';
+import type { Landmark, TerrainStyle } from './terrain.ts';
 
 interface Event extends Point {
   kind: Signal;
@@ -27,6 +27,7 @@ export interface Focus {
   order: Order | null;
   aim: Point | null;
   preview: Post | null;
+  radius?: number;
 }
 const duration: Partial<Record<Signal, number>> = {
   build: 0.81,
@@ -235,15 +236,17 @@ export class Board {
   marks: Landmark[] = [];
   effects: Event[] = [];
   reduced: boolean;
+  biome = 0;
   constructor(container: HTMLElement, reduced: boolean) {
     this.backdrop = container.querySelector('.terrain')!;
     this.live = container.querySelector('.action')!;
     this.reduced = reduced;
   }
-  resize(w: number, h: number, inset: Insets, b: Battle) {
+  resize(w: number, h: number, inset: Insets, b: Battle, biome = b.stage, seed = biome, style?: TerrainStyle) {
     this.a = new Atlas(w, h, inset);
     this.ctx = fit(this.live, w, h, 1.8);
-    this.marks = terrain(fit(this.backdrop, w, h), this.a, b.stage);
+    this.biome = biome;
+    this.marks = terrain(fit(this.backdrop, w, h), this.a, biome, b.field, seed, style);
   }
   event(kind: Signal, p: Point, value: number, start: number) {
     const life = duration[kind];
@@ -251,18 +254,24 @@ export class Board {
     const unit = (kind === 'fall' || kind === 'hurt') && 'hp' in p ? (p as Friend | Enemy) : undefined;
     this.effects.push({ kind, x: p.x, y: p.y, value, start, life, unit });
   }
+  protected drawUnit(c: Pen, a: Atlas, unit: Friend | Enemy, time: number, _battle: Battle) {
+    soldier(c, a, unit, time);
+  }
+  protected drawPost(c: Pen, a: Atlas, base: Base, time: number, selected: boolean) {
+    building(c, a, base, time, selected, this.reduced);
+  }
   paint(b: Battle, f: Focus) {
     const { ctx: c, a, reduced } = this;
     const { u, width: w, height: h } = a;
     const t = reduced ? 0 : b.time;
     c.clearRect(0, 0, w, h);
-    weather(c, a, b.stage, t, this.marks);
+    weather(c, a, this.biome, t, this.marks);
     march(c, a, b, t);
     gate(c, a, b, t);
     const selected = b.bases[f.site],
       site = b.field.sites[f.site];
     if (site) {
-      const radius = stats(selected?.kind ?? f.preview ?? 'tower', selected?.level ?? 1, b.perks).range;
+      const radius = f.radius ?? stats(selected?.kind ?? f.preview ?? 'tower', selected?.level ?? 1, b.perks).range;
       ring(c, a, site, radius, '#293d38a6', 5);
       ring(c, a, site, radius, gold, 2.3, '#ffe08024', true);
       ring(c, a, site, 42, gold, 2.2, '#ffe47255');
@@ -315,8 +324,8 @@ export class Board {
     ];
     entities.sort((x, y) => (a.portrait ? x.x - y.x : x.y - y.y));
     for (const unit of entities) {
-      if ('hp' in unit) soldier(c, a, unit, t);
-      else building(c, a, unit, b.time, unit === selected, reduced);
+      if ('hp' in unit) this.drawUnit(c, a, unit, t, b);
+      else this.drawPost(c, a, unit, b.time, unit === selected);
     }
     for (const shot of b.shots) flying(c, a, shot);
     this.effects = this.effects.filter((e) => b.time - e.start < e.life);

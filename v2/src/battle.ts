@@ -235,7 +235,7 @@ export class Battle {
   future: Deployment[] = [];
   emit: Sink;
   #sequence = 0;
-  #rand: () => number;
+  #rand: ReturnType<typeof random>;
   #remainder = 0;
   constructor(stage = 0, perks: Perks = blank(), endless = false, emit: Sink = () => {}) {
     this.stage = stage;
@@ -249,6 +249,13 @@ export class Battle {
     const point = nearest(this.field.roads, this.field.start);
     this.hero = this.addFriend('hero', point, point, 0, null);
     this.hero.faceX = -1;
+  }
+  protected stream() {
+    return { seed: this.#rand.state(), sequence: this.#sequence };
+  }
+  protected restoreStream(seed: number, sequence: number) {
+    this.#rand = random(seed);
+    this.#sequence = sequence;
   }
   get over() {
     return this.mode === 'lost' || this.mode === 'won';
@@ -301,9 +308,11 @@ export class Battle {
     return true;
   }
   build(index: number, kind: Post) {
+    return this.construct(index, kind, buildings[kind]?.price[0]);
+  }
+  protected construct(index: number, kind: Post, cost: number) {
     if (this.over || !this.field.sites[index] || this.bases[index] || !kinds.includes(kind)) return false;
     const site = this.field.sites[index];
-    const cost = buildings[kind].price[0];
     if (this.cash < cost) return false;
     this.cash -= cost;
     const base: Base = {
@@ -325,9 +334,12 @@ export class Battle {
     return true;
   }
   upgrade(index: number) {
+    const base = this.bases[index];
+    return base ? this.improve(index, buildings[base.kind].price[base.level]) : false;
+  }
+  protected improve(index: number, cost: number) {
     const b = this.bases[index];
     if (!b || this.over || b.level >= 3) return false;
-    const cost = buildings[b.kind].price[b.level];
     if (cost > this.cash) return false;
     this.cash -= cost;
     b.spent += cost;
@@ -438,7 +450,7 @@ export class Battle {
     }
   }
 
-  private spawn(event: Deployment) {
+  protected spawn(event: Deployment) {
     const { kind, road, wave } = event,
       route = this.field.roads[road],
       spec = troops[kind];
@@ -465,7 +477,7 @@ export class Battle {
     this.enemies.push(e);
     if (kind === 'chief') this.emit('boss', e, 0);
   }
-  private damage(e: Enemy, amount: number, base: Base | null = null) {
+  protected damage(e: Enemy, amount: number, base: Base | null = null) {
     if (e.hp <= 0) return;
     if (e.kind === 'guard' && base?.kind === 'tower') amount = Math.round(amount * 0.64);
     if (base) base.hits += Math.min(amount, e.hp);
@@ -479,7 +491,7 @@ export class Battle {
       this.emit('fall', e, loot);
     }
   }
-  private moveFriend(a: Friend, dt: number) {
+  protected moveFriend(a: Friend, dt: number) {
     if (a.expires <= this.time) return;
     if (a.hp <= 0) {
       if (a.ready > this.time) return;
@@ -591,7 +603,7 @@ export class Battle {
       this.emit('alert', e, -cost);
     }
   }
-  private fire(b: Base, dt: number) {
+  protected fire(b: Base, dt: number) {
     b.kick = Math.max(0, b.kick - dt);
     if (b.kind === 'company') return;
     b.cd = Math.max(0, b.cd - dt);
@@ -639,7 +651,7 @@ export class Battle {
       source: b,
     });
   }
-  private impact(shot: Shot) {
+  protected impact(shot: Shot) {
     const e = shot.enemy;
     if (e) {
       e.marked -= shot.damage;

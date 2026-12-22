@@ -484,10 +484,10 @@ export const troops: Record<
 };
 
 export function schedule(wave: Wave) {
-  const timers = [0, 0, 0];
+  const timers: number[] = [];
   const events: { road: number; kind: Troop; time: number }[] = [];
   for (const [road, kind, count, gap = 0.91, delay = 0] of wave.groups) {
-    timers[road] += delay;
+    timers[road] = (timers[road] ?? 0) + delay;
     for (let i = 0; i < count; i++) {
       events.push({ road, kind, time: timers[road] });
       timers[road] += gap;

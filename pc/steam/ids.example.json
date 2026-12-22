@@ -1,0 +1,8 @@
+{
+  "odbrana":      {"app": null, "depot": null, "workshop": false},
+  "odbrana-demo": {"app": null, "depot": null},
+  "katun":        {"app": null, "depot": null},
+  "katun-demo":   {"app": null, "depot": null},
+  "junak":        {"app": null, "depot": null},
+  "junak-demo":   {"app": null, "depot": null}
+}

@@ -1,0 +1,19 @@
+{
+  "name": "montenegro-1876-pc-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build the full PC games and the standalone Steam demos",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/get": "5.1.1",
+    "@types/node": "26.6.12",
+    "extract-zip": "2.0.1",
+    "pngjs": "7.0.0",
+    "resedit": "3.1.1",
+    "steamworks.js": "0.4.0"
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["odbrana", "core", "katun", "junak", "../src/imports.d.ts"]
+}

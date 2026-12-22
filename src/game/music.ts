@@ -15,6 +15,8 @@ function readScore() {
 
 export class Music {
   enabled: boolean;
+  effectsVolume = 1;
+  musicVolume = 1;
   scene: Scene = 'quiet';
   ctx?: AudioContext;
   private song: string;
@@ -59,7 +61,7 @@ export class Music {
   }
   private bed() {
     if (!this.score || this.scene === 'quiet' || this.scene === 'end') return 0;
-    return this.scene === 'menu' ? 0.39 : 0.275;
+    return this.musicVolume * (this.scene === 'menu' ? 0.39 : 0.275);
   }
   level() {
     if (!this.ctx || !this.master) return;
@@ -87,7 +89,7 @@ export class Music {
     this.level();
   }
   sample(takes: Takes, level: number, options?: Playback) {
-    if (this.enabled && !this.suspended && this.ctx && this.foley?.play(takes, level, options))
+    if (this.enabled && !this.suspended && this.ctx && this.effectsVolume > 0 && this.foley?.play(takes, level * this.effectsVolume, options))
       this.lastCue = this.ctx.currentTime;
   }
   accent() {

@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { notices } from '../scripts/notices.mjs';
 import { editions } from './editions.mjs';
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
-const out = 'offline/dist/';
+const complete = process.argv.includes('--complete');
+const out = complete ? 'offline/dist/complete/' : 'offline/dist/';
+const extra = complete ? (await import('./portable.mjs')).portable() : null;
 const bundle = async (file) =>
   (
     await build({
@@ -49,8 +51,9 @@ const gallery =
   css +
   '</style></head>' +
   '<body><header><canvas aria-hidden="true"></canvas><h1><small>Zbirka igara</small>Crna Gora <b>1876</b></h1></header><main>' +
-  section('Nova izdanja', editions.slice(3)) +
-  section('Prve tri igre', editions.slice(0, 3)) +
+  (extra
+    ? extra.html + section('Izvorne igre', editions)
+    : section('Nova izdanja', editions.slice(3)) + section('Prve tri igre', editions.slice(0, 3))) +
   '</main><script>' +
   js +
   '</script>' +
@@ -60,9 +63,17 @@ await mkdir(out, { recursive: true });
 await writeFile(out + 'index.html', gallery);
 const files = editions.flatMap(({ slug }) => [slug + '.html', slug + '.png']);
 await Promise.all(files.map((file) => copyFile('dist/' + file, out + file)));
+if (extra) {
+  for (const [name, data] of extra.assets) {
+    if (files.includes(name)) throw Error('Duplicate archive entry ' + name);
+    await writeFile(out + name, data);
+    files.push(name);
+  }
+}
 // Write a fresh archive on disk. The embedded songs push the collection
 // past the old stdout buffer, and updating an existing ZIP can keep stale files.
-const archive = out + '1876-igre.zip';
+const name = complete ? '1876-browser-games.zip' : '1876-igre.zip';
+const archive = out + name;
 const temp = '1876-' + randomUUID() + '.zip';
 try {
   execFileSync('zip', ['-Xq', temp, 'index.html', ...files], { cwd: out });
@@ -75,8 +86,10 @@ console.log(
   'play/' +
     out +
     'index.html · ' +
-    editions.length +
-    ' igara · 1876-igre.zip · ' +
+    files.filter((name) => name.endsWith('.html')).length +
+    ' izdanja · ' +
+    name +
+    ' · ' +
     (size / 1048576).toFixed(2) +
     ' MiB',
 );

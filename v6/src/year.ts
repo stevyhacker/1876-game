@@ -139,6 +139,8 @@ export type Year = {
   since: number;
   creative: boolean;
   maps: [MapState, MapState];
+  // Freely placed sites use the same normalized land coordinates as the flock.
+  layout?: [Point[], Point[]];
   sheep: Animal[];
   dog: Animal;
   guide: Animal;
@@ -156,6 +158,7 @@ export type Year = {
   events: Harvest[];
   last: number;
 };
+export const siteAt = (s: Year, i: number) => s.layout?.[s.season === 1 ? 1 : 0]?.[i] ?? point(i);
 export const board = (s: Year) => s.maps[s.season === 1 ? 1 : 0];
 export const spot = (kind: Item): Spot => ({ kind, level: 1, wait: 0, build: 0, active: 0 });
 function map(upper: boolean) {
@@ -204,7 +207,7 @@ const create = (x: number, y: number, phase: number): Animal => ({
 function add(s: Year, n: number) {
   const r = random(s.year + n + s.sheep.length);
   for (let i = 0; i < n && s.sheep.length < capacity(s); i++) {
-    const base = s.destination < 0 ? s.dog : point(s.destination);
+    const base = s.destination < 0 ? s.dog : siteAt(s, s.destination);
     const a = i * 2.39996,
       d = 24 + Math.sqrt(i) * 25;
     s.sheep.push(
@@ -418,7 +421,7 @@ export function advance(s: Year, season?: Season) {
   if (s.last < 0) s.last = 8;
   if (next === 3) s.destination = find(s, 'barn');
   if (next === 1 || next === 2) {
-    const p = point(18);
+    const p = s.layout ? { x: 72, y: 486 } : point(18);
     for (const [n, m] of [s.guide, s.dog, s.hand, ...s.sheep].entries()) {
       m.x = p.x + (n % 4) * 22;
       m.y = p.y + Math.floor(n / 4) * 13;
@@ -490,18 +493,19 @@ function flock(s: Year, dt: number) {
   const grazing = s.destination >= 0 && m[s.destination]?.kind === 'pasture' && !m[s.destination]!.wait;
   const fallback = find(s, 'pen');
   const target =
-    s.destination >= 0 ? point(s.destination) : fallback < 0 ? point(up ? 14 : 13) : point(fallback);
+    s.destination >= 0 ? siteAt(s, s.destination) : fallback < 0 ? point(up ? 14 : 13) : siteAt(s, fallback);
+  const footprint = s.layout ? 0.67 : 1;
   const x = target.x,
-    y = target.y + (grazing ? 8 : 42);
+    y = target.y + (grazing ? 8 : 42) * footprint;
   guide(s.guide, clamp(x - 82, 30, 960), clamp(y + 24, 35, 611), 118, dt);
-  const targetPlot = point(s.last);
+  const targetPlot = siteAt(s, s.last);
   guide(s.hand, clamp(targetPlot.x + 63, 32, 967), clamp(targetPlot.y + 64, 26, 610), 126, dt);
   let count = 0,
     ax = 0,
     ay = 0;
   for (let j = 0; j < s.sheep.length; j++) {
     const a = s.sheep[j],
-      dist = Math.min(92, 22 + Math.sqrt(j) * 21),
+      dist = Math.min(92, 22 + Math.sqrt(j) * 21) * footprint,
       u = s.time * 0.4 + a.offset,
       k = j * 2.39996;
     let dx = x + Math.cos(k) * dist + Math.cos(u * 1.5) * 12;
@@ -509,16 +513,16 @@ function flock(s: Year, dt: number) {
     for (const q of s.sheep) {
       if (q === a) continue;
       const d = Math.hypot(q.x - a.x, q.y - a.y);
-      if (d > 0 && d < 45) {
-        dx += ((a.x - q.x) * (45 - d)) / d;
-        dy += ((a.y - q.y) * (45 - d)) / d;
+      if (d > 0 && d < 45 * footprint) {
+        dx += ((a.x - q.x) * (45 * footprint - d)) / d;
+        dy += ((a.y - q.y) * (45 * footprint - d)) / d;
       }
     }
     // Steer around occupied foundations, leaving a passage along every path.
     for (let i = 0; i < m.length; i++) {
       const cell = m[i];
       if (!cell || wild(cell.kind) || cell.kind === 'garden' || i === s.destination) continue;
-      const pos = point(i),
+      const pos = siteAt(s, i),
         ox = pos.x - a.x,
         oy = pos.y - a.y;
       if (Math.abs(ox) > 81 || Math.abs(oy) > 81) continue;
@@ -527,10 +531,10 @@ function flock(s: Year, dt: number) {
         d = Math.hypot(tx, ty) || 1;
       const ahead = (tx * ox + ty * oy) / d,
         cross = (ty * ox - tx * oy) / d;
-      if (ahead > 0 && ahead < d && Math.abs(cross) < 46) {
+      if (ahead > 0 && ahead < d && Math.abs(cross) < 46 * footprint) {
         const sign = cross < 0 ? -1 : 1;
-        dx = pos.x - ((sign * ty) / d) * 56;
-        dy = pos.y + ((sign * tx) / d) * 56;
+        dx = pos.x - ((sign * ty) / d) * 56 * footprint;
+        dy = pos.y + ((sign * tx) / d) * 56 * footprint;
         break;
       }
     }

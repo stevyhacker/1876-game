@@ -2,9 +2,25 @@
 
 [**Igraj svih šest igara**](https://play.bogosavljevic.me/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
 
-Šest igara na crnogorskom jeziku. Igraj na telefonu ili računaru, bez instalacije. Crteži nastaju iz SVG putanja i koda za Canvas. Svaka igra ima svoju [instrumentalnu temu](assets/music/) nadahnutu crnogorskom muzičkom tradicijom. Muzika i dio [zvučnih efekata](assets/foley/) nastali su uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
+Šest besplatnih igara i 20 izdanja za telefon i računar. Igraj direktno u pregledaču. Izvorne igre su na crnogorskom, a proširene verzije podržavaju i engleski. Crteži i 3D prizori nastaju iz koda. Svaka igra ima svoju [instrumentalnu temu](assets/music/) nadahnutu crnogorskom muzičkom tradicijom. Muzika i dio [zvučnih efekata](assets/foley/) nastali su uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
 
-## Nova izdanja
+## Proširena izdanja
+
+[![Odbrana 3D](play/cards/odbrana-3d.jpg)](https://play.bogosavljevic.me/odbrana-3d) | [![Posljednji junak 3D](play/cards/posljednji-junak-3d.jpg)](https://play.bogosavljevic.me/posljednji-junak-3d) | [![Katun 3D](katun3d/katun-3d.jpg)](https://katun.bogosavljevic.me/)
+:---: | :---: | :---:
+48 mapa i Kartograf | 24 zadatka, samostalno ili u dvoje | Šetnja i život na katunu
+
+| Igra | 3D | PC 2D | Na dodir | Posebni zadaci |
+| --- | --- | --- | --- | --- |
+| Odbrana | [Igraj](https://play.bogosavljevic.me/odbrana-3d) | [Igraj](https://play.bogosavljevic.me/odbrana-pc) | [Igraj](https://play.bogosavljevic.me/odbrana-mobile) | Tri straže · [2D](https://play.bogosavljevic.me/odbrana-pc-demo) / [3D](https://play.bogosavljevic.me/odbrana-3d-demo) |
+| Posljednji junak | [Igraj](https://play.bogosavljevic.me/posljednji-junak-3d) | [Igraj](https://play.bogosavljevic.me/posljednji-junak-pc) | [Igraj](https://play.bogosavljevic.me/posljednji-junak-mobile) | Glasnik · [2D](https://play.bogosavljevic.me/posljednji-junak-pc-demo) / [3D](https://play.bogosavljevic.me/posljednji-junak-3d-demo) |
+| Katun | [Igraj](https://katun.bogosavljevic.me/) | [Igraj](https://play.bogosavljevic.me/katun-pc) | [Igraj](https://play.bogosavljevic.me/katun-mobile) | Prvo ljeto · [2D](https://play.bogosavljevic.me/katun-pc-demo) |
+
+[**Preuzmi svih 20 izdanja**](https://github.com/stevyhacker/1876-game/releases/download/v1.0.0/1876-browser-games.zip) · [Windows i Linux x64](https://github.com/stevyhacker/1876-game/releases/tag/v1.0.0) · [Android i iOS](mobile/) · [PC](pc/) · [Komande za 3D](diorama/) · [Katun 3D](katun3d/)
+
+Za igranje bez interneta raspakuj ZIP i otvori `index.html`. Svaka igra čuva napredak na uređaju. Preuzimanja za Windows i Linux su nepotpisana. Sve igre rade bez naloga i kupovine.
+
+## Izvorne igre
 
 | [![Vojvoda](v4/public/vojvoda.png)](https://play.bogosavljevic.me/vojvoda) | [![Posljednji junak](v5/public/posljednji-junak.png)](https://play.bogosavljevic.me/posljednji-junak) | [![Katun](v6/public/katun.png)](https://play.bogosavljevic.me/katun) |
 | :---: | :---: | :---: |
@@ -22,6 +38,21 @@ Uputstva za igranje prate svako novo izdanje. Pogledaj [Vojvodu](v4/README.md), 
 
 ## Cijela zbirka
 
+Za sva izdanja koristi Node.js 24 ili noviji, npm i naredbu `zip`.
+
+```sh
+npm ci
+npm --prefix pc ci --ignore-scripts
+npm --prefix diorama ci --ignore-scripts
+npm --prefix katun3d ci --ignore-scripts
+npm run play:check-all
+npm run play:complete
+```
+
+Otvori `play/offline/dist/complete/index.html` ili prenesi `1876-browser-games.zip` iz istog direktorijuma. Za 3D prikaz preporučujemo hardversko ubrzanje.
+
+### Šest izvornih igara
+
 Za izradu svih šest igara pokreni `npm ci` pa `npm run play:verify` uz Node.js 22.18 ili noviji. Samostalne HTML fajlove i slike za dijeljenje naći ćeš u `play/dist/`. [Uputstvo za objavu](play/README.md)
 
 Za zbirku sa zajedničkim menijem pokreni `npm run play:offline` uz instaliranu naredbu `zip`. Otvori `play/offline/dist/index.html` ili raspakuj `play/offline/dist/1876-igre.zip` na drugom uređaju i otvori `index.html`. Iz igre se vraćaš na izbor igara dugmetom za povratak u pregledaču.
@@ -30,7 +61,7 @@ U meniju pauze možeš isključiti **Muziku** i zadržati zvučne efekte. Dugme 
 
 Za razvoj koristi `npm run dev`. Prva igra je na putanji `/`, a ostale na `/v2/`, `/v3/`, `/v4/`, `/v5/` i `/v6/`. Svako novo izdanje ima svoju simulaciju i crteže. [Zajednički kod](shared/) upravlja zvukom, pauzom, unosom i crtanjem dijela pejzaža.
 
-Izvorni kod, originalne ilustracije i muzika dostupni su pod [MIT licencom](LICENSE). Fontovi Vollkorn i Source Sans 3 imaju zasebne licence SIL OFL 1.1. Svako izdanje sadrži sva tri obavještenja.
+Izvorni kod, originalne ilustracije i muzika dostupni su pod [MIT licencom](LICENSE). Fontovi Vollkorn i Source Sans 3 imaju zasebne licence SIL OFL 1.1. 3D izdanja koriste i Three.js pod MIT licencom. Svaka igra sadrži odgovarajuća obavještenja.
 
 ## Vučji do · 1876
 

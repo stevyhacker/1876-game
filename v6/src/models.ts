@@ -122,7 +122,7 @@ function structure(c: Pen, k: Kind, p: Palette, snow: boolean) {
       break;
   }
 }
-function plate(c: Pen, p: Palette, item: Spot, snow: boolean) {
+export function plate(c: Pen, p: Palette, item: Spot, snow: boolean) {
   const r = random(567);
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -184,7 +184,7 @@ function spot(f: Meadow, i: number, z: Spot, s: Year, active: boolean) {
     k = z.kind,
     u = f.scale,
     hot = s.season === 3;
-  const key = s.season + k;
+  const key = s.season + k + f.p.sky[0];
   if (!plates.has(key)) {
     const ctx = surface(186, 192, 1.75);
     ctx.translate(91, 140);

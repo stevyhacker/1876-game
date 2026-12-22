@@ -11,7 +11,6 @@ import {
   sky,
   skyline,
   sun,
-  surface,
   village,
   wash,
 } from './land.ts';
@@ -46,7 +45,13 @@ export function paper() {
   const r = random(980);
   for (const mask of [false, true]) {
     const side = mask ? 364 : 400;
-    const c = surface(side, side);
+    // These tiles are read back once at startup and then used as CSS masks.
+    // A graphics device change must never freeze a transparent mask into a
+    // data URL that would hide the menu buttons and the campaign map.
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = side;
+    const c = tile.getContext('2d', { willReadFrequently: true });
+    if (!c) continue;
     const im = c.createImageData(side, side);
     for (let j = 0; j < im.data.length; j += 4) {
       const grain = (r() + r() + r()) / 3;
@@ -64,7 +69,9 @@ export function paper() {
       if (i % 9) oval(c, color, x, y, 0.4 + 1.2 * len, 0.3 + 0.9 * r(), r() * 6);
       else poly(c, color, [x, y, x + len * 17, y - len * 7, x + len * 8, y + 1 - len * 3]);
     }
-    document.documentElement.style.setProperty(mask ? '--worn' : '--paper', `url(${c.canvas.toDataURL()})`);
+    const url = tile.toDataURL();
+    if (url === 'data:,' || c.isContextLost?.() || !c.getImageData(0, 0, 1, 1).data[3]) continue;
+    document.documentElement.style.setProperty(mask ? '--worn' : '--paper', `url(${url})`);
   }
 }
 

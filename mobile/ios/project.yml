@@ -1,0 +1,55 @@
+name: Montenegro1876
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  xcodeVersion: "16.0"
+settings:
+  base:
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "1.0.1"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    GENERATE_INFOPLIST_FILE: NO
+    INFOPLIST_FILE: Info.plist
+    SUPPORTS_MACCATALYST: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ENABLE_DEBUG_DYLIB: NO
+    STORE_ENABLED: "NO"
+    GAME_SERVICE: ""
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: NO
+targetTemplates:
+  Game:
+    type: application
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.bogosavljevic.${game}
+        GAME_ID: ${game}
+        GAME_LABEL: ${label}
+    sources:
+      - path: Source
+      - path: ${game}.xcassets
+      - path: ../dist/${game}/index.html
+        buildPhase: resources
+    preBuildScripts:
+      - name: Verify offline bundle
+        inputFiles:
+          - $(SRCROOT)/../dist/${game}/index.html
+        basedOnDependencyAnalysis: false
+        script: |
+          test -s "$SCRIPT_INPUT_FILE_0" || { echo "error: Run npm run mobile:build before compiling"; exit 1; }
+    scheme:
+      gatherCoverageData: false
+targets:
+  Odbrana:
+    templates: [Game]
+    templateAttributes: {game: odbrana, label: Odbrana}
+  Katun:
+    templates: [Game]
+    templateAttributes: {game: katun, label: Katun}
+  Junak:
+    templates: [Game]
+    templateAttributes: {game: junak, label: Posljednji junak}

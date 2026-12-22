@@ -6,10 +6,12 @@ export const mod = (v: number, n: number) => ((v % n) + n) % n;
 
 // Stable streams keep weather, decoration and the actual course independent.
 export function random(seed: number) {
-  return () => {
+  const next = () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let n = Math.imul(seed ^ (seed >>> 15), seed | 1);
     n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
     return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
   };
+  next.state = () => seed;
+  return next;
 }

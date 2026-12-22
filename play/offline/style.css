@@ -279,3 +279,33 @@ a:active .art {
     font-size: 55px;
   }
 }
+
+.row article {
+  min-width: 0;
+}
+.choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 1em;
+  border-top: 1px solid #daae6d52;
+  line-height: 1.15;
+}
+.choices b {
+  margin-right: auto;
+}
+.choices a {
+  padding-block: 0.81rem;
+  color: var(--gold);
+  text-underline-offset: 0.22em;
+  font-weight: 700;
+}
+.choices a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+@media (min-width: 701px) and (max-width: 980px) {
+  .choices b {
+    width: 100%;
+    margin-top: 0.6rem;
+  }
+}

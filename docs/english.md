@@ -2,9 +2,23 @@
 
 [Play all six games](https://play.bogosavljevic.me/) · [Crnogorski](../README.md) · [MIT license](../LICENSE)
 
-Six browser games share an illustrated version of Montenegro in 1876. The latest three add a real-time strategy campaign, a six-chapter action adventure and a peaceful year of village life. The games were made with OpenAI Codex. Code draws the artwork. Each game has a different [instrumental score](../assets/music/) generated with Google Lyria 4, inspired by Montenegrin music of the period. The six pieces range from a bowed call inspired by the gusle to a pastoral flute melody. The [sound effects](../assets/foley/) mix short clips from Google Lyria 4 with custom sound synthesis.
+Six free games explore Montenegro in 1876. Play any of the 20 editions in a browser, including five standalone demos. The games were made with OpenAI Codex. Code draws the artwork. Each game has a different [instrumental score](../assets/music/) generated with Google Lyria 4, inspired by Montenegrin music of the period. The six pieces range from a bowed call inspired by the gusle to a pastoral flute melody. The [sound effects](../assets/foley/) mix short clips from Google Lyria 4 with custom sound synthesis.
 
-The games are in Montenegrin. Press **Igraj** to play, **Nastavi** to continue or **Kako igrati** for the controls. You can use a phone in either orientation, a mouse or a keyboard.
+## Expanded editions
+
+| Game | 3D | PC 2D | Touch | Standalone stories |
+| --- | --- | --- | --- | --- |
+| Odbrana | [Play](https://play.bogosavljevic.me/odbrana-3d) | [Play](https://play.bogosavljevic.me/odbrana-pc) | [Play](https://play.bogosavljevic.me/odbrana-mobile) | Three Watches · [2D](https://play.bogosavljevic.me/odbrana-pc-demo) / [3D](https://play.bogosavljevic.me/odbrana-3d-demo) |
+| Posljednji junak | [Play](https://play.bogosavljevic.me/posljednji-junak-3d) | [Play](https://play.bogosavljevic.me/posljednji-junak-pc) | [Play](https://play.bogosavljevic.me/posljednji-junak-mobile) | The Courier · [2D](https://play.bogosavljevic.me/posljednji-junak-pc-demo) / [3D](https://play.bogosavljevic.me/posljednji-junak-3d-demo) |
+| Katun | [Play](https://katun.bogosavljevic.me/) | [Play](https://play.bogosavljevic.me/katun-pc) | [Play](https://play.bogosavljevic.me/katun-mobile) | First Summer · [2D](https://play.bogosavljevic.me/katun-pc-demo) |
+
+Play these editions in English or Montenegrin. [Odbrana](../pc/README.md#odbrana) has 48 maps and an editor. [Posljednji junak 3D](../diorama/) has 24 missions, local co-op and timed combat. Move with **WASD**, strike with **J**, parry with **K** and use your weapon with **L**. In [Katun 3D](../katun3d/), press **V** to walk the pastures or manage the farm. The [mobile projects](../mobile/) include the iOS and Android hosts.
+
+[Download all 20 editions for your browser](https://github.com/stevyhacker/1876-game/releases/download/v1.0.0/1876-browser-games.zip). Extract the ZIP and open `index.html`. For [Windows and Linux x64](https://github.com/stevyhacker/1876-game/releases/tag/v1.0.0), choose the matching unsigned archive and extract the whole folder. Native packages include the 2D PC editions, the 3D action and tower defense games and their demos. Each edition has a separate local save. For 3D, use hardware acceleration and WebGL 2.
+
+## Original games
+
+The six originals are in Montenegrin. Press **Igraj** to play, **Nastavi** to continue or **Kako igrati** for the controls. You can use a phone in either orientation, a mouse or a keyboard.
 
 | Game | First steps |
 | --- | --- |
@@ -18,6 +32,21 @@ The games are in Montenegrin. Press **Igraj** to play, **Nastavi** to continue o
 Progress stays in your browser. The original standalone links still work. To keep an existing save, use the same address and browser where you started.
 
 ## Build and play offline
+
+For the complete library, use Node.js 24 or later, npm and the `zip` command.
+
+```sh
+npm ci
+npm --prefix pc ci --ignore-scripts
+npm --prefix diorama ci --ignore-scripts
+npm --prefix katun3d ci --ignore-scripts
+npm run play:check-all
+npm run play:complete
+```
+
+Open `play/offline/dist/complete/index.html`. The matching ZIP is in the same directory. The [PC guide](../pc/) covers desktop packaging and the [3D guide](../diorama/) covers the additional renderers.
+
+### Originals only
 
 Use Node.js 22.18 or newer with npm. From the repository root, run
 

@@ -1,0 +1,171 @@
+@import '../../src/style.css';
+html,
+body {
+  background: transparent !important;
+  margin: 0;
+  overflow: hidden;
+}
+.motes {
+  display: none;
+}
+.grain {
+  opacity: 0.16;
+}
+.edge {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 26% 22%, #ffefbc88, transparent 41%),
+    linear-gradient(0deg, #061822bc, transparent 22%);
+}
+.tall .edge {
+  background:
+    radial-gradient(ellipse at 45% 9%, #ffeab89e, transparent 27%),
+    linear-gradient(0deg, #07151fe3, transparent 24%);
+}
+.hero .edge {
+  background:
+    linear-gradient(0deg, #061423cc, transparent 44%), linear-gradient(90deg, #081c2a99, transparent 33%);
+}
+#letterpress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: absolute;
+  line-height: 0;
+  color: #12232b;
+  filter: drop-shadow(0 0.35em 0 #ffe5aa94);
+}
+#letterpress svg {
+  fill: currentColor;
+}
+.junak #letterpress {
+  color: #251b24;
+}
+.crest {
+  width: 18em;
+  margin-bottom: 2.7em;
+}
+.crest svg,
+.mark svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.mark {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.mark svg + svg {
+  width: 84%;
+  margin-top: 1.75em;
+}
+.year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  margin-top: 0.69em;
+  font:
+    860 4.05em/1 Vollkorn,
+    serif;
+  letter-spacing: 0.15em;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+.katun .year {
+  font-size: 5.36em;
+  margin-top: 0.5em;
+}
+.year span {
+  color: #aa281c;
+  font-size: 0.95em;
+}
+.year:before,
+.year:after {
+  content: '';
+  height: 0.09em;
+  width: 3.1em;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.year:after {
+  transform: rotate(180deg);
+}
+.small .crest,
+.logo .crest,
+.tall .crest,
+.header.trial .crest,
+.junak.header .crest {
+  display: none;
+}
+.small .year {
+  font-size: 5.12em;
+}
+.small.junak .year,
+.small.odbrana.trial .year {
+  display: none;
+}
+.tall.junak .mark svg + svg {
+  width: 68%;
+}
+.tall .year {
+  font-size: 4.95em;
+}
+.trial-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-top: 2.38em;
+  width: 43em;
+  height: 11.45em;
+  color: #ffedbe;
+}
+.trial-mark svg {
+  position: absolute;
+  color: var(--red);
+  mask-image: var(--worn);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0.35em 0.38em #67231050);
+}
+.trial-mark b {
+  font:
+    900 6.82em/1 Vollkorn,
+    serif;
+  letter-spacing: 0.103em;
+  position: relative;
+  top: 0.065em;
+}
+.small .trial-mark {
+  font-size: 1.18em;
+}
+.tall .trial-mark {
+  position: absolute;
+  bottom: 6.1vh;
+  left: 50vw;
+  transform: translateX(-50%);
+  font-size: 1.32vw;
+}
+.logo #letterpress {
+  color: #fff0ce;
+  filter: drop-shadow(0 5px 0 #12232b) drop-shadow(0 0 7px #142632);
+}
+.logo .year span {
+  color: #ffc064;
+}
+.logo .mark svg + svg {
+  width: 73%;
+}
+.achievement {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at top, #3e4b4c, #121d28 70%) !important;
+}
+.achievement svg {
+  width: 95vw;
+  height: 95vh;
+  filter: drop-shadow(0 2px 2px #030c17);
+}

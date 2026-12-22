@@ -1,0 +1,39 @@
+import { button, icon, key, t, tip, modal } from '../../pc/core/desk.ts';
+
+const walk =
+  '<circle cx="14" cy="4" r="2"/><path d="M4 13 7 8l5-1 4 4 5 1M12 7 10 14l5 3 1 6M10 14l-2 5-5 3"/>';
+const farm = '<path d="m2 10 10-8 10 8M5 9v12h14V9M10 21v-8h4v8M4 17H1M23 17h-3"/>';
+const plane = '<path d="m12 3 8 18-8-4-8 4z" fill="currentColor"/>';
+const svg = (body: string) =>
+  `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.83" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+export const walkLabel = (on: boolean) =>
+  on ? svg(farm) + t('Imanje', 'Farm view') : svg(walk) + t('Šetnja', 'Walk');
+export const tray = () => `
+<div class="k-plane"><div class="k-gl"></div><div class="k-fields"></div><div class="k-bursts"></div></div>
+<div class="k-zoom">
+ <button type="button" class="p-btn small k-switch" ${tip(t('Promijeni pogled', 'Change view') + ' · V')}>${walkLabel(false)}</button>
+ ${button('out', '−', 'small', t('Udalji', 'Zoom out') + ' · −') + button('fit', '100%', 'small', t('Cijelo imanje', 'Entire farm') + ' · 0') + button('in', '+', 'small', t('Približi', 'Zoom in') + ' · +') + button('hide', icon('fullscreen'), 'small', t('Sakrij trake', 'Hide interface') + ' · H')}
+ <button type="button" class="p-btn small k-help3" aria-label="${t('Komande', 'Controls')}" ${tip(t('Komande', '3D controls'))}>?</button>
+</div>
+<div class="k-tour"><span></span><button type="button" aria-label="${t('Zatvori', 'Dismiss')}">${icon('close')}</button></div>
+<button class="k-bells" type="button" hidden>${svg(plane)}<span><strong></strong><small></small></span></button>
+<div class="k-cue" hidden></div>
+<div class="k-actions"><button class="p-btn k-near" hidden></button><button class="p-btn k-leap">${t('Skoči', 'Jump')}</button></div>
+<div class="k-stick"><i></i></div>
+<button class="k-return" data-pc="hide" aria-label="${t('Prikaži trake', 'Show interface')}">${icon('fullscreen')}</button>
+<button class="k-fold" type="button">${icon('book')}<span>${t('Ciljevi', 'Goals')}</span></button>`;
+export function help() {
+  modal(
+    t('Kroz katun', 'Explore in 3D'),
+    `<section class="k-help3d">
+  <h3>${walkLabel(true)}</h3>
+  <p>${t('Pritisni na šumu, krš ili livadu da sakupiš građu i sijeno. Pašnjak zove stado. Odaberi cilj da vidiš naredni korak.', 'Pick forests, rocks or meadows to collect supplies. Choose a pasture to call the flock. Select a goal to see what to do next.')}</p>
+  <p>${t('Povuci da okreneš pogled. Pomjeraj se sa dva prsta, desnim klikom i povlačenjem ili', 'Drag to orbit. Pan with two fingers, right-drag or')} ${key('WASD')}. ${t('Približi pogled točkićem ili sa dva prsta.', 'Zoom with the wheel or pinch.')} ${key('0')} ${t('vraća cijelo imanje.', 'fits the farm.')}</p>
+  <p>${t('Izaberi Gradnja i postavi objekat na zelenu čistinu. Za prvu slobodnu lokaciju pritisni', 'Choose Build, then place the building on a green clearing. For the nearest free spot, press')} ${key('Enter')}.</p>
+  <h3>${walkLabel(false)} ${key('V')}</h3>
+  <p>${t('Pritisni tlo za šetnju ili koristi kružnu palicu ili', 'Tap the ground to walk, use the thumbstick or')} ${key('WASD')}. ${key('Shift')} ${t('trčanje', 'run')} · ${key('R')} ${t('radnja', 'interact')} · ${key('J')} ${t('skok', 'jump')} · ${key('Q')} ${key('E')} ${t('okret', 'turn')}.</p>
+  <p>${t('Prati zvona, pronađi tri jagnjeta i dovedi ih do stada. Klik na strelicu vodi te do sljedećeg jagnjeta. Nagrada je tri snopa sijena i dvije vune.', 'Find the three missing lambs and lead them back to the flock. Tap the compass to follow the trail. You’ll earn three bundles of hay and two fleeces.')}</p>
+  <p>${key('H')} ${t('sakrij trake', 'hide interface')} · ${key('Space')} ${t('zaustavi vrijeme', 'pause time')} · ${key('Esc')} ${t('meni', 'menu')}</p>
+ </section>`,
+  );
+}

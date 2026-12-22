@@ -1,0 +1,8 @@
+<resources>
+    <style name="GameTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101b24</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#eab05a</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

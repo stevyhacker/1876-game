@@ -1,0 +1,4 @@
+<resources>
+    <string name="retry">Ponovo pokreni igru</string>
+    <string name="retry_en">Restart game</string>
+</resources>

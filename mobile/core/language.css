@@ -1,0 +1,67 @@
+/* Spell out the other language, including when the current one is unfamiliar. */
+#app #cover button.tool[data-action='screen'],
+#app.handheld .mix .tool[data-action='screen'] {
+  width: auto;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 14px;
+  aspect-ratio: auto;
+  border-radius: 100px;
+  font: 750 clamp(15px, 1.35vw, 20px)/1 var(--sans);
+}
+#app.handheld .mix .tool[data-action='screen'] {
+  padding: 0 10px;
+  min-width: 0;
+  font-size: 15px;
+}
+@media (max-width: 360px), (max-height: 430px) {
+  #app #cover button.tool[data-action='screen'] {
+    font-size: 14px;
+    padding-inline: 11px;
+    min-width: 64px;
+  }
+}
+
+/* Keep the language control at the same corner after rotation. */
+#app #cover .tools {
+  left: calc(var(--safe-left) + 14px);
+  right: calc(var(--safe-right) + 14px);
+  width: auto;
+  padding-inline: 0;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+#app #cover .tools [data-action='screen'] {
+  order: 2;
+  margin-right: auto;
+}
+#app #cover .tools button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+#app .game-privacy {
+  text-align: left;
+  font: 500 16px/1.45 var(--sans);
+  overflow-wrap: anywhere;
+  max-width: 62ch;
+  margin-inline: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#app .game-privacy h3 {
+  margin: 1em 0 0.2em;
+  font: 750 1.1em/1.25 var(--sans);
+}
+#app .game-privacy p {
+  font: inherit;
+  margin: 0.35em 0;
+}
+#app .game-privacy a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 750;
+  color: inherit;
+  text-decoration: underline;
+}

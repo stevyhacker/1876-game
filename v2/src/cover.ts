@@ -175,11 +175,11 @@ export class Frontispiece {
         `<i style="left:${r() * 101}%;--n:${2 + r() * 4}px;animation-delay:-${r() * 9}s;animation-duration:${6 + r() * 6}s"></i>`,
     ).join('');
   }
-  resize(w: number, h: number) {
+  resize(w: number, h: number, subjectX?: number) {
     this.w = w;
     this.h = h;
     const small = (this.small = w / h <= 1.03);
-    const cx = (this.cx = w * (small ? 0.605 : 0.765)),
+    const cx = (this.cx = w * (subjectX ?? (small ? 0.605 : 0.765))),
       cy = (this.cy = h * (small ? 0.703 : 0.788));
     const s = (this.s = small ? Math.min((h * 0.412) / 449, w / 425) : Math.min(h / 630, w / 972));
     const c = fit(this.el.querySelector('.panorama')!, w, h);

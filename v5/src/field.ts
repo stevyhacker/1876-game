@@ -55,6 +55,8 @@ export type Enemy = Motion & {
   burn: number;
   orbit: number;
   dash: number;
+  // Optional facing angle for a braced shield.
+  brace?: number;
 };
 export type Drop = Point & { value: number; life: number; kind: 'star' | 'fruit' | 'magnet'; drawn: boolean };
 export type Fx = Point & {
@@ -70,6 +72,7 @@ export type SoundCue =
   'hit' | 'cut' | 'dash' | 'call' | 'loot' | 'heart' | 'wave' | 'boss' | 'thunder' | 'hawk' | 'goal' | 'seal';
 export type Input = { x: number; y: number; dash?: boolean; call?: boolean };
 export type Run = {
+  limitedSupplies?: boolean;
   mode: Mode;
   quest: Quest | null;
   // Persist the challenge date with its snapshot because the random seed advances.
@@ -261,7 +264,7 @@ export function begin(mode: Mode = 'story', seed = 1876, vow = 0, chapter = 0): 
     Object.assign(hero, level.start);
     for (const k of level.gifts) s.rank[k] = 1;
     s.spec = attributes(s.rank, vow);
-    s.step = 1 + Math.floor(chapter / 2);
+    s.step = level.intensity ?? 1 + Math.floor(chapter / 2);
     s.hp = s.spec.health;
     s.slide = level.mission === 'caravan' ? 8 : level.mission === 'scouts' ? 12 : 1e8;
     s.power = chapter === 0 ? 0 : 35;

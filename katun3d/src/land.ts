@@ -1,0 +1,499 @@
+import { Brush, TAU, choose, clamp, mix, smooth, seed, tint, rgb, P, type V } from './geometry.ts';
+import type { Point } from '../../v6/src/year.ts';
+import type { Estate } from '../../pc/katun/estate.ts';
+import type { Ink } from './ink.ts';
+
+export const SCALE = 0.064;
+export const X = (p: Point) => (p.x - 500) * SCALE;
+export const Z = (p: Point) => (p.y - 320) * SCALE;
+export const point = (x: number, z: number): Point => ({
+  x: Math.round(x / SCALE + 500),
+  y: Math.round(z / SCALE + 320),
+});
+export const river = (z: number) => 36.6 + Math.sin(0.161 * z) * 1.5 + Math.cos(0.31 * z) * 1.27;
+export const bridgeZ = 4.5;
+export const water = -0.47;
+const riverBend = (x: number) => Math.sin((x - 38) * 0.16) * 3.35 + Math.sin((x - 38) * 0.46) * 0.49;
+// Straighten both approaches. The planks span 9.04 m and the dirt path must
+// line up with the gap in the rails at each end, even on the far bank.
+export const trail = (x: number) =>
+  bridgeZ + riverBend(x) * smooth((Math.abs(x - river(bridgeZ)) - 4.65) / 7.5);
+
+export type Hit = { x: number; z: number; rx: number; rz: number; y: number; i?: number; box?: boolean };
+export function land(season = 0, region = 0, cover = false) {
+  const winter = season === 3,
+    autumn = season === 2,
+    summer = season === 1;
+  const green = [0x7f9639, 0xa59739, 0xc9822c, 0xece9d8][season];
+  const moss = [0x39582b, 0x6d6528, 0x815624, 0x9dadb2][season];
+  const light = [0xd5b543, 0xebb54e, 0xefba4f, 0xfff6dc][season];
+  const shade = region === 1 ? 0x344840 : region === 2 ? 0x174334 : 0x2c4937;
+  const hues = [winter ? 0xe0ece2 : green, winter ? 0x8a998b : autumn ? 0x85492a : shade, light];
+  const rand = seed(9716 + region * 16341 + (summer ? 835 : 0));
+  const hits: Hit[] = [];
+  function y(x: number, z: number) {
+    const { sin, cos, abs, max } = Math;
+    const g =
+      sin(x * 0.23 + z * 0.09) * 0.13 +
+      cos(z * 0.31) * 0.068 +
+      0.083 * sin(z * 0.21 - x * 0.11) +
+      sin(x * 0.16 + z * 0.23) * 0.044;
+    const edge = max(0, abs(x) - 32, abs(z) - 21);
+    const hill =
+      0.5 + sin(x * 0.13 + region * 3) * 0.33 + cos(z * 0.19) * 0.23 + 0.12 * cos(0.23 * x - 0.28 * z);
+    let h =
+      g + smooth(edge / 30) * (3.45 + hill * 6.8 + sin(0.32 * x + z * 0.073) * 1.07) + smooth(edge / 55) * 4;
+    if (cover)
+      h = mix(
+        h,
+        0.051 * sin(x * 1.42) * cos(z * 0.63) - smooth(-z / 6) * 1.4,
+        1 - smooth((Math.hypot(x, z) - 2.2) / 10),
+      );
+    if (cover) h -= smooth((-z - 8) / 18) * 11.3;
+    else {
+      // Cut a shelf into the far bank so the road can meet the bridge deck.
+      const path = 1 - smooth((abs(z - trail(x)) - 1.61) / 3.52);
+      const edgeRamp = smooth((abs(x) - 26) / 5);
+      const rise = smooth((x < 0 ? -x - 32 : x - 42) / 21);
+      h = mix(h, 0.098 + rise * 5.65, edgeRamp * path);
+    }
+    const stream = abs(x - river(z));
+    if (stream < 5.3) {
+      h = mix(-0.92, mix(-0.13, h, smooth((stream - 2.4) / 2.9)), smooth((stream - 1.35) / 1.1));
+    }
+    return h;
+  }
+  function walkY(x: number, z: number) {
+    if (onBridge(x, z)) return Math.max(y(x, z), 0.21 + 0.25 * Math.cos((x - river(bridgeZ)) * 0.384));
+    return y(x, z);
+  }
+  return {
+    region,
+    season,
+    summer,
+    winter,
+    autumn,
+    cover,
+    green,
+    moss,
+    light,
+    shade,
+    hues,
+    rand,
+    hits,
+    y,
+    walkY,
+  };
+}
+export type Land = ReturnType<typeof land>;
+export const onBridge = (x: number, z: number) =>
+  Math.abs(z - bridgeZ) < 1.13 && Math.abs(x - river(bridgeZ)) < 4.65;
+export const estateLand = (s: Estate) => land(s.season, s.region);
+
+export function pine(b: Brush, x: number, y: number, z: number, h: number, l: Land, lod = 0) {
+  const r = l.rand;
+  const col = choose([0x284435, 0x254335, 0x315836, 0x39552d, 0x23453b, 0x20433e, 0x1c3831], r);
+  const layers = lod === 2 ? 2 : lod ? 3 : 5;
+  const rad = h * (0.135 + r() * 0.095);
+  const lean = r() * 0.05 - 0.025;
+  b.rod(
+    [x, y - h * 0.07, z],
+    [x + h * lean * 0.45, y + h * 0.78, z],
+    h * 0.032,
+    h * 0.012,
+    0x4c3021,
+    lod === 2 ? 3 : 5,
+  );
+  const n = lod === 2 ? 4 : lod ? 5 : 7;
+  for (let j = 0; j < layers; j++) {
+    const u = j / layers,
+      k = rad * (1 - u * 0.74),
+      a = y + h * (0.14 + u * 0.78),
+      dh = j === layers - 1 ? y + h - a : h * (lod === 2 ? 0.59 : lod ? 0.45 : 0.31);
+    const ox = x + (a - y) * lean,
+      p = r() * 0.3,
+      c = tint(col, u * 0.17 - 0.06 + r() * 0.069);
+    const ring = b.ring(a, k, k, ox, z, p, n);
+    const peak: V = [ox + lean * dh, a + dh, z];
+    for (const v of ring) {
+      v[1] += (r() - 0.48) * dh * 0.31;
+      v[0] += (r() - 0.5) * k * 0.28;
+      v[2] += (r() - 0.5) * k * 0.28;
+    }
+    for (let i = 0; i < n; i++) {
+      const p = ring[i],
+        q = ring[(i + 1) % n];
+      if (lod === 0) {
+        const v: V = [
+          mix(ox, (p[0] + q[0]) * 0.5, 0.71),
+          a + dh * (0.1 + r() * 0.22),
+          mix(z, (p[2] + q[2]) * 0.5, 0.71),
+        ];
+        const tip: V = [mix(ox, peak[0], 0.6), peak[1], peak[2]];
+        const k = tint(c, r() * 0.089 - 0.11);
+        b.tri(p, v, tip, k, k, tint(c, 0.13));
+        b.tri(v, q, tip, c, k, tint(c, 0.17));
+        b.tri(p, q, v, tint(c, -0.42));
+        if (l.winter)
+          b.tri(
+            [mix(p[0], tip[0], 0.12), mix(p[1], tip[1], 0.24), mix(p[2], tip[2], 0.12)],
+            v,
+            [tip[0], tip[1] + 0.04, tip[2]],
+            0xe7e1c3,
+          );
+      } else b.tri(p, q, peak, c, c, l.winter ? 0xf4f1df : tint(c, 0.16));
+    }
+  }
+}
+export function beech(b: Brush, x: number, y: number, z: number, h: number, l: Land, fruit = false, lod = 0) {
+  const r = l.rand;
+  const col = l.winter
+    ? 0x9b8d7e
+    : l.autumn
+      ? choose([0xae4318, 0xdb7220, 0xdba728], r)
+      : choose([0x779325, 0x4e722d, 0x92a32b, 0x62782c], r);
+  const at = [x, y + h * 0.41, z] as V;
+  b.rod([x, y - 0.17, z], [x, y + h * 0.79, z], h * 0.071, h * 0.035, P.bark, lod ? 4 : 7);
+  for (let i = 0; i < (lod ? 3 : 6); i++) {
+    const a = 2.4 * i + 0.15,
+      k = h * (i ? 0.19 : 0.01),
+      q: V = [x + k * Math.cos(a), y + h * (i ? 0.61 + r() * 0.19 : 0.87), z + k * Math.sin(a)];
+    b.rod(at, q, h * 0.037, h * 0.014, P.bark, 5);
+    const rr = h * (0.165 + r() * 0.073);
+    b.oval(...q, rr, rr * 0.92, rr, tint(col, r() * 0.19 - 0.073), lod ? 5 : 7, lod ? 2 : 3, 0.51, r);
+    if (l.winter)
+      b.oval(q[0], q[1] + rr * 0.56, q[2], rr * 0.92, rr * 0.53, rr * 0.88, 0xeee7d0, 5, 3, 0.34, r);
+    if (fruit && !l.winter)
+      for (let j = 0; j < 7; j++) {
+        const ang = j * 2.38,
+          w = rr * (0.81 + r() * 0.15);
+        b.oval(
+          q[0] + w * Math.cos(ang),
+          q[1] + rr * (r() - 0.65),
+          q[2] + w * Math.sin(ang),
+          0.083,
+          0.076,
+          0.08,
+          l.season === 0 ? 0xffe2d0 : 0xcf3817,
+          5,
+          2,
+        );
+      }
+  }
+}
+
+export function rock(
+  b: Brush,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  l: Land,
+  detail = 0,
+) {
+  const r = l.rand;
+  const col = choose([0x8c8270, 0xb3a284, 0xb8a886, 0xa09077, 0xd5bc90, 0x838373], r);
+  const n = detail ? 6 : 5;
+  const low = b.ring(y - h * 0.16, w, d, x, z, r() * 0.27, n);
+  const mid = b.ring(y + h * 0.51, w * 0.84, d * 0.91, x + w * 0.01, z - d * 0.034, 0.031, n);
+  const top = b.ring(
+    y + h * 0.92,
+    w * 0.53,
+    d * 0.47,
+    x + w * (r() - 0.61) * 0.56,
+    z + d * (r() - 0.52) * 0.61,
+    0.074,
+    n,
+  );
+  for (let i = 0; i < n; i++) {
+    mid[i][1] += h * (r() - 0.5) * 0.41;
+    top[i][1] += h * (r() - 0.5) * 0.25;
+  }
+  b.join(low, mid, tint(col, -0.37), tint(col, -0.11));
+  b.join(mid, top, (i) => tint(col, (i % 3) * 0.092 - 0.073));
+  b.cap(top, l.winter ? 0xf6f2d8 : tint(col, 0.32));
+  if (detail) {
+    for (let i = 0; i < n; i++)
+      if (r() > 0.3)
+        b.tri(
+          top[i],
+          mid[i],
+          top[(i + 1) % n].map((a, j) => mix(top[i][j], a, 0.23) + (j === 1 ? 0.006 : 0)) as V,
+          tint(col, 0.51),
+        );
+  }
+}
+
+function mountains(ink: Ink, l: Land) {
+  // Build three complete rings of ridgelines. Their valleys line up across adjacent
+  // wedges but there is no painted backdrop, even when looking back across the river.
+  const b = new Brush(),
+    r = seed(3651 + l.region * 171 + (l.summer ? 8845 : 0));
+  for (let belt = 0; belt < 3; belt++) {
+    const n = 160 + belt * 28,
+      d = 94 + belt * 53,
+      peak = [17, 45, 67][belt];
+    const lines: V[][] = [];
+    const colors: number[][] = [];
+    for (let j = 0; j < n; j++) {
+      const theta = (TAU * j) / n;
+      const bias = l.region === 1 ? 1.16 : l.region === 2 ? 0.83 : 1;
+      const c =
+        0.54 +
+        0.34 * Math.sin(theta * 7.0 + 0.5 + belt * 1.73) +
+        0.21 * Math.cos(theta * 13.0 + 1.9) +
+        0.18 * Math.sin(theta * 31 + belt + 0.65) +
+        0.23 * r();
+      let p = peak * (0.39 + c * 0.75) * bias;
+      if (belt === 0) p = 6 + Math.abs(c) * 11;
+      if (!l.cover) p *= 0.821 + Math.abs(Math.sin(theta * 0.47)) * 0.086;
+      if (l.cover && Math.cos(theta) > 0.1)
+        p *= (0.37 + smooth((Math.sin(theta) + 0.259) * 5.6) * 0.4) * (0.68 + r() * 0.44);
+      const spoke: V[] = [],
+        hue: number[] = [];
+      const dark = belt === 0 ? 0x23403b : belt === 1 ? 0x354860 : 0x566b85;
+      const middle = belt ? choose([0x6a6865, 0x768490, 0x796a5b, 0x8a8270, 0x82909a], r) : 0x526154;
+      const heat = r();
+      for (let k = 0; k <= 7; k++) {
+        const u = k / 7;
+        const a = theta + (r() - 0.47) * 0.022 + Math.sin(theta * 11) * 0.015 * u;
+        const h = mix(-5, p, u) + Math.sin(Math.PI * u) * (r() - 0.5) * 7;
+        const dist = d + (u - 0.92) * 34 + heat * 11 + Math.sin(a * 9) * 8 + (r() - 0.5) * 4;
+        spoke.push([Math.sin(a) * dist, h, -Math.cos(a) * dist]);
+        const snowline = (0.755 + (r() - 0.5) * 0.24) * (l.winter ? 0.65 : l.summer ? 1.07 : 1);
+        const snow = belt && h > peak * snowline * bias * (l.cover ? 0.562 : 0.914);
+        hue.push(
+          snow ? choose([0xffefd0, 0xfef5df, 0xe6e2cb], r) : rgb(dark, middle, smooth((u - 0.31) * 1.51)),
+        );
+      }
+      lines.push(spoke);
+      colors.push(hue);
+    }
+    for (let j = 0; j < n; j++) {
+      const a = lines[j],
+        c = lines[(j + 1) % n],
+        h = colors[j],
+        q = colors[(j + 1) % n];
+      for (let k = 0; k < 7; k++) {
+        b.tri(a[k], c[k], c[k + 1], h[k], q[k], q[k + 1]);
+        b.tri(a[k], a[k + 1], c[k + 1], h[k], h[k + 1], q[k + 1]);
+        if (belt && k > 2 && (h[k + 1] > 0xdfdfbe || q[k + 1] > 0xdfdfbe)) {
+          const at = (v: V, w: V, n: number): V => [
+            mix(v[0], w[0], n) * 0.997,
+            mix(v[1], w[1], n) + 0.074,
+            mix(v[2], w[2], n) * 0.997,
+          ];
+          b.tri(
+            at(a[k + 1], c[k + 1], 0.004),
+            at(a[k + 1], c[k + 1], 0.31),
+            at(a[k], c[k + 1], 0.14),
+            0xf4edd8,
+            0xf0eee0,
+            0xbec4bc,
+          );
+        }
+      }
+    }
+  }
+  b.mesh(ink.env, ink.mat.mountain);
+}
+
+export function flower(b: Brush, x: number, y: number, z: number, size: number, l: Land, fine = false) {
+  const r = l.rand,
+    col = choose([0xffc338, 0xfff4cc, 0xfff2ba, 0xfff3d5, 0xe84617, 0xe07413, 0xf7b120, 0xafa5cb], r);
+  const dx = size * (r() - 0.5) * 0.61;
+  const p: V = [x + dx, y + size, z];
+  b.tri([x - 0.023, y - 0.03, z], [x + 0.022, y - 0.03, z], p, 0x30461b, 0x3b5724, 0x758635);
+  const w = size * 0.186;
+  if (fine) {
+    for (let j = 0; j < 5; j++) {
+      const a = j * TAU * 0.2;
+      b.oval(
+        p[0] + w * 0.64 * Math.sin(a),
+        p[1] - 0.007,
+        p[2] + w * 0.64 * Math.cos(a),
+        w * 0.54,
+        w * 0.44,
+        w * 0.5,
+        col,
+        4,
+        2,
+      );
+    }
+    b.oval(p[0], p[1] + 0.016, p[2], w * 0.51, w * 0.57, w * 0.53, 0xf59e21, 5, 2);
+  } else {
+    for (let j = 0; j < 4; j++) {
+      const a = (j * TAU) / 4;
+      const petal = (d: number): V => [
+        p[0] + w * Math.cos(a + d),
+        p[1] + w * 0.44,
+        p[2] + w * Math.sin(a + d),
+      ];
+      b.tri(p, petal(-0.734), petal(0.734), 0xf5a824, col, col);
+    }
+    b.tri(
+      [p[0] - 0.48 * w, p[1] + w * 0.58, p[2]],
+      [p[0] + w * 0.52, p[1] + 0.63 * w, p[2]],
+      [p[0], p[1] - w * 0.37, p[2]],
+      col,
+    );
+  }
+}
+export function blades(
+  b: Brush,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  l: Land,
+  c = l.green,
+  count = 4,
+) {
+  const r = l.rand;
+  for (let i = 0; i < count; i++) {
+    const a = r() * TAU,
+      g = h * (0.61 + r() * 0.47),
+      dx = Math.sin(a) * g * 0.54,
+      dz = Math.cos(a) * g * 0.54;
+    const w = g * 0.14,
+      base: V = [x + dx * 0.48, y - g * 0.11, z + dz * 0.48];
+    b.tri(
+      [base[0] - w, base[1], base[2] + w * 0.54],
+      [base[0] + w, base[1], base[2] - w * 0.54],
+      [x + dx * 1.71, y + g, z + dz * 1.63],
+      tint(c, -0.41),
+      tint(c, -0.23),
+      tint(c, 0.35 + r() * 0.19),
+    );
+  }
+}
+export function landscape(ink: Ink, l: Land) {
+  const r = l.rand,
+    b = new Brush(),
+    bank = new Brush(),
+    stream = new Brush(),
+    forest = new Brush(),
+    near = new Brush(),
+    flowers = new Brush();
+  mountains(ink, l);
+  function grass(x: number, z: number, h: number) {
+    const n =
+      0.48 +
+      Math.sin(x * 0.113 + z * 0.21) * 0.17 +
+      Math.sin(z * 0.09 - x * 0.191) * 0.143 +
+      0.12 * Math.cos(x * 0.49 - z * 0.53) +
+      (r() - 0.57) * 0.18;
+    let color = n < 0.49 ? rgb(l.moss, l.green, n / 0.49) : rgb(l.green, l.light, (n - 0.49) / 0.52);
+    const cool = l.region === 1 ? 0.185 : l.region === 2 ? 0.265 : 0;
+    color = rgb(color, l.region === 1 ? 0x588886 : 0x22685a, l.winter ? cool * 0.3 : cool);
+    if (h > 1) color = rgb(color, l.shade, clamp((h - 1) * 0.075, 0, l.winter ? 0.29 : 0.91));
+    if (Math.abs(river(z) - x) < 3) color = rgb(color, l.winter ? 0xadb3a9 : 0x957c53, 0.52);
+    return color;
+  }
+  const xs: number[] = [];
+  for (let x = -102; x < 105;) {
+    xs.push(x);
+    x += Math.abs(x) > 49 ? 3.4 : Math.abs(x - 36) < 8 ? 0.69 : 1.56;
+  }
+  let above: V[] = [],
+    previous: number[] = [];
+  for (let z = -102; z < 104; z += Math.abs(z) > 44 ? 3 : 1.26) {
+    const row: V[] = [],
+      cs: number[] = [];
+    for (const x of xs) {
+      const a = x + (r() - 0.5) * 0.46,
+        d = z + (r() - 0.5) * 0.62,
+        h = l.y(a, d);
+      row.push([a, h, d]);
+      cs.push(grass(a, d, h));
+    }
+    if (above.length)
+      for (let i = 1; i < row.length; i++) {
+        const a = above[i - 1],
+          c = above[i],
+          d = row[i],
+          e = row[i - 1];
+        b.tri(a, c, d, previous[i - 1], previous[i], cs[i]);
+        b.tri(a, d, e, previous[i - 1], cs[i], cs[i - 1]);
+      }
+    above = row;
+    previous = cs;
+  }
+  b.mesh(ink.env, ink.mat.earth);
+  for (let z = -84; z < 84; z += 0.75) {
+    const ra = river(z),
+      rb = river(z + 0.75);
+    for (let i = -4; i < 4; i++) {
+      const c = Math.abs(i) < 2 ? 0x22797b : 0x65ada0;
+      stream.quad(
+        [ra + i * 0.64, water, z],
+        [rb + i * 0.64, water, z + 0.75],
+        [rb + (i + 1) * 0.64, water, z + 0.75],
+        [ra + (i + 1) * 0.64, water, z],
+        tint(c, r() * 0.12 - 0.08),
+      );
+    }
+    for (const side of [-1, 1])
+      if (r() > 0.23) {
+        const x = ra + side * (1.57 + r() * 1.32),
+          w = 0.19 + r() * 0.63;
+        rock(bank, x, Math.max(water - 0.21, l.y(x, z)) - 0.08, z, w, w * (0.62 + r() * 0.69), w * 0.81, l);
+      }
+  }
+  stream.mesh(ink.env, ink.mat.stream);
+  // Tree silhouettes are progressively simpler on the far slopes. The playable
+  // meadow stays clear so the exact same placement rules as on desktop apply.
+  for (let i = 0; i < 1770; i++) {
+    const x = (r() - 0.5) * 160,
+      z = (r() - 0.5) * 140,
+      far = Math.max(Math.abs(z) - 22, Math.abs(x) - 33);
+    if (
+      far < 1.1 ||
+      Math.abs(river(z) - x) < 3.46 ||
+      Math.abs((l.cover ? bridgeZ + riverBend(x) : trail(x)) - z) < 2.6 ||
+      Math.hypot(x + 13, z + 30) < 9.4
+    )
+      continue;
+    if (l.cover && Math.abs(x) < 16 && z < 0 && z > -38) continue;
+    const y = l.y(x, z),
+      lod = far > 13 ? 2 : 1,
+      h = (lod === 2 ? 2.6 : 3.6) + r() ** 2 * 6.9;
+    if (lod === 1 && r() < (l.region === 2 ? 0.39 : 0.12)) beech(near, x, y - 0.2, z, h * 0.77, l, false, 1);
+    else pine(lod === 2 ? forest : near, x, y - 0.14, z, h, l, lod);
+    if (lod === 1) l.hits.push({ x, z, y: y + h, rx: 0.42, rz: 0.42 });
+  }
+  for (let i = 0; i < 280; i++) {
+    const x = (r() - 0.5) * 96,
+      z = (r() - 0.5) * 76;
+    if (
+      (Math.abs(x) < 32 && Math.abs(z) < 22) ||
+      Math.abs((l.cover ? bridgeZ + riverBend(x) : trail(x)) - z) < 2.2 ||
+      Math.abs(river(z) - x) < 3.49
+    )
+      continue;
+    const w = 0.26 + r() ** 2 * 1.91;
+    rock(bank, x, l.y(x, z) - 0.076, z, w, w * (0.69 + r() * 0.88), w * 0.77, l);
+  }
+  forest.mesh(ink.env, ink.mat.stone);
+  near.mesh(ink.props, ink.mat.stone);
+  bank.mesh(ink.props, ink.mat.stone);
+  for (let i = 0; i < (l.cover ? 3800 : 8350); i++) {
+    const x = (r() - 0.5) * (l.cover ? 31 : 76),
+      z = (r() - 0.5) * (l.cover ? 22 : 56);
+    if (
+      Math.abs(river(z) - x) < 2.67 ||
+      (!l.cover && Math.abs(trail(x) - z) < 1.48) ||
+      (l.cover && z > 1.64 && Math.abs(x) < 2.2)
+    )
+      continue;
+    const y = l.y(x, z),
+      sz = (0.076 + r() ** 3 * 0.236) * (l.cover ? 0.93 : 1);
+    if (l.winter && r() > 0.14) continue;
+    blades(flowers, x, y - 0.014, z, sz, l, choose([l.moss, l.green, l.light], r), 3);
+    if (r() > 0.72 && !l.winter)
+      flower(flowers, x, y, z, 0.14 + r() * 0.21, l, l.cover && Math.abs(x) < 4 && Math.abs(z) < 2);
+  }
+  flowers.mesh(ink.env, ink.mat.leaf);
+}

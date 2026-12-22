@@ -3,3 +3,31 @@ dist/
 .cloudflare/
 .artifacts/
 .DS_Store
+
+# Native development and generated game bundles
+mobile/android/.gradle/
+mobile/android/**/build/
+mobile/android/local.properties
+mobile/android/.idea/
+mobile/ios/**/xcuserdata/
+mobile/ios/DerivedData/
+mobile/ios/build/
+mobile/ios/*.xcodeproj/
+mobile/ios/Tests/*.xcodeproj/
+/proof/
+
+# Keep local signing material and exported store packages outside version control
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+*.p8
+*.aab
+*.ipa
+*.xcarchive/
+
+# Local environment and account configuration
+.env
+.env.*
+!.env.example
+/pc/steam/ids.json

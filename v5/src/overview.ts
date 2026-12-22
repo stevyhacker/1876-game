@@ -26,7 +26,7 @@ const symbol = (p: Marker) =>
             ? 'check'
             : 'target',
   );
-export function overview(s: Run) {
+export function overview(s: Run, labels = titles) {
   const q = s.quest!,
     a = chapters[q.id],
     p = palettes[a.tone];
@@ -75,7 +75,7 @@ export function overview(s: Run) {
         '" class="pin-' +
         pin.kind +
         '" aria-label="' +
-        titles[pin.kind] +
+        labels[pin.kind] +
         '" ' +
         (pin.lit ? 'disabled' : '') +
         '>' +

@@ -4,7 +4,7 @@ import { random, clamp, TAU, mod } from '../../src/math.ts';
 import { stroke, box } from '../../v2/src/stone.ts';
 import { horizon, palettes, tree, boulders, meadow, shower, type Palette } from '../../shared/country.ts';
 import { house, fence } from '../../shared/homestead.ts';
-import { board, point, wild, type Year, type Point } from './year.ts';
+import { board, siteAt, wild, type Year, type Point } from './year.ts';
 
 const spring: Palette = {
   sky: ['#81b7bb', '#f5d895', '#ffe4a6'],
@@ -29,6 +29,7 @@ export class Meadow {
   surface: HTMLCanvasElement;
   p: Palette;
   sites: Point[];
+  private paths: number[] = [];
   constructor(
     canvas: HTMLCanvasElement,
     w: number,
@@ -49,9 +50,24 @@ export class Meadow {
       0.39,
       1.48,
     );
+    if (s.layout) {
+      this.small = false;
+      this.scale = Math.min((this.span * .856) / 1000, ((this.floor - this.top) * .98) / 640) * .79;
+    }
     this.c = fit(canvas, w, h);
     this.p = tones[s.season];
-    this.sites = board(s).map((_, i) => this.map(point(i)));
+    this.sites = board(s).map((_, i) => this.map(siteAt(s, i)));
+    if (s.layout) this.paths = this.sites.map((site, i) => {
+      // Follow the closest established house or workshop, regardless of slot.
+      let dist = 331 * this.scale, parent = -1;
+      for (let j = 0; j < i; j++) {
+        const earlier = board(s)[j];
+        if (!earlier || wild(earlier.kind) || ['pine','wall','garden'].includes(earlier.kind)) continue;
+        const r = this.sites[j], d = Math.hypot(site.x - r.x, site.y - r.y);
+        if (d < dist) { parent = j; dist = d; }
+      }
+      return parent;
+    });
     const plate = surface(w, h, Math.min(this.c.canvas.width / w, 1.7));
     this.surface = plate.canvas;
     this.render(plate, s);
@@ -171,7 +187,7 @@ export class Meadow {
       ]);
     }
     for (const [i, t] of sites.entries()) {
-      if (board(s)[i] || i % 3 !== 1) continue;
+      if ((s.layout && i >= 24) || board(s)[i] || i % 3 !== 1) continue;
       c.save();
       c.translate(t.x, t.y);
       c.scale(u, u);
@@ -258,8 +274,9 @@ export class Meadow {
       if (!p || wild(p.kind) || p.build > 0 || p.kind === 'garden' || p.kind === 'pine') continue;
       const q = this.sites[i];
       // A worn spur grows with each new homestead.
-      const n = this.sites[i > 5 ? i - 6 : i + 6];
-      if (i >= 6 && cells[i - 6]) {
+      const parent = s.layout ? this.paths[i] : i - 6;
+      if (parent >= 0 && cells[parent]) {
+        const n = this.sites[parent];
         stroke(c, s.season === 3 ? '#acc5c978' : '#d99c50aa', u * 11, [q.x, q.y, n.x, n.y]);
         stroke(c, s.season === 3 ? '#e1f5ff94' : '#edd8a48a', u * 7, [q.x, q.y, n.x, n.y]);
       }

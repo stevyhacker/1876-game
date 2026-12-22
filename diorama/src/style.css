@@ -1,0 +1,959 @@
+.diorama body {
+  background: #0a131c;
+}
+.diorama .grain {
+  pointer-events: none;
+}
+.diorama .d-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.diorama.accelerated #cover .panorama,
+.diorama.accelerated #cover .wind,
+.diorama.accelerated #cover .portrait {
+  display: none;
+}
+.diorama.pc .p-tint {
+  background:
+    linear-gradient(0deg, #06101fbb, transparent 22%),
+    linear-gradient(90deg, #07111ef5, #0c1523c9 30%, #0b142400 61%);
+}
+.diorama.pc .p-imprint {
+  color: #ffe6ae;
+  filter: drop-shadow(0 0.2em 0.4em #070911);
+}
+.diorama .p-imprint svg {
+  fill: currentColor;
+}
+.diorama .p-year::before,
+.diorama .p-year::after {
+  background: linear-gradient(90deg, transparent, #e1b66f);
+}
+.diorama .p-year em {
+  color: #e58e43;
+}
+.diorama .p-year {
+  color: #e8b36b;
+}
+.diorama .p-launch {
+  bottom: 12vh;
+}
+.diorama .p-deck {
+  border-color: #cda16059;
+}
+.diorama .p-emblem {
+  color: #e8b36b;
+}
+
+.diorama.pc #app .grain {
+  display: none;
+}
+
+.diorama.pc .p-launch:has(.practice) {
+  bottom: 8vh;
+  gap: 0.75vh;
+}
+.diorama.pc .p-launch .practice {
+  font: 650 min(1.13vw, 2.1vh)/1 var(--sans);
+  color: #ffda92;
+  padding: 0.4em 0.85em;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 6px #000;
+}
+.diorama.pc .p-launch .practice:hover {
+  color: white;
+}
+.diorama .practice .icon {
+  width: 1em;
+  height: 1em;
+}
+.diorama.pc #j-field[data-practice] #j-brief small::after {
+  content: '  ·  VJEŽBA';
+  color: #ffe485;
+}
+.diorama.pc:lang(en) #j-field[data-practice] #j-brief small::after {
+  content: '  ·  PRACTICE';
+}
+
+.d-gpu {
+  height: 100%;
+  width: 100%;
+  display: grid;
+  place-items: safe center;
+  overflow-y: auto;
+  text-align: center;
+  min-height: 100dvh;
+  font-family: var(--sans);
+  background: radial-gradient(ellipse at 63% 15%, #314450, #0a1220 67%);
+  color: #fff4da;
+}
+.d-gpu > div {
+  max-width: 34em;
+  padding: clamp(.75rem,4vh,1.72em);
+}
+.d-gpu h1 {
+  line-height: 1.08;
+  font: 700 clamp(1.46rem, min(6vw, 6vh), 2.75rem)/1.12 var(--serif);
+  margin: 0.62em 0;
+}
+.d-gpu small {
+  color: #f8bd63;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.d-gpu p {
+  font: 500 1.15em/1.5 var(--sans);
+  color: #e2dad0;
+}
+.diorama .d-gpu button {
+  margin: 0.5em;
+  padding: 0.8em 1.6em;
+  font: 700 1.08rem/1.1 var(--sans);
+  border: 1px solid #ac865b;
+  border-radius: 0.35em;
+  background: #263740;
+  color: #fff4da;
+  cursor: pointer;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.diorama .d-gpu button:focus-visible {
+  outline: 2px solid #ffcf7c;
+  outline-offset: 3px;
+}
+.diorama .d-gpu #classic {
+  background: #a92e1d;
+}
+
+#j-world {
+  touch-action: none;
+}
+.d-stick,
+.d-next {
+  position: absolute;
+  border-radius: 50%;
+  box-shadow:
+    0 2px 8px #08162070,
+    inset 0 0 0 2px #07142177;
+}
+.d-stick {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin: -42px;
+  pointer-events: none;
+  color: #ffd472;
+  border: 1.5px solid;
+  background: #07172366;
+}
+.d-stick.second {
+  color: #9de2fd;
+}
+.d-stick i {
+  display: block;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  border: 2px solid;
+  background: #f3ce7440;
+}
+.d-next {
+  left: calc(11.6em + 16px);
+  bottom: 1.35em;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #e8b866;
+  background: #11212bec;
+  color: #ffdd9b;
+  display: grid;
+  place-items: center;
+}
+.d-next svg {
+  width: 25px;
+  height: 25px;
+}
+.diorama .p-imprint,
+.diorama .p-launch {
+  user-select: none;
+}
+@media (max-height: 540px), (max-width: 959px) {
+  html.pc.diorama {
+    --base: clamp(10.6px, min(1.73vw, 3.08vh), 15px);
+  }
+  .diorama.pc .p-utils {
+    top: max(env(safe-area-inset-top), 2vh);
+    right: max(2vw, env(safe-area-inset-right));
+  }
+  .diorama.pc .p-deck button {
+    font-size: max(10.5px, min(1.5vw, 2.72vh));
+    gap: 0.24em;
+    padding: 0.45em 0.8em;
+  }
+  .diorama.pc .p-launch .practice {
+    font-size: max(10.5px, 2.5vh);
+    min-height: 2.6em;
+  }
+  .diorama.pc .p-launch:has(.practice) {
+    bottom: 6.8vh;
+    gap: 0;
+  }
+  .diorama.pc .p-imprint {
+    top: 4.5vh;
+  }
+  .diorama.pc .p-homefoot {
+    bottom: 1vh;
+  }
+  .diorama.pc .p-homefoot small {
+    font-size: 10px;
+  }
+  .diorama #j-hud {
+    font-size: clamp(9px, min(1.3vw, 2.63vh), 12px);
+    --gap: 0.85em;
+  }
+  .diorama #j-hud .j-player {
+    width: 20em;
+    left: max(var(--gap), env(safe-area-inset-left));
+  }
+  .diorama #j-hud #j-brief {
+    font-size: 1.06em;
+  }
+  .diorama #j-hud #j-time {
+    display: none;
+  }
+  .diorama #j-hud #j-radar {
+    width: 9em;
+    left: max(var(--gap), env(safe-area-inset-left));
+  }
+  .diorama #j-hud #j-radar kbd {
+    display: none;
+  }
+  .diorama .d-next {
+    left: calc(max(10em, env(safe-area-inset-left) + 8.5em));
+    bottom: 1.02em;
+  }
+  .diorama #j-hud.duo ~ .d-next {
+    display: none;
+  }
+  .diorama #j-hud .j-skills {
+    right: max(var(--gap), env(safe-area-inset-right));
+  }
+  .diorama #j-hud #j-message {
+    max-width: 49vw;
+    font-size: 1.14em;
+  }
+  .diorama #j-hud .j-pause {
+    right: max(var(--gap), env(safe-area-inset-right));
+  }
+  .diorama #j-hud #j-growth {
+    width: 33vw;
+  }
+}
+@media (pointer: coarse) {
+  .diorama.pc .p-tool {
+    min-height: 33px;
+    min-width: 33px;
+  }
+  .diorama #j-hud .j-ability {
+    min-height: 48px;
+    min-width: 48px;
+  }
+  .diorama #j-hud .j-ability kbd {
+    display: none;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  html.pc.diorama {
+    --base: clamp(12px, 3.16vw, 17px);
+  }
+  .diorama.pc .p-tint {
+    background: linear-gradient(
+      180deg,
+      #071123f4,
+      #09172acc 20%,
+      transparent 43%,
+      transparent 56%,
+      #081426da 77%,
+      #091421
+    );
+  }
+  .diorama.pc .p-utils {
+    top: max(1.6vh, env(safe-area-inset-top));
+  }
+  .diorama.pc .p-utils .p-text {
+    font-size: 0.94em;
+  }
+  .diorama.pc .p-imprint {
+    width: min(78vw, 36vh);
+    left: 50%;
+    transform: translateX(-50%);
+    top: max(7vh, env(safe-area-inset-top));
+  }
+  .diorama.pc .p-imprint h1 {
+    margin-top: 0.62vh;
+  }
+  .diorama.pc .p-emblem {
+    height: 5vh;
+    width: 7.4vh;
+  }
+  .diorama.pc .p-year {
+    margin-top: 1vh;
+    font-size: min(3.8vw, 1.64vh);
+  }
+  .diorama.pc .p-trial {
+    margin-top: 1.2vh;
+    font-size: 1.35vh;
+  }
+  .diorama.pc .p-launch,
+  .diorama.pc .p-launch:has(.practice) {
+    left: 50%;
+    bottom: max(7.4vh, env(safe-area-inset-bottom));
+    width: 98%;
+    max-width: 98%;
+    gap: 0.33vh;
+  }
+  .diorama.pc .p-launch .primary {
+    font-size: min(5.2vw, 2.33vh);
+    width: min(78vw, 34vh);
+  }
+  .diorama.pc .p-deck button {
+    font-size: min(3.26vw, 1.66vh);
+    padding: 0.3em 0.69em;
+  }
+  .diorama.pc .p-launch .practice {
+    font-size: min(3.81vw, 1.79vh);
+    min-height: 2.56em;
+    white-space: nowrap;
+  }
+  .diorama.pc .p-homefoot {
+    bottom: max(1vh, env(safe-area-inset-bottom));
+  }
+  .diorama.pc .p-homefoot small {
+    font-size: max(10px, 1.28vh);
+  }
+  .diorama.pc .j-joined {
+    bottom: 25vh;
+    left: 1vw;
+  }
+  .diorama .j-board,
+  .diorama.trial .j-board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(22vh, 30vh) minmax(21vh, 1fr) auto;
+    font-size: 1em;
+    padding: max(1.34vh, env(safe-area-inset-top)) 2.2vw max(1.26vh, env(safe-area-inset-bottom));
+    gap: 1.24vh;
+    overflow: auto;
+  }
+  .diorama.trial .j-board {
+    grid-template-rows: auto minmax(24vh, 33vh) minmax(23vh, 1fr) auto;
+  }
+  .diorama .j-header {
+    gap: 0.57em;
+    padding-bottom: 1vh;
+  }
+  .diorama .j-header > strong {
+    font-size: 1.44em;
+  }
+  .diorama .j-header .j-cameos > span:last-child:not(.hero-face) {
+    display: none;
+  }
+  .diorama .j-header .p-btn.j-parade {
+    padding: 0.3em;
+    border: none;
+  }
+  .diorama .j-books,
+  .diorama .j-bottom {
+    display: grid;
+    gap: 0.43em;
+    grid-template-columns: 1fr 1fr;
+  }
+  .diorama .j-books button,
+  .diorama .j-bottom button {
+    padding: 0.36em 0.42em;
+    min-height: 2.86em;
+  }
+  .diorama .j-bottom {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .diorama .j-bottom .p-tool {
+    width: 100%;
+    border-radius: 5px;
+  }
+  .diorama .j-pin {
+    font-size: min(2.6vw, 1.81vh);
+  }
+  .diorama .j-pin > span {
+    width: 2.66em;
+    height: 2.66em;
+  }
+  .diorama .j-pin b {
+    padding-inline: 0.34em;
+  }
+  .diorama .j-summary {
+    gap: 1.08vh;
+    padding: 1.43vh 4.4vw;
+  }
+  .diorama .j-summary h2 {
+    font-size: 1.62em;
+  }
+  .diorama .j-summary p {
+    font-size: 1.1em;
+  }
+  .diorama .j-trophies {
+    padding-top: 1vh;
+    gap: 0.33vh;
+  }
+  .diorama #j-hud {
+    font-size: clamp(10.5px, 2.66vw, 14px);
+    --gap: max(1em, env(safe-area-inset-top));
+  }
+  .diorama #j-hud #j-time {
+    display: none;
+  }
+  .diorama #j-hud #j-brief {
+    top: calc(var(--gap) + 5.65em);
+    left: 50%;
+    max-width: 88vw;
+    min-width: 13em;
+  }
+  .diorama #j-hud #j-score {
+    right: 0.86em;
+    top: calc(var(--gap) + 2.7em);
+  }
+  .diorama #j-hud .j-player {
+    width: 21em;
+    left: 1em;
+  }
+  .diorama #j-hud .j-pause {
+    right: 1em;
+  }
+  .diorama #j-hud #j-growth {
+    bottom: max(1em, env(safe-area-inset-bottom));
+    width: 67vw;
+  }
+  .diorama #j-hud #j-growth .j-meter {
+    width: 32vw;
+  }
+  .diorama #j-hud #j-radar,
+  .diorama #j-hud .j-skills,
+  .diorama .d-next {
+    bottom: calc(max(1em, env(safe-area-inset-bottom)) + 3.24em);
+  }
+  .diorama #j-hud .j-skills {
+    right: 0.81em;
+  }
+  .diorama #j-hud #j-radar {
+    left: 0.81em;
+  }
+  .diorama #j-hud.duo .j-player2 {
+    bottom: 10em;
+  }
+  .diorama #j-hud.duo .j-skills1 {
+    bottom: 10em;
+  }
+  .diorama #j-hud #j-message {
+    font-size: 1.1em;
+    max-width: 89vw;
+    width: max-content;
+    bottom: 12em;
+  }
+  .diorama #j-hud.duo #j-message {
+    bottom: 15.73em;
+  }
+  .diorama .j-tabs,
+  .diorama .j-bar {
+    flex-wrap: wrap;
+  }
+  .diorama .j-talents,
+  .diorama .j-scout {
+    display: flex;
+    flex-direction: column;
+  }
+  .diorama .j-gain h2,
+  .diorama .j-recap h2 {
+    font-size: 2.04em;
+  }
+  .diorama .j-gain {
+    padding: 0.2em;
+    width: 89%;
+  }
+  .diorama .j-picks {
+    display: grid;
+    gap: 1em;
+    margin: 1em 0;
+  }
+  .diorama .j-pick {
+    width: 100%;
+    min-height: 0;
+    padding: 1.15em;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.3em 1em;
+    text-align: left;
+  }
+  .diorama .j-pick kbd {
+    display: none;
+  }
+  .diorama .j-pick > :is(.medal, .j-iron) {
+    grid-row: 1/5;
+    width: 3em;
+    max-width: 20vw;
+  }
+  .diorama .j-pick > span,
+  .diorama .j-pick > small {
+    grid-column: 2;
+  }
+}
+
+/* Bronzed fittings and enamel on the battle HUD. The solo desktop layout
+   keeps the middle of the screen clear. Two-player and touch keep distinct
+   bars beside their original hit regions. */
+.diorama.pc #j-hud {
+  --hud: #211b16e3;
+  --goldline: #99754b;
+  --cream: #f7e8ce;
+  --sun: #eac28a;
+}
+.diorama.pc #j-hud .j-sky {
+  background: linear-gradient(#100e0cc4, transparent 16%, transparent 78%, #0a0807cd);
+}
+.diorama.pc #j-hud :is(#j-radar, .j-player, #j-brief, #j-time, #j-score, .j-ability, .j-pause) {
+  color: #f8ebd2;
+  background: linear-gradient(165deg, #281e17ee, #120f0cce);
+  border: 1px solid #ac8955ba;
+  box-shadow:
+    inset 0 0 0 2px #110a05,
+    inset 0 0 0 3px #9b724350,
+    0 2px 8px #0d0804a7;
+}
+.diorama.pc #j-hud #j-radar {
+  background: radial-gradient(ellipse at center, #35281aa1, #1c1812ef);
+}
+.diorama.pc #j-hud .j-ability.ready i {
+  background: linear-gradient(0deg, #71331888, #96663232, transparent);
+}
+.diorama.pc #j-hud .j-skills2 .j-ability.ready i {
+  background: linear-gradient(0deg, #23686f98, #436d8d41, transparent);
+}
+.diorama.pc #j-hud .j-ability:is(:hover, :focus-visible) {
+  border-color: #ffde98;
+  box-shadow: inset 0 0 0.8em #bc7a1382;
+}
+.diorama.pc #j-hud kbd {
+  background: #120d08b3;
+  border-color: #b59862bd;
+  color: #f5dfbc;
+}
+.diorama.pc #j-hud #j-message {
+  background: linear-gradient(90deg, transparent, #100c07e6 18%, #100c07d6 82%, transparent);
+  border-radius: 0;
+  box-shadow: none;
+  color: #fae9ce;
+  text-shadow: 0 0.1em 0.21em #000;
+}
+@media (min-width: 930px) and (min-height: 501px) and (min-aspect-ratio: 5/4) and (pointer: fine) {
+  .diorama.pc #j-hud:not(.duo) {
+    font-size: clamp(13px, min(1.082vw, 1.94vh), 26px);
+  }
+  .diorama.pc #j-hud:not(.duo) #j-radar {
+    width: 9.84em;
+    opacity: 0.86;
+    bottom: 1.31em;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-radar:hover {
+    opacity: 1;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-brief {
+    top: 0.42em;
+    background: linear-gradient(90deg, transparent, #160e0863 23%, #160e0863 77%, transparent);
+    border: none;
+    text-shadow:
+      0 2px 3px #000,
+      0 0.05em 0.51em #120a04;
+    box-shadow: none;
+    padding-inline: 2em;
+    border-radius: 0;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-brief b {
+    letter-spacing: 0.023em;
+    font-weight: 600;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-brief::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #be8b45 22%, #efd6a0 50%, #be8b45 78%, transparent);
+  }
+  .diorama.pc #j-hud:not(.duo) #j-brief i {
+    height: 2px;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-brief small {
+    letter-spacing: 0.143em;
+    font-weight: 600;
+  }
+  .diorama.pc #j-hud:not(.duo) :is(#j-time, #j-score) {
+    background: #15100c8a;
+    border-color: #bc9d667a;
+    text-shadow: 0 1px 3px black;
+    border-radius: 0.29em;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-player {
+    top: auto;
+    bottom: 1.64em;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36.64em;
+    height: 4.87em;
+    padding: 0;
+    position: absolute;
+    background: linear-gradient(#191410, #292016 51%, #150f0a);
+    border-radius: 1.96em;
+    box-shadow:
+      0 0 0 0.13em #17120d,
+      inset 0 0 0 0.137em #1a1006,
+      inset 0 0 0 0.208em #705436,
+      0 0 1.3em #000e;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-vitals,
+  .diorama.pc #j-hud:not(.duo) .j-id {
+    display: contents;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-player .j-meter {
+    position: absolute;
+    margin: 0;
+    width: 5.12em;
+    height: 5.12em;
+    top: 50%;
+    left: -0.58em;
+    transform: translateY(-50%) rotate(-90deg);
+    border-radius: 50%;
+    background: #2b1110;
+    border: 2px solid #100d09;
+    box-shadow:
+      0 0 0 1px #b49668,
+      0 0 0 0.19em #412f1e,
+      0 0 0 0.24em #886b44,
+      0 0 0 0.29em #24170d,
+      0 0.15em 0.79em #000f;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-player .j-meter i {
+    background: linear-gradient(90deg, #850f0b, #c92314 72%, #ed4c2a);
+  }
+  .diorama.pc #j-hud:not(.duo) .j-player .j-energy {
+    left: auto;
+    right: -0.58em;
+    background: #111b28;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-player .j-energy i {
+    background: linear-gradient(90deg, #124279, #2067af 79%, #53a2db);
+  }
+  .diorama.pc #j-hud:not(.duo) .j-player .j-meter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+      radial-gradient(ellipse at 76% 39%, #fffbdfb0, transparent 21%),
+      radial-gradient(at 66% 34%, #fdf3e927, transparent 52%, #0a0805ad 86%),
+      radial-gradient(ellipse at center, transparent 53%, #1b0b07b8 71%, #e1b973);
+  }
+  .diorama.pc #j-hud:not(.duo) .j-life,
+  .diorama.pc #j-hud:not(.duo) .j-energy::after {
+    position: absolute;
+    display: grid;
+    place-content: center;
+    inset: 0;
+    z-index: 2;
+    font: 700 0.895em/1 var(--serif);
+    color: #fff1cd;
+    text-shadow:
+      0 0.14em 0.087em black,
+      0 0 0.36em #000;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-energy::after {
+    content: attr(data-power);
+    transform: rotate(90deg);
+    font-size: 1.1em;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-life {
+    right: auto;
+    left: -0.58em;
+    width: 5.55em;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-id b {
+    position: absolute;
+    top: 3.94em;
+    left: 5.82em;
+    width: 3.62em;
+    text-align: center;
+    font: 600 0.889em/1 var(--serif);
+    color: #eed4ac;
+  }
+  .diorama.pc #j-hud:not(.duo) .hero-face {
+    position: absolute;
+    left: 5.16em;
+    top: 0.396em;
+    width: 2.91em;
+    height: 2.91em;
+    border: 1px solid #927146;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-kit {
+    position: absolute;
+    display: none;
+    left: 8.76em;
+    top: 0.46em;
+    padding-inline: 0.093em;
+    border: 1px solid #9570458f;
+    background: #17100980;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-kit i {
+    height: 0.117em;
+    bottom: 0.05em;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-kit .j-iron {
+    width: 3.8em;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-skills {
+    flex-direction: row;
+    bottom: 2.03em;
+    left: calc(50% - 9.79em);
+    right: auto;
+    gap: 0.39em;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-ability {
+    border-radius: 0.11em;
+    width: 4.2em;
+    height: 3.97em;
+    border-color: #957045a3;
+    box-shadow: none;
+    justify-content: center;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-ability.ready {
+    border-color: #d2a65c96;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-ability strong {
+    color: #ebe0c9;
+    font-size: 0.726em;
+    font-weight: 600;
+    letter-spacing: 0.027em;
+  }
+  .diorama.pc #j-hud:not(.duo) .j-ability kbd {
+    font-size: 0.83em;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-growth {
+    bottom: 0.21em;
+    padding: 0.17em;
+    background: transparent;
+    width: 28em;
+    box-shadow: none;
+    gap: 0.52em;
+    font-size: 0.814em;
+    text-shadow: 0 1px 2px #000;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-growth .j-meter {
+    height: 0.34em;
+    width: 16.5em;
+    background: #372a20;
+  }
+  .diorama.pc #j-hud:not(.duo) #j-growth .j-meter i {
+    background: linear-gradient(#ffe09c, #a86d31);
+  }
+  .diorama.pc #j-hud:not(.duo) #j-message {
+    bottom: 7.86em;
+    font-weight: 560;
+  }
+}
+
+/* Continue the brass bezel of the field HUD into choice and result screens. */
+.diorama.pc #j-curtain {
+  background: radial-gradient(ellipse at 50% 42%, #1e120d4d, #130e0ae3);
+}
+.diorama.pc :is(.j-recap, .j-pick) {
+  border-radius: 0.36em;
+  background: radial-gradient(ellipse at 50% 0%, #564332, #332317 47%, #1d1611 90%);
+  border-color: #cda260;
+  box-shadow:
+    inset 0 0 0 0.16em #170f0a,
+    inset 0 0 0 0.22em #c39b545f,
+    inset 0 0 2.4em #1a100d,
+    0 0.47em 1em #0d0b0acd;
+  color: #ffeed0;
+}
+.diorama.pc .j-pick strong {
+  color: #ffde99;
+  text-shadow: 0 0.12em 0.18em #120c08;
+}
+.diorama.pc .j-pick kbd {
+  background: #140e09;
+  border-color: #eac5899c;
+  box-shadow: 0 0 0.87em #100a0691;
+  color: #ffe8b0;
+}
+.diorama.pc .j-pick:is(:hover, :focus-visible) {
+  background: radial-gradient(ellipse at top, #745238, #352415 61%, #1b110c);
+  filter: brightness(1.05);
+  border-color: #ffe69e;
+}
+.diorama.pc .j-gain h2,
+.diorama.pc .j-recap h2 {
+  text-shadow: 0 0.083em 0.1em #080403;
+  letter-spacing: -0.019em;
+}
+
+/* A short stamina gauge directly above the five deliberate actions. */
+.diorama.pc .j-ability b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.diorama.pc .j-ability .j-iron {
+  width: 2.44em;
+  height: 1.64em;
+}
+.diorama.pc #j-hud .j-ability.spent b {
+  opacity: 0.38;
+}
+.diorama.pc #j-hud .j-ability.sweet {
+  border-color: #ffdb80;
+  box-shadow:
+    inset 0 0 0.92em #ffb71ba3,
+    0 0 0.51em #ff900650;
+}
+.diorama.pc #j-hud .j-ability.sweet i {
+  background: linear-gradient(0deg, #915320bf, #75432180, transparent);
+}
+.j-stamina {
+  position: absolute;
+  bottom: calc(100% + 0.29em);
+  left: 0.34em;
+  right: 0.34em;
+  height: 0.36em;
+  box-shadow:
+    0 0 0 1px #83653b,
+    0 0 0 0.18em #1e1710,
+    0 0.08em 0.33em #000a;
+  background: #1c1813;
+  border-radius: 2em;
+  overflow: hidden;
+}
+.j-stamina i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(#d4e58d, #7ca868 60%, #477052);
+}
+.j-stamina.low i {
+  background: #ef6c3a;
+}
+@media (min-width: 930px) and (min-height: 501px) and (min-aspect-ratio: 5/4) and (pointer: fine) {
+  .diorama.pc #j-hud:not(.duo) .j-stamina {
+    bottom: calc(100% + 0.33em);
+  }
+}
+@media (max-width: 929px), (max-height: 500px), (pointer: coarse), (max-aspect-ratio: 5/4) {
+  .diorama.pc #j-hud .j-skills {
+    gap: 0.29em;
+  }
+  .diorama.pc #j-hud .j-ability {
+    width: 4.02em;
+    height: 3.96em;
+    padding: 0.27em 0.22em;
+    justify-content: center;
+  }
+  .diorama.pc #j-hud .j-ability strong {
+    font-size: 0.73em;
+  }
+  .diorama.pc #j-hud #j-growth {
+    bottom: 1em;
+  }
+}
+@media (max-width: 1000px), (max-height: 500px) {
+  .diorama.pc #j-hud .j-ability {
+    width: 4.1em;
+    min-width: 42px;
+  }
+  .diorama.pc #j-hud #j-growth {
+    bottom: 0.29em;
+    min-width: 16em;
+    max-width: 44vw;
+  }
+  .diorama.pc #j-hud #j-message {
+    bottom: 7.38em;
+    max-width: 77vw;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .diorama.pc #j-hud #j-radar {
+    width: 7em;
+  }
+  .diorama.pc #j-hud .j-ability {
+    min-width: min(12.5vw, 50px);
+    max-width: 13vw;
+  }
+  .diorama.pc #j-hud .j-skills {
+    gap: 0.19em;
+  }
+  .diorama.pc #j-hud #j-growth {
+    max-width: 90vw;
+    bottom: max(1em, env(safe-area-inset-bottom));
+  }
+  .diorama.pc #j-hud #j-message {
+    bottom: 11.28em;
+  }
+  .diorama.pc #j-hud.duo #j-message {
+    bottom: 16.3em;
+  }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .diorama.pc #j-hud #j-growth {
+    width: 26vw;
+    min-width: 12em;
+    left: 41%;
+    font-size: 1.03em;
+  }
+  .diorama.pc #j-hud #j-message {
+    max-width: 46vw;
+    font-size: 1em;
+    bottom: 6.88em;
+  }
+}
+@media (max-width: 1350px) {
+  .diorama.pc #j-hud.duo #j-growth {
+    left: var(--gap);
+    transform: none;
+  }
+  .diorama.pc #j-hud.duo #j-radar {
+    bottom: 4.6em;
+  }
+}
+
+.diorama.pc .j-lesson {
+  text-align: center;
+  font-weight: 600;
+  color: #f9cf8b;
+  margin: 0.46em 0;
+  line-height: 1.36;
+}
+
+.diorama.pc #j-hud .j-ability.danger {
+  border-color: #ffdea7;
+  box-shadow:
+    0 0 0 2px #efaa4b,
+    0 0 1.1em #ff8b35b3;
+  color: #fff7d6;
+}
+.diorama.pc #j-hud .j-ability.danger i {
+  background: linear-gradient(0deg, #9d3916, #af6420);
+}
+.diorama.pc #j-hud .j-ability.danger kbd {
+  color: #44230c;
+  background: #ffe78a;
+}

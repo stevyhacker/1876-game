@@ -1,0 +1,729 @@
+@import '../../src/style.css';
+@import '../core/desk.css';
+@import '../core/frontpage.css';
+@import './books.css';
+.pc.katun {
+  --glow: #ffcf70;
+  --sage: #b5e49d;
+  --mat: #193038;
+  --honey: #ffdf9d;
+}
+.katun #k-home,
+.katun #k-game {
+  position: absolute;
+  inset: 0;
+  color: var(--cream);
+  font: 540 1rem/1.34 var(--sans);
+}
+.katun #app:not([data-page='home']) .grain {
+  opacity: 0.12;
+}
+.katun .good {
+  display: inline-block;
+  width: 1.42em;
+  height: 1.42em;
+  flex: none;
+  vertical-align: middle;
+}
+.katun .kin-face {
+  flex: none;
+  width: 3.45em;
+  height: 3.45em;
+  filter: drop-shadow(0 2px 0 #06211e);
+}
+.katun .k-book :is(h2, h3),
+.katun #k-game :is(h2, h3),
+.katun .k-estates h3 {
+  font: 770 1.47em/1.08 var(--serif);
+  letter-spacing: -0.028em;
+  color: var(--cream);
+}
+.katun #k-game h2 {
+  font-size: 1.69em;
+}
+#k-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(251px, 21.5vw, 516px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #152c32;
+  text-align: left;
+}
+.k-top,
+.k-dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.65em 1.1em;
+  background: linear-gradient(155deg, #29494d, #162c34);
+  z-index: 1;
+}
+.k-top {
+  grid-column: 1/-1;
+  border-bottom: 1px solid #e5b261c9;
+  box-shadow:
+    0 4px 0 #0919187a,
+    0 6px 24px #0d1f2661;
+}
+.k-town {
+  padding: 0 1em 0 0;
+  border-right: 1px solid var(--rule);
+  line-height: 1.04;
+  min-width: 10em;
+}
+.k-town b {
+  display: block;
+  font: 750 1.37em/1.12 var(--serif);
+  letter-spacing: -0.02em;
+}
+.k-town small {
+  color: #f7c879;
+  font-size: 0.87em;
+}
+.k-stock,
+.k-stock button,
+.k-speeds {
+  display: flex;
+  align-items: center;
+}
+.k-stock {
+  flex: 1;
+  justify-content: center;
+  gap: 0.15em;
+}
+.k-stock button {
+  gap: 0.44em;
+  padding: 0.4em 0.85em;
+  border-radius: 6px;
+  line-height: 1;
+  font-size: 1.12em;
+  font-variant-numeric: tabular-nums;
+}
+.k-stock button:hover {
+  background: #fbe4a417;
+}
+.k-stock button small {
+  margin-left: -0.3em;
+  color: var(--faint);
+  font-size: 0.78em;
+}
+.k-stock .good {
+  height: 1.6em;
+  width: 1.6em;
+}
+.k-speeds {
+  gap: 0.26em;
+}
+.pc .k-speeds button.p-btn {
+  min-width: 2.75em;
+  padding: 0.4em 0.55em;
+}
+.k-speeds .p-btn.chosen {
+  color: var(--honey);
+}
+.k-speeds .p-btn[data-pc='clock'].chosen {
+  background: #a2371c;
+}
+.k-view {
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  background: #72853f;
+  grid-column: 1;
+  grid-row: 2;
+}
+.k-plane,
+.k-fields,
+#k-world,
+.k-bursts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.k-plane {
+  transform-origin: top left;
+  touch-action: none;
+}
+.k-plane.moving,
+.k-plane.moving * {
+  cursor: grabbing !important;
+}
+.k-bursts {
+  pointer-events: none;
+}
+.k-plot {
+  position: absolute;
+  transform: translate(-50%, -69%);
+  display: block;
+  outline-offset: 0;
+  border-radius: 38%;
+  cursor: pointer;
+}
+.pc .k-plot:active {
+  transform: translate(-50%, -69%);
+}
+.k-plot > span {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.22em;
+  font-size: clamp(10px, 0.88vw, 18px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(#3d573a, #143631);
+  border: 1px solid #ffe6a7;
+  border-radius: 100px;
+  box-shadow:
+    0 2px #142823,
+    0 4px 9px #1c190e72;
+}
+.k-plot > span::after {
+  position: absolute;
+  content: '';
+  width: 0;
+  height: 0;
+  bottom: -0.48em;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 0.3em solid transparent;
+  border-top-color: #163022;
+  border-bottom: 0;
+}
+.k-plot.waiting > span {
+  filter: saturate(0.4);
+  opacity: 0.7;
+}
+.k-plot.waiting small {
+  padding: 0 0.18em;
+  font-weight: 750;
+}
+.k-plot.ripe > span {
+  color: #fff6ce;
+  background: #b8371b;
+}
+.k-plot:hover > span {
+  background: #bd4c1f;
+  filter: brightness(1.14);
+}
+.k-view.placing .k-plot,
+.quiet .k-plot {
+  pointer-events: none;
+}
+.k-view.placing .k-fields {
+  cursor: crosshair;
+}
+.k-zoom,
+.k-cue {
+  display: flex;
+  position: absolute;
+  background: #14292ded;
+  border: 1px solid #dcaa58;
+  box-shadow: 0 3px 4px #0a171b6b;
+  gap: 0.29em;
+  padding: 0.3em;
+  align-items: center;
+  border-radius: 5px;
+}
+.k-zoom {
+  left: 1em;
+  bottom: 0.8em;
+  font-size: 0.86em;
+}
+.pc .k-zoom button.p-btn {
+  padding: 0.32em 0.6em;
+  min-width: 2.25em;
+}
+.k-cue {
+  top: 1.22em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.52em 1em;
+  gap: 0.7em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.k-cue b {
+  color: var(--glow);
+}
+.k-bursts > span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.27em;
+  animation: k-pop 1.3s ease-out both;
+  color: #ffffbc;
+  background: #19332dd9;
+  padding: 0.15em 0.5em;
+  border: 1px solid var(--glow);
+  border-radius: 2em;
+  text-shadow: 0 1px 1px #372715;
+  font-weight: 800;
+}
+@keyframes k-pop {
+  0% {
+    opacity: 0.1;
+    transform: translate(-50%, -80%) scale(0.68);
+  }
+  20%,
+  74% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -296%);
+  }
+}
+.k-side {
+  position: relative;
+  grid-column: 2;
+  grid-row: 2/4;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 3px double #d8a459a8;
+  background: linear-gradient(135deg, #274547, #132f36 65%, #11222a);
+  box-shadow:
+    -3px 0 0 #1e301f89,
+    -11px 0 17px #10282245;
+}
+.k-sky,
+.k-footer {
+  display: flex;
+  flex-direction: column;
+  padding: 0.88em 1em;
+  gap: 0.69em;
+  background: #04101741;
+}
+.k-sky {
+  border-bottom: 1px solid var(--rule);
+}
+.k-weather {
+  display: flex;
+  align-items: center;
+  gap: 0.85em;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.k-weather .icon:first-child {
+  width: 2.15em;
+  height: 2.15em;
+  color: #ffcd79;
+}
+.k-weather .icon:last-child {
+  margin-left: auto;
+  color: var(--glow);
+  font-size: 0.63em;
+}
+.k-weather strong,
+.k-weather small {
+  display: block;
+}
+.k-weather small {
+  color: var(--faint);
+  font-size: 0.84em;
+}
+.k-weather:hover {
+  color: var(--gold);
+}
+.pc .k-warning.p-btn {
+  padding: 0.36em 0.5em;
+  min-height: 2.3em;
+  line-height: 1.12;
+  background: #80341d;
+  color: #ffe59e;
+}
+.k-contents {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.02em;
+  padding: 1.18em 1.07em;
+  overflow: auto;
+  min-height: 0;
+}
+.k-contents > * {
+  flex: none;
+}
+.k-caption,
+.k-season,
+.k-chieftain,
+.k-tally {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.k-caption {
+  justify-content: space-between;
+}
+.k-caption .p-tool {
+  font-size: 0.78em;
+}
+.k-season .p-kicker {
+  letter-spacing: 0.12em;
+}
+.k-season .good {
+  width: 2.5em;
+  height: 2.5em;
+  filter: drop-shadow(0 2px 0 #061b1b);
+}
+.k-season h2 {
+  margin-top: 0.1em;
+}
+.k-story {
+  font: 540 0.99em/1.43 var(--serif);
+  color: #e3cfa7;
+}
+.k-goals,
+.k-recipes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.52em;
+}
+.pc .p-btn.k-goal,
+.pc .k-recipe.p-btn {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 0.54em 0.66em;
+  gap: 0.68em;
+  font-size: 0.95em;
+  min-height: 3.15em;
+  line-height: 1.15;
+}
+.k-goal i {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  font: 800 0.98em var(--serif);
+  color: #302015;
+  width: 1.61em;
+  height: 1.61em;
+  border-radius: 50%;
+  background: linear-gradient(#fee6a7, #d59846);
+  border: 1px solid #ffc967;
+  flex: none;
+  box-shadow: 0 2px #893913;
+}
+.k-goal > .icon {
+  margin-left: auto;
+  color: #efbe79;
+  width: 0.85em !important;
+}
+.k-goal.complete i {
+  background: none;
+  color: #a6cf8f;
+  box-shadow: none;
+  border-color: #81be80;
+}
+.pc .p-btn.k-goal.complete {
+  background: #24473c;
+  border-color: #91bb756b;
+  color: #bae9ae;
+}
+.k-chieftain {
+  justify-content: space-between;
+  gap: 0.15em;
+  margin-top: auto;
+}
+.k-chieftain small {
+  font-weight: 500;
+  color: #dec899;
+  display: block;
+  font-size: 0.83em;
+}
+.k-chieftain .p-btn.p-text {
+  padding: 0.22em 0;
+  text-align: left;
+  gap: 0.65em;
+  line-height: 1.2;
+}
+.pc .p-btn.k-letter {
+  position: relative;
+  padding: 0.3em;
+  width: 2.45em;
+  height: 2.45em;
+  min-height: 0;
+  flex: none;
+}
+.k-letter em {
+  position: absolute;
+  right: -0.19em;
+  top: -0.14em;
+  width: 0.75em;
+  height: 0.75em;
+  background: #d1411b;
+  border-radius: 50%;
+  border: 1px solid #fecc74;
+}
+.k-footer {
+  border-top: 1px solid var(--rule);
+  padding-bottom: 1.19em;
+}
+.k-tally {
+  font-size: 0.915em;
+  color: var(--faint);
+}
+.k-tally b,
+.k-tally span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  color: #ffd680;
+}
+.k-tally span {
+  margin-left: auto;
+  color: #ffedc4;
+}
+.k-tally .icon {
+  width: 1.09em;
+  height: 1.09em;
+}
+.k-footer button {
+  width: 100%;
+}
+.k-dock {
+  grid-column: 1;
+  grid-row: 3;
+  padding: 0.48em 0.55em;
+  gap: 0;
+  justify-content: space-evenly;
+  border-top: 2px solid #d4a359;
+  box-shadow: 0 -5px 12px #0e211f48;
+}
+.pc .k-dock .p-btn {
+  font-size: 0.9em;
+  flex: 1;
+  gap: 0.42em;
+  white-space: nowrap;
+  padding: 0.6em 0.42em;
+}
+.pc .k-dock button + button {
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+}
+.pc .k-dock .p-btn.chosen {
+  background: #d7934228;
+  border-color: #f3c07588;
+  box-shadow: inset 0 -3px #e3a44d;
+  color: #ffde8d;
+}
+.k-dock .icon {
+  color: #ffc974;
+}
+.k-dock .p-btn:last-child {
+  flex: 0.43;
+}
+#k-game.quiet {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+#k-game.quiet .k-view {
+  grid-row: 1;
+}
+.quiet :is(.k-top, .k-side, .k-dock, .k-zoom, .k-fields, .k-cue) {
+  display: none;
+}
+.k-bill,
+.k-bill > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.k-bill {
+  gap: 0.82em;
+  color: var(--honey);
+}
+.k-bill > span.lacks {
+  color: #ff9672;
+}
+.k-bill .good {
+  width: 1.24em;
+  height: 1.24em;
+}
+.k-buildlist,
+.k-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.43em;
+}
+.pc .k-unit.p-btn {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.24em;
+  width: 100%;
+  font-size: 0.85em;
+  padding: 0.3em 0.16em 0.52em;
+  line-height: 1.12;
+}
+.k-unit canvas {
+  height: max(3.24em, 6vh);
+  width: auto;
+}
+.k-sample {
+  display: grid;
+  justify-items: center;
+  gap: 0.3em;
+}
+.k-sample canvas {
+  height: min(15vh, 8em);
+  width: auto;
+}
+.k-sample > .good {
+  height: 4em;
+  width: 4em;
+}
+.k-split,
+.k-queue {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.k-split button {
+  flex: 1;
+}
+.k-queue {
+  min-height: 2.6em;
+}
+.pc .k-queue button.p-btn {
+  font-size: 0.81em;
+  gap: 0.36em;
+  padding: 0.22em 0.44em;
+}
+.pc .k-recipe.p-btn span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+}
+.pc .k-recipe.p-btn span .k-bill,
+.pc .k-recipe.p-btn .k-bill span {
+  flex-direction: row;
+  font-size: 0.94em;
+}
+.pc .k-recipe.p-btn > .good {
+  width: 2.16em;
+  height: 2.16em;
+}
+.k-recipe small {
+  color: var(--glow);
+  margin-left: auto;
+}
+.k-changing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.4em;
+  color: var(--cream);
+  background: #0d272eae;
+  z-index: 3;
+  pointer-events: none;
+  animation: k-cross 1.92s both;
+}
+.k-changing h2 {
+  font-size: 3.8rem !important;
+  text-shadow: 1px 3px 3px #182418;
+}
+@keyframes k-cross {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 1280px), (max-height: 780px) {
+  .katun #k-game {
+    font-size: clamp(14px, 1.11vw, 15px);
+  }
+  .k-top {
+    gap: 0.73em;
+    padding: 0.53em 0.88em;
+  }
+  .k-stock button {
+    font-size: 1.03em;
+    padding: 0.41em 0.68em;
+  }
+  .k-town {
+    min-width: 8.5em;
+  }
+  .k-sky,
+  .k-footer {
+    padding: 0.68em 0.92em;
+  }
+  .k-footer {
+    padding-bottom: 1em;
+  }
+  .k-contents {
+    padding: 0.93em;
+    gap: 0.84em;
+  }
+  .k-goals {
+    gap: 0.4em;
+  }
+  .pc .k-goal.p-btn {
+    min-height: 2.81em;
+  }
+  .pc .k-dock .p-btn {
+    font-size: 0.94em;
+    padding: 0.56em 0.5em;
+  }
+  .k-dock button:not(:last-child) kbd {
+    display: none;
+  }
+  .k-chieftain .kin-face {
+    width: 2.8em;
+    height: 2.8em;
+  }
+}
+@media (max-width: 1100px), (max-height: 650px) {
+  .k-stock button {
+    padding: 0.33em;
+  }
+  .k-top {
+    gap: 0.5em;
+  }
+  .pc .k-dock .p-btn {
+    font-size: 0.89em;
+    gap: 0.32em;
+  }
+  .k-contents {
+    gap: 0.7em;
+    padding: 0.77em;
+  }
+  .k-dock button:not(:last-child) .icon {
+    display: none;
+  }
+  .k-speeds .p-btn {
+    font-size: 0.82em;
+  }
+  .k-goals .k-goal.p-btn {
+    min-height: 2.6em;
+  }
+  .k-story {
+    font-size: 0.94em;
+  }
+  .k-chieftain {
+    margin-top: 0.1em;
+  }
+  .k-tally {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 2/1) {
+  .katun #k-game {
+    font-size: clamp(14px, 2vh, 22px);
+  }
+}

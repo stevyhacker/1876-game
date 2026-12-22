@@ -1,0 +1,228 @@
+import { add, books, captions, chapters, roman } from '../../mobile/junak/chronicle.ts';
+export { books, captions, chapters, roman };
+
+// A fourth, fictional campaign on the salt road. Routes are drawn in ground
+// coordinates. The third stop for a summit encounter is always the last stand.
+books.push(['Put soli', 'The Salt Road']);
+roman.push('XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV');
+
+add({
+  place: 'Njeguši',
+  title: ['Kameni prag', 'The stone door'],
+  mission: 'letters',
+  weather: 'mist',
+  story: [
+    'Na kamenim stepenicama leže tri poruke trgovca solju. U njima su skice skrivenih prolaza. Donesi ih na prevoj.',
+    'Three notes lie on the old stone steps. A salt merchant drew the hidden passes on them. Carry them to the ridge.',
+  ],
+  intensity: 5,
+  par: 36,
+  tone: 2,
+  night: 0.28,
+  start: [-710, -290],
+  stops: [-527, 345, 49, -209, 628, 157],
+  exit: [278, -447],
+  seal: [-234, -401],
+  gifts: ['circle', 'wind', 'cheer', 'reach', 'trail'],
+  ways: [
+    [-966, -295, -710, -290, -509, -90, -527, 345, -181, 132, 49, -209, 412, -87, 628, 157, 954, 182],
+    [-710, -290, -234, -401, 49, -209, 278, -447, 719, -541],
+    [-527, 345, -247, 428, 262, 356, 628, 157, 476, -238, 278, -447],
+  ],
+  terrain: {
+    tower: [171, -533, 380, -517],
+    camp: [-441, 452, 739, 205],
+    hut: [-684, -142, -554, -263, 188, -78],
+    fire: [-152, -296, 452, 111],
+    ruin: [-329, -70, 213, 200, -725, 271],
+    rock: [-581, 130, -315, 230, 31, 110, 379, -281, 579, -372, -409, -486],
+    pine: [
+      -711, 84, -804, 376, -112, 309, 434, 452, 664, 327, 807, -154, 746, -337, -22, -448, 700, 468, -641,
+      463,
+    ],
+  },
+});
+add({
+  place: 'Krstac',
+  title: ['Nestala smjena', 'Missing watch'],
+  mission: 'scouts',
+  weather: 'wind',
+  story: [
+    'Na Krscu je straža ostala odsječena. Oslobodi izviđače i povedi ih do staze kojom će proći karavan.',
+    'The watch at Krstac was cut off. Free the scouts and take them to the head of the convoy trail.',
+  ],
+  intensity: 5,
+  par: 70,
+  tone: 1,
+  night: 0.06,
+  start: [53, -455],
+  stops: [-605, -17, 662, -86, 61, 366],
+  exit: [-653, 406],
+  seal: [633, 394],
+  gifts: ['thunder', 'heart', 'circle', 'cheer', 'force'],
+  ways: [
+    [-902, -272, -605, -17, -365, -241, 53, -455, 314, -316, 662, -86, 953, 84],
+    [-605, -17, 50, 87, 662, -86],
+    [53, -455, 50, 87, 61, 366, -253, 281, -653, 406, -975, 537],
+    [61, 366, 633, 394, 662, -86],
+  ],
+  terrain: {
+    camp: [-618, -161, 762, 16, 178, 464],
+    tower: [-711, 275],
+    fire: [-461, 13, 534, -201, 209, 299],
+    rock: [-421, -376, -128, -197, -308, 190, 260, -92, 442, 135, -147, 414, 665, -321],
+    pine: [-731, -373, -764, 105, -77, 506, 356, 470, 773, 291, 491, -399, -181, -454, 823, -229],
+    hut: [328, 125, -318, 380],
+    ruin: [-127, 151, 84, -198, 516, 241],
+  },
+});
+add({
+  place: 'Lovćen',
+  title: ['Svjetla pod vrhom', 'Lights below the peak'],
+  mission: 'fires',
+  weather: 'rain',
+  story: [
+    'Na planini je svaka krivina ista. Tri ognja, od podnožja do vrha, pokazaće ljudima put kroz oblake.',
+    'Every turn looks the same in this weather. Light the fires from the foothills to the summit to guide the convoy through the clouds.',
+  ],
+  intensity: 6,
+  par: 55,
+  tone: 0,
+  night: 0.66,
+  start: [718, 370],
+  stops: [449, 163, -543, 86, 37, -417],
+  exit: [37, -417],
+  seal: [-624, -330],
+  gifts: ['trail', 'hawk', 'thunder', 'pull', 'force'],
+  ways: [
+    [941, 411, 718, 370, 449, 163, 161, -36, -211, 258, -543, 86, -964, 421],
+    [-543, 86, -217, -171, 37, -417, 407, -102, 449, 163],
+    [449, 163, 96, 389, -211, 258],
+    [-543, 86, -624, -330, -106, -516, 37, -417],
+  ],
+  terrain: {
+    camp: [579, 147, 171, -489, -679, 175],
+    rock: [543, -194, -21, -81, -367, 348, 280, 342, -358, -291, 306, -402, -173, 436],
+    pine: [
+      -818, 407, -769, 3, -673, -169, -415, -435, -87, -306, -156, 72, 616, -366, 757, -50, 808, -215, -71,
+      488,
+    ],
+    ruin: [-331, 59, 245, -217],
+    tower: [770, 129, -413, -84],
+    post: [-544, 244, 437, 301, -109, -424],
+  },
+});
+add({
+  place: 'Ivanova korita',
+  title: ['Posljednja vreća', 'The last sack'],
+  mission: 'caravan',
+  weather: 'wind',
+  story: [
+    'Ostala su samo jedna kola. Prati ih kraj izvora, preko čistine i dalje na istok. Uspori na okuci.',
+    'Only one cart is left. Walk it past the spring, across the clearing and east. Slow down at the bend.',
+  ],
+  intensity: 5,
+  par: 82,
+  tone: 1,
+  night: 0.17,
+  start: [-693, 249],
+  stops: [-729, 183, -493, 133, -305, -188, -66, -104, 172, 121, 390, 63, 514, -99, 753, -147],
+  exit: [753, -147],
+  seal: [119, -303],
+  gifts: ['thunder', 'circle', 'force', 'cheer', 'hawk'],
+  ways: [
+    [
+      -965, 333, -729, 183, -493, 133, -305, -188, -66, -104, 172, 121, 390, 63, 514, -99, 753, -147, 968,
+      -263,
+    ],
+    [-305, -188, 119, -303, 514, -99],
+    [-493, 133, -331, 322, 124, 388, 390, 63],
+  ],
+  terrain: {
+    tower: [807, -276, 811, -3],
+    camp: [-449, 308, 433, -249],
+    hut: [-640, 8, -581, -126, 292, 321, 486, 224],
+    rock: [-272, 85, -81, 200, 328, -413, -501, -329, 681, 168],
+    pine: [
+      -795, -239, -813, 357, -479, 444, -100, 433, 530, 385, 771, 405, 691, -393, 387, -99, -85, -430, 30,
+      -478, -277, -416,
+    ],
+    ruin: [-209, 462, 85, -96, -379, -71],
+    fire: [-503, -434, 302, 461],
+  },
+});
+add({
+  place: 'Dubovik',
+  title: ['Četiri puta', 'Four roads'],
+  mission: 'defend',
+  weather: 'clear',
+  story: [
+    'Sol je sklonjena u podrum. Drži raskrsnicu dok mještani ne izvedu konje na drugu stranu brda.',
+    'The salt is in the cellar. Hold the crossroads until the villagers get their horses over the hill.',
+  ],
+  intensity: 6,
+  par: 92,
+  tone: 2,
+  night: 0.36,
+  start: [-17, 125],
+  stops: [-591, -359, 659, -156, -164, 459, 193, -442],
+  exit: [-12, 3],
+  seal: [-361, -59],
+  gifts: ['cheer', 'heart', 'hawk', 'force', 'thunder', 'circle'],
+  ways: [
+    [-949, -440, -591, -359, -361, -59, -12, 3, 324, -141, 659, -156, 974, -254],
+    [300, -653, 193, -442, -12, 3, -164, 459, -260, 661],
+    [-712, 431, -361, -59, -310, -367, 193, -442],
+    [324, -141, 457, 147, 585, 465],
+  ],
+  terrain: {
+    tower: [-201, -249, 272, 233],
+    camp: [689, -282, -661, -483],
+    fire: [-482, 404, 539, -361],
+    hut: [395, -327, 517, 67, 435, 338, -396, 277, -450, 139],
+    rock: [-700, -131, 29, -331, -305, 71, 681, 211, 23, 427],
+    pine: [
+      -687, 162, -813, -325, -332, -493, -319, 456, 201, 392, 637, 329, 812, 55, 724, -411, 331, -506, 501,
+      -45,
+    ],
+    ruin: [-595, 260, -126, 291, 160, -206],
+  },
+});
+add({
+  place: 'Cetinje',
+  title: ['Povratak', 'Homecoming'],
+  mission: 'summit',
+  weather: 'clear',
+  story: [
+    'Pred tobom su posljednja dva tabora. Kad utihnu bubnjevi, podigni barjak na prevoju da selo zna da je put opet otvoren.',
+    'Two camps remain. When the drums fall silent, raise the flag on the ridge so the village knows the road is open again.',
+  ],
+  intensity: 6,
+  par: 115,
+  tone: 1,
+  night: 0.12,
+  start: [-65, 463],
+  stops: [-561, 36, 577, -29, -14, -419],
+  exit: [-14, -419],
+  seal: [365, 287],
+  gifts: ['thunder', 'hawk', 'cheer', 'tempo', 'heart', 'force', 'circle'],
+  ways: [
+    [-112, 658, -65, 463, -340, 197, -561, 36, -890, -30, -970, -44],
+    [-561, 36, -344, -264, -14, -419, 289, -255, 577, -29, 830, 125, 968, 124],
+    [-65, 463, 365, 287, 577, -29],
+    [-65, 463, 61, 173, -136, -111, -14, -419],
+    [-561, 36, 70, 29, 577, -29],
+  ],
+  terrain: {
+    tower: [-141, -514, 109, -519, 711, 361],
+    camp: [-675, -94, 723, -132],
+    fire: [-708, 135, 516, -172, 21, -270],
+    hut: [-624, 391, -487, 308, 161, 456, 243, 412],
+    ruin: [241, 149, -334, -93, 170, -192],
+    rock: [-138, 193, 402, 53, -522, -306, 525, -390, -322, 448],
+    pine: [
+      -791, 327, -821, -241, -439, -488, -278, -392, -254, 79, 367, -432, 366, -178, 796, 41, 653, 260, 469,
+      434, 19, 343,
+    ],
+  },
+});

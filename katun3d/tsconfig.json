@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["src", "../pc/core/types.d.ts", "../src/imports.d.ts"]
+}

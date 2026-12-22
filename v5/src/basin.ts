@@ -13,6 +13,7 @@ import { edge, terrain, type Run, type Point, type Stone } from './field.ts';
 const left = 1700,
   top = 663,
   height = 2150;
+export const floorOrigin = { x: left, y: top } as const;
 function paintField(c: Pen, run: Run, level?: Chapter) {
   const p = palettes[level?.tone ?? 0],
     r = random(11425 + (run.quest?.id ?? -1) * 617);
@@ -185,6 +186,11 @@ export class Basin extends Camera {
       c.drawImage(this.ridge, -w * (0.14 + this.x * 0.00013), cut - h * 0.299, w * 1.28, h * 0.49);
       if (!low) flock(c, mod(t * 14 + w * 0.21, w + 75), cut - 37, 0.48, t, ink);
     }
+    this.land(cut);
+    this.fringe(t, cut);
+  }
+  protected land(cut: number) {
+    const { c, w, h } = this;
     // Sample horizontal bands of a single painted ground texture. Project at
     // mid-height and overlap by one pixel to avoid cracks under subpixel pan.
     const strip = Math.max(7, Math.round(h / 92));
@@ -195,6 +201,12 @@ export class Basin extends Camera {
         r = this.pick(w, v + strip * 0.5);
       c.drawImage(this.floor, l.x + left, Math.max(a.y + top, 0), r.x - l.x, b.y - a.y, 0, v, w, strip + 1);
     }
+  }
+  still(_stone: Stone, draw: (c: Pen) => void) {
+    draw(this.c);
+  }
+  protected fringe(t: number, cut: number) {
+    const { c, w, h, colors: p } = this;
     for (let i = -7; i <= 7; i++) {
       const rnd = random(i * 3246 + 21);
       for (const a of [-1, 1]) {
@@ -213,29 +225,40 @@ export class Basin extends Camera {
         c.save();
         c.translate(q.x, q.y);
         c.scale(q.s, q.s);
-        if (i === 0 || i === -4 || i === 5) {
-          house(c, 'tower', 0, -2, 1.08);
-          fence(c, -45, 2, 77, 0, 7, true);
-        } else if (i % 3 === 1 || i === -1 || i === -6) {
-          house(c, i % 2 ? 'home' : 'hut', 0, 0, 0.87);
-          smoke(c, 13, -84, 1, t + i);
-          tent(c, -74, 12, 0.89);
-        } else {
-          boulders(c, 12, -11, 67, p, rnd);
-          for (let j = 0; j < 3; j++) tree(c, rnd() * 122 - 56, 9, 42 + rnd() * 93, p, rnd, j % 2 === 0);
-        }
+        settlement(c, p, i, rnd, t);
         c.restore();
       }
   }
 }
-export function scenery(b: Basin, q: Stone, t: number, hero: Point) {
+
+// Desktop projects the same distant buildings and woods from cached drawings.
+// Passing no time leaves the smoke for the live animation pass.
+export function settlement(c: Pen, p: Basin['colors'], i: number, rnd: () => number, t?: number) {
+  if (i === 0 || i === -4 || i === 5) {
+    house(c, 'tower', 0, -2, 1.08);
+    fence(c, -45, 2, 77, 0, 7, true);
+  } else if (i % 3 === 1 || i === -1 || i === -6) {
+    house(c, i % 2 ? 'home' : 'hut', 0, 0, 0.87);
+    if (t !== undefined) smoke(c, 13, -84, 1, t + i);
+    tent(c, -74, 12, 0.89);
+    return true;
+  } else {
+    boulders(c, 12, -11, 67, p, rnd);
+    for (let j = 0; j < 3; j++) tree(c, rnd() * 122 - 56, 9, 42 + rnd() * 93, p, rnd, j % 2 === 0);
+  }
+  return false;
+}
+function behind(q: Stone, hero: Point) {
+  return hero.y < q.y && q.y - hero.y < 170 && Math.abs(hero.x - q.x) < 65;
+}
+export function scenery(b: Basin, q: Stone, t: number, hero: Point, partner?: Point) {
   const { c, colors: p } = b,
     { x, y, s } = b.locate(q);
   if (x < -100 * s || x > b.w + 100 * s || y < 0 || y > b.h + 170 * s) return;
   c.save();
   c.translate(x, y);
   c.scale(s, s);
-  if (hero.y < q.y && q.y - hero.y < 170 && Math.abs(hero.x - q.x) < 65) c.globalAlpha = 0.42;
+  if (behind(q, hero) || (partner && behind(q, partner))) c.globalAlpha = 0.42;
   if (q.kind === 'tower') {
     house(c, 'keep', 0, 0, 1.23);
     stroke(c, ink, 3, [-7, -119, -7, -178]);
@@ -244,20 +267,22 @@ export function scenery(b: Basin, q: Stone, t: number, hero: Point) {
     if (q.kind === 'hut') {
       house(c, 'home', 0, 0, 1.18);
       smoke(c, 14, -123, 1.28, t + q.x);
-      fence(c, -93, 9, 58, -5, 7, true);
+      b.still(q, (g) => fence(g, -93, 9, 58, -5, 7, true));
     } else {
       house(c, 'camp', 0, 0, 1.15);
     }
-  } else if (q.kind === 'rock') boulders(c, 0, 5, q.r * 2.13, p, random(q.x));
-  else if (q.kind === 'pine') pine(c, 0, 4, 168, '#1b352f', random(q.y), '#637436');
+  } else if (q.kind === 'rock') b.still(q, (g) => boulders(g, 0, 5, q.r * 2.13, p, random(q.x)));
+  else if (q.kind === 'pine') b.still(q, (g) => pine(g, 0, 4, 168, '#1b352f', random(q.y), '#637436'));
   else if (q.kind === 'post') {
     stroke(c, ink, 4, [-4, 0, -3, -133]);
     stroke(c, '#bd6f35', 1.8, [-5, 0, -4, -133]);
     banner(c, -3, -130, 83, 54, t * 1.22);
     crag(c, -13, 3, 27, 21, p.rock, random(q.x));
   } else if (q.kind === 'ruin') {
-    for (let j = 3; j >= 0; j--) fence(c, -29 + j * 3, -j * 8, 57 - j * 8, -11, 5, true);
-    crag(c, -33, 3, 27, 16, p.rock, random(q.y));
+    b.still(q, (g) => {
+      for (let j = 3; j >= 0; j--) fence(g, -29 + j * 3, -j * 8, 57 - j * 8, -11, 5, true);
+      crag(g, -33, 3, 27, 16, p.rock, random(q.y));
+    });
   } else {
     halo(c, 0, -9, 76, '#ffa91ebb');
     for (let i = 0; i < 6; i++) {
