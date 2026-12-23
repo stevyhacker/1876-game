@@ -1,5 +1,6 @@
 import path from 'node:path';
 import metadata from '../package.json' with { type: 'json' };
+import dioramaMetadata from '../../diorama/package.json' with { type: 'json' };
 import { fileURLToPath } from 'node:url';
 export const pc = fileURLToPath(new URL('../', import.meta.url));
 export const root = path.dirname(pc.slice(0, -1));
@@ -30,6 +31,7 @@ export function dioramaEdition(sku) {
   if (base.game === 'katun') throw Error('Katun 3D uses its own build.');
   return {
     ...base,
+    version: dioramaMetadata.version,
     sku: base.game + '-3d' + (base.demo ? '-demo' : ''),
     title:
       (base.game === 'junak' ? 'Posljednji junak 3D' : 'Odbrana 3D') +
@@ -38,8 +40,8 @@ export function dioramaEdition(sku) {
     exe: games[base.game].exe + '3D' + (base.demo ? 'Demo' : ''),
   };
 }
-export function settings(sku) {
-  const { game, demo, version } = edition(sku);
+export function settings(sku, resolveEdition = edition) {
+  const { game, demo, version } = resolveEdition(sku);
   return {
     absWorkingDir: root,
     bundle: true,

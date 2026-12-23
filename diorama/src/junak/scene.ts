@@ -3,7 +3,7 @@ import { world } from '../world/stage.ts';
 import { Ink, ink, gold, aqua, danger, path } from '../world/ink.ts';
 import { heading, Samples } from '../world/motion.ts';
 import { figure } from '../world/figures.ts';
-import { onBeat, imminent } from '../../../pc/junak/duel.ts';
+import { onBeat, imminent, guarding, parriedAt } from '../../../pc/junak/duel.ts';
 import { type Hearths } from '../world/forge.ts';
 import { dist2, type Point } from '../../../v5/src/field.ts';
 import { bossKind } from '../../../mobile/junak/adventure.ts';
@@ -27,14 +27,63 @@ export class Stage {
   private scale = 0;
   private offsetY = 0;
   private samples = new Samples();
-  private windup = new WeakMap<Raider, number>();
+  private windup = new WeakMap<Raider, { contact: number; angle: number }>();
+  private guards = new Map<Gunner, { angle: number; range: number; time: number }>();
   fraction = 1;
-  recovery(m: Raider) {
-    if (m.wind > 0) this.windup.set(m, this.clock + m.wind + (1 - this.fraction) * quantum);
-    const since = this.clock - (this.windup.get(m) ?? -Infinity);
-    return m.wind <= 0 && m.charge <= 0 && m.cooldown >= 0.74 && since >= -quantum && since < 0.25
-      ? clamp(1 - since / 0.25)
-      : 0;
+  // Sample available space before contact. Defeated opponents may
+  // disappear on the damage tick, so Footwork holds the last measurement.
+  reach(origin: Point, angle: number) {
+    const dx = Math.cos(angle),
+      dz = Math.sin(angle);
+    let range = 46;
+    for (const m of this.game.enemies) {
+      if (m.hp <= 0 || dist2(m, origin) >= range * range) continue;
+      const q = this.at(m),
+        d = Math.sqrt(dist2(q, origin));
+      if ((q.x - origin.x) * dx + (q.y - origin.y) * dz > d * 0.7) range = Math.min(range, d);
+    }
+    return range;
+  }
+  guard(p: Gunner) {
+    return this.guards.get(p);
+  }
+
+  // Foot soldiers strike by distance. Keep their shoulders on the same
+  // defender as crowd() during wind-up, then commit to that line. A charge
+  // instead follows its original, dodgeable path.
+  melee(m: Raider, blocked: boolean) {
+    const s = this.game;
+    let swing = this.windup.get(m);
+    let range: number | undefined;
+    let checked = blocked;
+    if (m.wind > 0 || blocked) {
+      const p = s.ally?.hp && (!s.hp || dist2(m, s.ally.hero) < dist2(m, s.hero)) ? s.ally : s;
+      const contact = s.now + m.wind;
+      if (!swing || (!blocked && Math.abs(swing.contact - contact) > quantum)) {
+        swing = { contact, angle: m.angle };
+        this.windup.set(m, swing);
+      }
+      if (p.hp && dist2(m, p.hero) < 74 ** 2) {
+        const target = this.at(p.hero),
+          source = this.at(m);
+        if (!blocked) swing.angle = Math.atan2(target.y - source.y, target.x - source.x);
+        const angle = swing.angle + Math.PI;
+        const distance = Math.sqrt(dist2(source, target));
+        range = distance / sizeOf(m);
+        if (blocked || (imminent(m, p) && guarding(p, angle) && (p.duel?.guard ?? 0) > m.wind)) {
+          checked = true;
+          const first = this.guards.get(p);
+          if ((!blocked || s.now - parriedAt(m) < 0.044) && (!first || first.time > swing.contact))
+            this.guards.set(p, { angle, range: distance, time: swing.contact });
+        }
+      }
+    }
+    const since = this.clock - (swing?.contact ?? -Infinity);
+    const follow =
+      m.wind <= 0 && m.charge <= 0 && m.cooldown >= 0.74 && since >= -quantum && since < 0.25
+        ? clamp(1 - since / 0.25)
+        : 0;
+    return { follow, checked, range, angle: swing?.angle ?? m.angle };
   }
   clock = 0;
   beforeStep(s: Party) {
@@ -73,6 +122,7 @@ export class Stage {
     return who ? { x: who.x, y: who.y } : this.v.pick(x, y);
   }
   begin(s: Party, dt: number, low: boolean) {
+    this.guards.clear();
     this.samples.fraction = clamp(this.fraction);
     this.clock = Math.max(0, s.now - (1 - this.samples.fraction) * quantum);
     const v = this.v,
@@ -153,26 +203,27 @@ function champion(stage: Stage, p: Gunner, low: boolean, aim: Aim) {
   const du = p.duel;
   const cutting = du?.swing === 'cut' && (du.animation > 0 || du.link > 0);
   const blocking = !!du?.guard;
+  const guard = blocking ? stage.guard(p) : undefined;
   const gun = blocking || cutting ? 0 : p.weapon;
   const delay = (1 - stage.fraction) * quantum;
-  const active = du && du.animation > 0;
+  // Contact counts down on the input tick. The animation timer doesn't
+  // decrement until the following tick, so compensate before interpolating.
   const fire = gun
     ? clamp(p.recoil / 0.22)
-    : active && du?.span
-      ? clamp((du.animation + delay) / du.span)
+    : du
+      ? du.animation && du.span
+        ? clamp((du.animation - quantum + delay) / du.span)
+        : 0
       : clamp(p.swing / 0.26);
-  const desired =
-    p.dash > 0
-      ? bearing(p.dashAngle)
-      : du && (du.guard || du.animation)
-        ? bearing(du.angle)
-        : fire > 0
-          ? bearing(gun ? p.lastAim : p.direction)
-          : aim.look !== undefined
-            ? bearing(aim.look)
-            : moving
-              ? stride
-              : heading(p.hero, first ? -0.52 : 0.48);
+  // Keep the shoulders on the last cut between linked blows. A new
+  // aimed input always takes priority over this short recovery.
+  let desired = moving ? stride : heading(p.hero, first ? -0.52 : 0.48);
+  if (p.dash > 0) desired = bearing(p.dashAngle);
+  else if (du && (du.guard || du.animation)) desired = bearing(guard?.angle ?? du.angle);
+  else if (fire > 0) desired = bearing(gun ? p.lastAim : p.direction);
+  else if (aim.look !== undefined) desired = bearing(aim.look);
+  else if (cutting && du.beat === 1 && du.link > 0.28) desired = bearing(du.angle);
+  const range = !gun && du?.contact ? stage.reach(h, du.angle) : guard?.range;
   const tone = first ? gold : aqua;
   const s = 1.09;
   v.guard(x, y + 34, z, first ? 0 : 1);
@@ -194,6 +245,7 @@ function champion(stage: Stage, p: Gunner, low: boolean, aim: Aim) {
     gun,
     attack: fire,
     guard: blocking,
+    range,
     across: !!du && du.beats === 1 && du.link > 0.112,
     beat: du?.swing === 'weapon' ? 3 : du?.beat,
     contact: du?.beat === 3 || du?.swing === 'weapon' ? 0.184 / 0.46 : 0.117 / 0.34,
@@ -301,9 +353,17 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
   // A recovery exists only if this fighter actually wound up. New
   // arrivals also start with a cooldown, but must not slash at thin air.
   const recovery = (chief ? 1.83 : 2.8) - m.cooldown - delay;
-  const follow = charging ? (recovery >= -quantum ? clamp(1 - recovery / 0.27) : 0) : stage.recovery(m);
-  const blade =
-    m.wind > 0
+  const elapsed = stage.clock - parriedAt(m);
+  const blocked = elapsed >= -quantum && elapsed < 0.26;
+  const melee = charging ? undefined : stage.melee(m, blocked);
+  const attackAngle = melee?.angle ?? m.angle;
+  const follow = melee ? melee.follow : recovery >= -quantum ? clamp(1 - recovery / 0.27) : 0;
+  // A parry stops the edge at contact. Retract along the incoming arc
+  // while the attacker recoils, including when a charge was interrupted.
+  const bounce = clamp(elapsed / 0.26);
+  const blade = blocked
+    ? 0.39 + 0.61 * bounce * (1.45 - 0.45 * bounce)
+    : m.wind > 0
       ? 1 - 0.61 * clamp(1 - (m.wind + delay) / wind)
       : m.charge > 0
         ? 0.39
@@ -312,7 +372,7 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
           : 0;
   if (m.wind > 0) {
     if (chief || fast) b.aimed(m, chief ? 227 : 159, danger + 'cd', '#b617183f', m.angle, 0.31);
-    else b.aimed(m, m.r + 41, danger, '#b2241b24', m.angle, 2.4);
+    else b.aimed(m, m.r + 41, danger, '#b2241b24', attackAngle, 2.4);
   }
   if (m.prepare) {
     const a = m.direction!,
@@ -329,7 +389,7 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
     z,
     key: m,
     clock: stage.clock,
-    yaw: follow || m.wind > 0 || m.charge > 0 ? bearing(m.angle) : facing,
+    yaw: blocked || follow || m.wind > 0 || m.charge > 0 ? bearing(attackAngle) : facing,
     size,
     pace: clamp(speed / 123),
     travel: m.travel,
@@ -344,6 +404,10 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
     contact: 0.61,
     beat: charging ? 4 : m.id % 2 ? 1 : 2,
     charging: m.charge > 0,
+    deflected: blocked,
+    checked: blocked || melee?.checked,
+    range: melee?.range,
+    lean: blocked ? -0.29 * Math.sin(Math.PI * bounce) : 0,
     stagger: clamp(m.hit / 0.16),
     low,
   });

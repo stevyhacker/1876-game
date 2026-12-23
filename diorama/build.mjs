@@ -17,7 +17,7 @@ const licences =
 for (const id of ids.length ? ids : products) {
   if (!products.includes(id)) throw Error('Unknown 3D edition ' + id);
   const info = dioramaEdition(id);
-  const shared = settings(id);
+  const shared = settings(id, dioramaEdition);
   const game = info.game;
   const target = join(dir, 'dist', id);
   // Resolve presentation modules and input adapters for the new camera. The desktop builds keep their own painters.

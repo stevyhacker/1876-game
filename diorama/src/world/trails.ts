@@ -8,6 +8,7 @@ import {
   Vector3,
   type Matrix4,
 } from 'three';
+import { sabreTip } from './sabre.ts';
 import { clamp, lerp } from '../../../src/math.ts';
 
 type Edge = { t: number; tip: Vector3; grip: Vector3; energy: number };
@@ -72,7 +73,7 @@ export class Trails {
     while (path.length && (now - path[0].t >= life || path[0].t > now)) path.shift();
     const previous = path[path.length - 1];
     if (energy > 0.01 && previous?.t !== now) {
-      const tip = new Vector3(0, 38.4, 4.22).applyMatrix4(mat);
+      const tip = new Vector3(...sabreTip).applyMatrix4(mat);
       if (previous && (now - previous.t > 0.071 || previous.tip.distanceToSquared(tip) > 102 ** 2))
         path.length = 0;
       const grip = new Vector3(0, 5, 0).applyMatrix4(mat);

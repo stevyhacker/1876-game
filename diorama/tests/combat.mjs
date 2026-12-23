@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { newRoster, deploy, step, choice, resumable, quantum } from '../../pc/junak/party.ts';
 import { choosePath, evolve, projectiles } from '../../pc/junak/arms.ts';
-import { deflect, resumeDuel, validDuel, limit } from '../../pc/junak/duel.ts';
+import { deflect, resumeDuel, validDuel, limit, parriedAt } from '../../pc/junak/duel.ts';
 import { chapters } from '../../pc/junak/catalog.ts';
 import { current } from '../../v5/src/mission.ts';
 import { dist2, spawn } from '../../v5/src/field.ts';
@@ -86,6 +86,8 @@ function swing(s, n, at) {
     wait(s, Math.ceil(wind / quantum) + 1);
     assert.equal(s.hp === health, good);
     assert.equal(s.duel.parries, Number(good));
+    assert.equal(Number.isFinite(parriedAt(m)), good, 'only a stopped blade should recoil');
+    if (good) assert.ok(s.now - parriedAt(m) <= quantum * 3);
     if (good) {
       assert.ok(s.duel.counter > 0 && m.stun > 0);
       tick(s, { action: 'cut' });

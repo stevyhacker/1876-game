@@ -1,3 +1,4 @@
+import { sabre } from './sabre.ts';
 // Smaller silhouettes for the battlefield camera. Keep all joint pivots
 // and the uniform colours, dropping sub-pixel laces and rolled fabric.
 import { type Carve, cloth, hide, gilt, hair, metal, skin, wood } from './carve.ts';
@@ -207,9 +208,7 @@ export function cuff(g: Carve, sleeve: number) {
 }
 export function weapon(g: Carve, type: number) {
   if (!type) {
-    g.cone(0, -4.32, 0, 1, 8.43, 0.72, leather, hide, 5);
-    g.rod([0, 3.41, -3.44], [0, 3.51, 3.2], 0.79, brass, gilt, 0.59, 5);
-    g.edge(0, 3.91, 0, 34.7, 1.38, 5.47, 0xd5dde1);
+    sabre(g, true);
   } else {
     const l = type === 1 ? 15.7 : 41;
     g.rod([0, -3.21, -3.2], [0, 1.3, 3.66], 1.14, leather, wood, 1, 5);

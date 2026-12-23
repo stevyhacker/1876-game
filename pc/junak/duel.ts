@@ -39,6 +39,7 @@ export type Duel = {
   attacks: number;
 };
 export const windowLength = 0.213;
+export const parrySpark = 2;
 export const recoverTime = 0.69;
 export const reserve = { cut: 11, guard: 13, weapon: 23, dash: 18 };
 export const limit = (s: Party) => (s.quest ? 2 : 5);
@@ -191,9 +192,14 @@ export function imminent(m: Enemy, p: Gunner) {
   return Math.max(0, m.wind) + travel <= windowLength && (!m.charge || m.charge > travel);
 }
 
+export function guarding(p: Gunner, angle: number) {
+  const d = p.duel;
+  return !!d && d.guard > 0 && p.dash <= 0 && !!p.hp && Math.cos(angle - d.angle) >= 0.12;
+}
+
 function parry(p: Gunner, angle: number) {
   const d = p.duel;
-  if (!d || d.guard <= 0 || p.dash > 0 || !p.hp || Math.cos(angle - d.angle) < 0.12) return false;
+  if (!d || !guarding(p, angle)) return false;
   if (!d.success) {
     d.success = true;
     d.parries++;
@@ -209,15 +215,21 @@ function parry(p: Gunner, angle: number) {
       { x: p.hero.x + Math.cos(angle) * 28, y: p.hero.y + Math.sin(angle) * 28 },
       0.32,
       angle,
-      2,
+      parrySpark,
     );
     p.events.push('seal');
   }
   return true;
 }
+// The renderer needs to distinguish a stopped blade from a miss or
+// an unrelated stun. Keep this transient cue out of saved combat state.
+const deflections = new WeakMap<Enemy, number>();
+export const parriedAt = (m: Enemy) => deflections.get(m) ?? -Infinity;
+
 export function intercept(target: Run, m: Enemy) {
   const a = Math.atan2(m.y - target.hero.y, m.x - target.hero.x);
   if (!parry(target as Gunner, a)) return false;
+  deflections.set(m, target.now);
   m.wind = m.charge = 0;
   m.stun = m.type === 'chief' ? 0.63 : 0.97;
   m.cooldown = 1.05;

@@ -419,25 +419,6 @@ export class Carve {
   rod(a: V, b: V, w: number, c: number, m = wood, top = w, sides = 6) {
     this.at(beamPose(a, b), () => this.cone(0, -0.5, 0, w, 1, top, c, m, sides));
   }
-  // Doubled blades keep a keen reflective edge even at tactical zoom.
-  edge(x: number, y: number, z: number, l: number, w: number, curve: number, c: number) {
-    const rows = 6;
-    for (let i = 0; i < rows; i++) {
-      const a = i / rows,
-        b = (i + 1) / rows;
-      const pt = (t: number, side: number): V => [
-        x + (side === 0 ? 0.8 : 0),
-        y + t * l,
-        z + curve * (t * t - t * 0.23) + side * w * (0.64 + 0.45 * t) * (t === 1 ? 0 : 1),
-      ];
-      for (const f of [-1, 1])
-        this.face(pt(a, f), pt(b, f), pt(b, 0), pt(a, 0), f === -1 ? c : tint(c, 0.73), metal, [
-          0.68,
-          0,
-          0.7 * f,
-        ]);
-    }
-  }
   done() {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(this.vertices, 3));

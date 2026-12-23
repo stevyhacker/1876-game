@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dioramaEdition, edition } from '../../pc/scripts/edition.mjs';
+import metadata from '../package.json' with { type: 'json' };
 import { Carve, pose, random, banner } from '../src/world/carve.ts';
 import { colors, brazier, Hearths, supplyCart, wheel } from '../src/world/forge.ts';
 import { cottage, keep } from '../src/world/masonry.ts';
@@ -35,6 +36,8 @@ for (const game of games)
       const html = await text('index.html');
       const { sha256, sources, ...meta } = info;
       assert.deepEqual(meta, dioramaEdition(id));
+      assert.equal(meta.version, metadata.version);
+      assert.ok(html.includes('v' + metadata.version), 'The displayed 3D version must match its package');
       assert.equal(fingerprint(html), sha256);
       const scripts = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g));
       assert.equal(scripts.length, 1);

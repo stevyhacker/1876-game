@@ -43,11 +43,13 @@ export type Step = {
   stride: number;
   bank: number;
   brace: number;
+  inside: number;
   hurt: number;
   lunge: number;
   drive: number;
   across: number;
   kick: number;
+  strike: ReturnType<typeof fencing>;
 };
 
 // In model units. At steady speed a planted boot slides backwards by exactly
@@ -83,12 +85,18 @@ type Intent = {
   stagger?: number;
   dash?: number;
   attack?: number;
+  range?: number;
+  checked?: boolean;
+  beat?: number;
+  contact?: number;
   gun?: number;
   across?: boolean;
   charging?: boolean;
   low?: boolean;
   player?: boolean;
 };
+
+const atRest = fencing(0, 0.37, 1);
 
 export class Footwork implements Step {
   phase = 0;
@@ -100,12 +108,18 @@ export class Footwork implements Step {
   stride = 0;
   bank = 0;
   brace = 0;
+  inside = 0;
   hurt = 0;
   lunge = 0;
   drive = 0;
   across = 0;
   kick = 0;
+  strike = atRest;
+  private cut = atRest;
+  private lastCut = -Infinity;
   private hold = 0;
+  private check = 0;
+  private pivot = 0;
   private time = -Infinity;
   private x = 0;
   private z = 0;
@@ -115,12 +129,53 @@ export class Footwork implements Step {
     const dx = a.x - this.x,
       dz = a.z - this.z;
     const distance = Math.hypot(dx, dz) / size;
+    const wasSwinging = this.time === this.lastCut;
     const dt = now - this.time;
     const reset = dt > 0.24 || dt < 0 || distance > 133;
     this.time = now;
     this.x = a.x;
     this.z = a.z;
     const pace = a.pace ?? 0;
+    const bind = !!a.checked;
+    const inside =
+      a.range !== undefined
+        ? clamp((46 - a.range) / 20)
+        : !reset && a.attack && wasSwinging
+          ? this.inside
+          : 0;
+    this.inside = reset ? inside : lerp(this.inside, inside, damp(28, dt));
+    if (reset || a.gun) {
+      this.lastCut = -Infinity;
+      this.pivot = 0;
+    }
+    // A block, dodge or hit can cancel the simulation instantly. Keep the
+    // last extension just long enough to fold the arm into its next pose.
+    // Never extend a damage window or draw a cutting trail during a blend.
+    if (!a.gun && a.attack !== undefined && a.attack > 0) {
+      if (reset || !wasSwinging) {
+        this.pivot = reset ? 0 : smooth((Math.abs(difference(this.yaw, a.yaw)) - 0.62) / 1.51);
+      }
+      this.check = reset ? Number(bind) : lerp(this.check, bind ? 1 : 0, damp(bind ? 29 : 16, dt));
+      this.cut = fencing(1 - a.attack, a.contact ?? 0.37, a.beat ?? 1, this.check, this.pivot, this.inside);
+      this.lastCut = now;
+      this.strike = this.cut;
+    } else if (now - this.lastCut < 0.105 && this.cut.power > 0.02) {
+      const w = 1 - smooth((now - this.lastCut) / 0.105);
+      const cut = this.cut;
+      this.strike = {
+        ...cut,
+        power: cut.power * w,
+        tilt: cut.tilt * w,
+        twist: cut.twist * w,
+        roll: cut.roll * w,
+        shift: cut.shift * w,
+        lower: cut.lower * w,
+        trail: 0,
+      };
+    } else {
+      this.check = 0;
+      this.strike = atRest;
+    }
     if (reset) {
       this.yaw = a.yaw;
       this.stride = a.stride ?? a.yaw;
@@ -142,8 +197,8 @@ export class Footwork implements Step {
     const direction = distance > 0.005 ? Math.atan2(dx, dz) : this.stride;
     const rush = a.dash || a.charging;
     const angle = difference(this.yaw, a.yaw);
-    const rate = a.guard || a.attack ? 33 : rush ? 26 : a.player ? 19 : 14;
-    const limit = (a.guard || a.attack ? 32 : rush ? 23 : a.player ? 17 : 12) * dt;
+    const rate = a.guard ? 33 : a.attack ? 35 + 20 * this.pivot : rush ? 26 : a.player ? 19 : 14;
+    const limit = (a.guard ? 21 : a.attack ? 25 + 8 * this.pivot : rush ? 23 : a.player ? 17 : 12) * dt;
     const delta = clamp(angle * damp(rate, dt), -limit, limit);
     this.yaw += delta;
     this.bank = lerp(this.bank, clamp((delta / dt) * 0.064, -1, 1), damp(12, dt));
@@ -188,7 +243,7 @@ export function heading(key: object, initial: number) {
 // Choreography is parameterised by the impact moment of the actual attack.
 // The hips lead, then the shoulder, the hand and finally the cutting edge.
 // Centreline crossing stays on the damage tick at every weapon tempo.
-export function fencing(progress: number, contact: number, beat: number) {
+export function fencing(progress: number, contact: number, beat: number, check = 0, pivot = 0, inside = 0) {
   const t = clamp(progress);
   const c = clamp(contact, 0.2, 0.82);
   const u = t < c ? t / c : 1 + (t - c) / (1 - c);
@@ -196,34 +251,75 @@ export function fencing(progress: number, contact: number, beat: number) {
   const heavy = beat === 3;
   const thrust = beat === 4;
   const sign = reverse ? -1 : 1;
-  const open = smooth(u / (reverse ? 0.745 : 0.653));
-  const close = smooth((u - 1.32) / 0.68);
-  const power = open * (1 - close);
-  // Use a single time scale through impact. Changing the slope of time
-  // just as the weapon touches would introduce a visible hitch.
+  const open = smooth(u / (thrust ? 0.74 : reverse ? 0.795 : 0.69));
+  const close = smooth((u - 1.202) / 0.798);
+  // During a large pivot, bring the point closer to the centre of the
+  // turn and delay extension until the shoulders are coming on target.
+  const power = lerp(open, smooth((u - 0.28) / 0.72), pivot) * (1 - close);
+  // One time scale through impact, including at the faster weapon tempos.
+  // Start the turn at the shoulders. Let the hand lead the edge through
+  // contact and fold back in before bringing the point back on guard.
   const r = (t - c) / Math.min(0.319, c * 0.874, (1 - c) * 0.83);
   const strike = 1 - smooth(Math.abs(r) * 0.856);
   const chest = smooth(0.5 * (r + 1.228));
-  const hand = smooth(0.5 * (r + 1.098));
-  const blade = smooth(0.5 * (r + 1));
-  const lash = (blade - 0.5) * 2;
-  const cross = (hand - 0.5) * 2;
+  const cross = 2 * smooth(0.5 * (r + 1.084)) - 1;
+  const lash = 2 * smooth(0.5 * (r + 1)) - 1;
   const reach = 1 - cross * cross;
-  const twist = sign * (chest - 0.564) * (heavy ? 1.3 : thrust ? 0.74 : 1.08);
-  return {
+  const twist = sign * (chest - 0.564) * (heavy ? 1.05 : thrust ? 0.65 : 0.94);
+  const draw = thrust ? 1 - strike : 0;
+  const follow = smooth((r - 0.08) / 0.92);
+  const load = smooth(-r / 0.96);
+  const cut = {
     power,
     twist: twist * power,
-    tilt: power * ((heavy ? 0.32 : thrust ? 0.28 : 0.195) * strike + (chest - 0.48) * 0.17),
-    roll: sign * power * (0.087 - hand * 0.16),
+    tilt: power * ((heavy ? 0.235 : thrust ? 0.253 : 0.155) * strike + (chest - 0.48) * 0.111),
+    roll: sign * power * (0.071 - cross * 0.078),
     shift: power * (strike * (thrust ? 6.2 : heavy ? 5 : 3.7) + (chest - 0.62) * 2.6),
-    lower: power * (1.75 + (heavy ? 3.39 : 1.34) * strike),
-    x: thrust ? -10.4 + 7.6 * strike : -8.4 + 6.35 * strike + cross * sign * (heavy ? 9.7 : 10.65),
-    y: thrust ? 14.5 + 2.3 * strike : 16 - cross * (reverse ? 5.7 : heavy ? 11.2 : 8.5) + 1.62 * reach,
-    z: thrust ? 5.4 + 17.7 * strike : 8.3 + reach * 13.72,
-    yaw: thrust ? -0.89 * (1 - strike) : sign * lash * (heavy ? 0.881 : 1.075),
+    lower: power * (1.66 + (heavy ? 3.05 : 1.26) * strike),
+    x: thrust ? -2.83 - 6.3 * draw : -6.4 + 1.94 * strike + cross * sign * (heavy ? 6.2 : 7.87),
+    y: thrust
+      ? 16.8 - 7.72 * draw
+      : 18.22 -
+        cross * (reverse ? 4.8 : heavy ? 11.2 : 7.4) +
+        0.97 * reach -
+        2.1 * follow -
+        (reverse ? 6.4 : heavy ? 0 : 2.6) * load,
+    z: thrust ? 22.3 - 9.42 * draw : 14.95 + reach * 6.77 + (reverse ? 0.81 : 0) * follow,
+    // Aim the long axis independently of rolling the cutting edge into
+    // the plane of the stroke. The return cut leads with the opposite roll.
+    yaw: thrust ? -0.201 * draw : sign * lash * (heavy ? 0.58 : reverse ? 0.914 : 1.072),
     pitch: thrust
-      ? 1.47 + 0.52 * (1 - strike)
-      : 1.43 + lash * (heavy ? (lash < 0 ? 1.04 : 0.63) : reverse ? 0.28 : 0.46),
+      ? 1.683 - 0.51 * draw
+      : 1.605 + lash * (heavy ? 1.085 - 0.435 * lash : reverse ? 0.73 - 0.63 * follow : 0.58),
+    edge: thrust ? 0.89 - 0.44 * draw : sign * (heavy ? 0.324 : 1.01 + 0.064 * strike - 0.105 * follow),
+    elbow: thrust
+      ? -1.57
+      : reverse
+        ? 2.05 - 1.04 * load + 0.24 * follow
+        : heavy
+          ? -2.18 + 0.78 * load
+          : -1.92 + 1.03 * load + 0.12 * follow,
     trail: smooth((r + 1.03) / 0.77) * (1 - smooth((r - 0.27) / 0.62)),
   };
+  // At point-blank range draw the elbow back. The edge can still bite
+  // without the hilt and the fist travelling through the opponent.
+  const short = inside * strike;
+  cut.shift *= 1 - 0.78 * short;
+  cut.z -= 9.8 * short;
+  cut.x -= 0.87 * short;
+  if (check > 0) {
+    // Catch an incoming cut on the opponent's raised blade. Keep the
+    // elbow bent so both the wrist and the near half of the edge can yield.
+    const stop = check * strike;
+    cut.shift *= 1 - stop;
+    cut.tilt *= 1 - stop;
+    cut.twist = lerp(cut.twist, -sign * 0.18, stop);
+    cut.x = lerp(cut.x, reverse ? -0.48 : -9.34, stop);
+    cut.y = lerp(cut.y, 16.22, stop);
+    cut.z = lerp(cut.z, 11.64 - 5.4 * inside, stop);
+    cut.yaw = lerp(cut.yaw, sign * 0.43, stop);
+    cut.pitch = lerp(cut.pitch, 1.42, stop);
+    cut.elbow = lerp(cut.elbow, sign * -1.25, stop);
+  }
+  return cut;
 }

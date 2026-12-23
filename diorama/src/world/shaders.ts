@@ -260,6 +260,8 @@ void main(){
    float shine=smoothstep(.03,.14,reflected.y)*.68+.17+.87*stripe;
 
    glint+=mix(haze,sky,.45)*f0*(shine+1.2*pow(sat(dot(reflected,sun)),8.));
+   // A polished cutting edge reflects the sky even on the shaded side.
+   if(scenery<.5 && id==2.)glint+=vec3(.28,.36,.48)*smoothstep(.64,.89,c.b)*(1.-.5*dark);
  }
  vec3 bloom=vec3(0.);
  for(int i=0;i<8;i++){

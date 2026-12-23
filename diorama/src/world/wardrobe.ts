@@ -1,3 +1,4 @@
+import { sabre } from './sabre.ts';
 import { Carve, pose, tint, wood, metal, gilt, cloth, skin, flag, hide, hair, type V } from './carve.ts';
 import { iron, brass } from './forge.ts';
 
@@ -468,14 +469,7 @@ export function cloak(g: Carve, c: Coat) {
 }
 export function weapon(g: Carve, gun: number) {
   if (!gun) {
-    g.rod([0, -4.1, 0], [0, 4.16, 0], 0.811, 0x503321, hide, 0.86, 9);
-    for (let j = 0; j < 7; j++) g.cone(0, -3.68 + j * 1.04, 0, 0.878, 0.192, 0.904, brass, gilt);
-    g.rod([0, 3.59, -3.41], [0, 3.59, 3.27], 0.72, brass, gilt, 0.54, 9);
-    g.round(0, -4.43, 0, 1.14, 1.28, 1.1, brass, gilt, 8);
-    g.rod([0, 3.53, 3.11], [0, -2.87, 2.46], 0.291, brass, gilt, 0.238);
-    g.rod([0, -2.86, 2.45], [0, -4.2, 0.11], 0.282, brass, gilt);
-    g.edge(0, 3.93, 0, 34.65, 1.28, 5.56, 0xc2cbd3);
-    g.rod([0.39, 4, 0.26], [0.42, 20, 0.82], 0.223, 0x554b47, metal, 0.09);
+    sabre(g);
   } else {
     const l = gun === 1 ? 15.76 : 41.02;
     g.rod([0, -3.77, -2.76], [0, 1, 3.66], 1.02, leather, wood, 0.93);

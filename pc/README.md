@@ -1,6 +1,6 @@
 # Montenegro 1876 for PC
 
-[Free downloads](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.0) · [Play in your browser](https://stevan.bogosavljevic.me/games/) · [3D controls](../diorama/README.md)
+[Free downloads](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.1) · [Play in your browser](https://stevan.bogosavljevic.me/games/) · [3D controls](../diorama/README.md)
 
 These are the three illustrated 2D desktop games. Each has a full edition and a separate three-stage demo. Both are free. The ordinary build works offline, with no account, launcher, advertising or purchases. Steam support is a separate build option. No partner credentials are needed to play the offline editions.
 

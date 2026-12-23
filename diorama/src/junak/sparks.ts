@@ -1,3 +1,4 @@
+import { parrySpark } from '../../../pc/junak/duel.ts';
 import type { Party, Gunner } from '../../../pc/junak/arms.ts';
 import { type Fx } from '../../../v5/src/field.ts';
 import { Ink, gold, danger, aqua } from '../world/ink.ts';
@@ -148,20 +149,22 @@ export function effects(b: Ink, p: Gunner, low: boolean) {
         break;
       }
       case 'spark':
-      case 'hit':
+      case 'hit': {
+        const height = y + (e.kind === 'spark' && e.size === parrySpark ? 47 : 20);
         if (!low)
           sparkShower(
             v,
             x,
-            y + 20,
+            height,
             z,
             u,
             e.angle,
             e.kind === 'hit' ? 0xff5028 : 0xffc246,
             e.kind === 'hit' ? 13 : 6,
           );
-        v.sparks.add(x, y + 20, z, 20, 26, 0xff7132, f);
+        v.sparks.add(x, height, z, 20, 26, 0xff7132, f);
         break;
+      }
       case 'falcon':
         if (e.to) feather(b, e, u);
         break;

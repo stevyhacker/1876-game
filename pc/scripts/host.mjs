@@ -18,10 +18,11 @@ export async function catalog(sku) {
   return awards[edition(sku).game];
 }
 export async function host(sku, ids, out, diorama = false) {
-  const info = diorama ? dioramaEdition(sku) : edition(sku);
+  const resolveEdition = diorama ? dioramaEdition : edition;
+  const info = resolveEdition(sku);
   const renderer = diorama ? join(root, 'diorama', 'dist', sku) : join(pc, 'dist', sku);
   const { title, game, version, demo } = info;
-  const config = settings(sku),
+  const config = settings(sku, resolveEdition),
     html = join(renderer, 'index.html');
   const data = JSON.parse(await readFile(join(renderer, 'build.json'), 'utf8'));
   if (
