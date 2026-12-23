@@ -8,7 +8,8 @@ import { roads, makePlot } from '../src/buildings.ts';
 import { Walker, route, blocked, clearSpace, gap, banks, cameraRange } from '../src/path.ts';
 import { Eyes } from '../src/camera.ts';
 import { register, rescue, headcount, deliver } from '../src/search.ts';
-import { seed } from '../src/geometry.ts';
+import { Brush, Finish, seed } from '../src/geometry.ts';
+import { GroundWash, reliefTexture } from '../src/surfaces.ts';
 
 // Set the desktop edition switch just like the web bundler.
 Object.assign(globalThis, { __DEMO__: false });
@@ -27,12 +28,116 @@ test('all 18 farm items have complete finite geometry in every season', () => {
         pos = g.getAttribute('position'),
         pig = g.getAttribute('pigment');
       assert.equal(pos.count, pig.count);
+      const finish = g.getAttribute('finishId');
+      assert.equal(finish.count, pos.count);
+      assert.ok(finish.array.every((id: number) => Object.values(Finish).some((f) => id === f)));
       assert.ok(pos.array.every(Number.isFinite));
       assert.ok(g.index!.array.every((i: number) => i >= 0 && i < pos.count));
       assert.ok(g.boundingSphere!.radius > 0 && g.boundingSphere!.radius < 9);
       g.dispose();
     }
 });
+test('stamped joinery retains its own material without changing the parent brush', () => {
+  const wall = new Brush(),
+    trim = new Brush();
+  wall.finish = Finish.limestone;
+  wall.tri([0, 0, 0], [1, 0, 0], [0, 1, 0], 0x998844);
+  trim.finish = Finish.iron;
+  trim.tri([0, 0, 0], [1, 0, 0], [0, 1, 0], 0x4b4b4b);
+  trim.finish = Finish.lamp;
+  trim.tri([0, 0, 0], [1, 0, 0], [0, 0, 1], 0xffbb44);
+  wall.stamp(trim, 1, 2, 3, 0.6, 0.813);
+  const g = wall.geometry();
+  assert.deepEqual(
+    Array.from(g.getAttribute('finishId').array),
+    [Finish.limestone, Finish.iron, Finish.lamp].flatMap((f) => [f, f, f]),
+  );
+  assert.equal(wall.finish, Finish.limestone);
+  g.dispose();
+});
+
+test('relief is reproducible and plot lighting is removed on relocation', () => {
+  const a = reliefTexture(),
+    b = reliefTexture();
+  assert.deepEqual(a.image.data, b.image.data);
+  assert.ok(a.generateMipmaps);
+  assert.ok(new Set(a.image.data).size > 160);
+  a.dispose();
+  b.dispose();
+  const ground = new GroundWash();
+  ground.pool(31, 4, 2, 3, 0.8, 0.07, 0, 1);
+  assert.ok(ground.shadeAt(31, 4) > 0.75);
+  assert.equal(ground.shadeAt(207, 4), 0);
+  ground.saveValley();
+  const stored = ground.map.image.data.slice();
+  ground.pool(0, 0, 3, 3, 0.44, 1, 1, 0);
+  assert.ok(ground.map.image.data.some((c: number, i: number) => i % 4 === 2 && c > 214));
+  assert.ok(ground.shadeAt(0, 0) > 0.4);
+  ground.resetPlots();
+  assert.equal(ground.shadeAt(0, 0), 0);
+  assert.deepEqual(ground.map.image.data, stored);
+  ground.clear();
+  assert.ok(ground.map.image.data.every((c: number) => !c));
+  ground.map.dispose();
+});
+
+test('scenery quality never moves a collision or consumes extra layout randomness', () => {
+  function sample(software: boolean) {
+    const state = start(0);
+    const l = estateLand(state);
+    const mat = new MeshBasicMaterial();
+    const ink = {
+      software,
+      env: new Group(),
+      props: new Group(),
+      mat: { stone: mat, leaf: mat, earth: mat, stream: mat, woodland: mat, mountain: mat },
+      ground: new GroundWash(),
+    } as unknown as import('../src/ink.ts').Ink;
+    landscape(ink, l);
+    roads(ink, l, state);
+    return { hits: l.hits, value: l.rand() };
+  }
+  const high = sample(false);
+  assert.ok(high.hits.length > 100);
+  assert.deepEqual(high, sample(true));
+});
+
+test('portrait fit keeps the starting plots clear of the screen edges and farm toolbar', () => {
+  for (const region of [0, 1, 2]) {
+    const state = start(region);
+    for (const season of [0, 1, 2, 3] as const) {
+      state.season = season;
+      const l = estateLand(state);
+      const sites = board(state).flatMap((plot, i) => {
+        if (!plot) return [];
+        const x = X(siteAt(state, i)),
+          z = Z(siteAt(state, i));
+        const { high } = makePlot(l, plot);
+        return [{ x, z, top: l.y(x, z) + high + 0.15, name: plot.kind }];
+      });
+      assert.ok(sites.length);
+      for (const [w, h] of [
+        [320, 550],
+        [393, 726],
+        [430, 806],
+        [768, 905],
+        [540, 570],
+      ]) {
+        const eye = new Eyes(new PerspectiveCamera(35, w / h, 0.08, 420), l);
+        eye.resize();
+        eye.update(0, true);
+        for (const site of sites) {
+          const p = eye.project(site.x, site.top, site.z, w, h);
+          assert.ok(
+            p.visible && p.x >= 20 && p.x <= w - 20 && p.y >= 20 && p.y <= h - 60,
+            `${site.name} in region ${region}, season ${season}, ${w}×${h} at ${p.x}, ${p.y}`,
+          );
+        }
+      }
+    }
+  }
+});
+
 test('desktop placement coordinates round-trip through an orbiting perspective camera', () => {
   const l = land(),
     r = seed(255);

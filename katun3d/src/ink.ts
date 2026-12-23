@@ -13,6 +13,8 @@ import {
   PerspectiveCamera,
   NearestFilter,
   LinearFilter,
+  LessEqualCompare,
+  LinearMipmapLinearFilter,
   DoubleSide,
   MeshBasicMaterial,
   DataTexture,
@@ -20,8 +22,14 @@ import {
   RepeatWrapping,
   Object3D,
 } from 'three';
+import { finishes, reliefTexture, GroundWash, groundTint, atmosphere } from './surfaces.ts';
+import { pathDistance, river, bridgeZ } from './land.ts';
 import { Raster } from './raster.ts';
-import { clamp, seed, disposeTree } from './geometry.ts';
+import { clamp, Finish, seed, disposeTree } from './geometry.ts';
+
+// The long farm lens puts the camera well behind the playable ground.
+// Exclude that extra distance from aerial perspective in both renderers.
+const planFogOffset = 0.76;
 
 const noise = `
 uniform sampler2D paper;
@@ -33,6 +41,9 @@ float noise(vec2 p){
 `;
 const vertex = `
 attribute vec3 pigment;
+attribute float finishId;
+varying float surface;
+varying vec3 objectPoint;
 varying vec3 hue,world,softNormal;
 #if defined(SMOKE) || defined(CONTACT)
  varying vec3 local;
@@ -42,6 +53,17 @@ uniform mat4 lightSpace;
 uniform float elapsed,breeze,planningRange;
 void main() {
   vec4 p=vec4(position,1.);
+  objectPoint=position;
+  #ifdef STONE
+    if (abs(finishId-${Finish.embers}.)<.25) {
+      float h=smoothstep(.3,1.72,p.y);
+      float phase=p.x*8.1+p.z*6.4+elapsed*8.72;
+      p.x+=h*(.181*sin(phase)+.13*sin(3.47*elapsed));
+      p.y+=h*(.29*sin(phase*.69)+.095*sin(elapsed*19.51));
+      p.z+=h*.11*cos(phase*.9);
+    }
+  #endif
+  surface=finishId;
   #if defined(SMOKE) || defined(CONTACT)
     local=position;
   #endif
@@ -84,26 +106,27 @@ varying vec3 hue,world,softNormal;
  varying vec3 local;
 #endif
 varying vec4 sundial;
-uniform sampler2D shadowMap3D,movingMap;
+uniform highp sampler2DShadow shadowMap3D,movingMap;
 uniform mat4 actorsSpace;
 uniform vec3 lightDir,sunDir,haze;
-uniform float shadowTexel,cloud,elapsed,fogFalloff,dusk;
+uniform float shadowTexel,cloud,elapsed,fogFalloff,dusk,planningRange,cover;
+${finishes}
 ${noise}
-// Compare the four nearest depth values, then filter the visibility. Filtering
-// raw depth in advance gives a hard staircase as the camera and animals move.
-float softShade(sampler2D map3D,vec2 uv,float z,float pitch){
-  vec2 pix=uv/pitch-.5;
-  vec2 p=(floor(pix)+.5)*pitch;
-  vec2 f=fract(pix);
-  vec2 d=vec2(pitch,0.);
-  vec4 lit=step(vec4(z),vec4(texture2D(map3D,p).x,texture2D(map3D,p+d.xy).x,
-    texture2D(map3D,p+d.yx).x,texture2D(map3D,p+d.xx).x));
-  return mix(mix(lit.x,lit.y,f.x),mix(lit.z,lit.w,f.x),f.y);
-}
+${groundTint}
+#ifdef EARTH
+${pathDistance}
+#endif
+// Linear comparison samplers perform four depth comparisons per tap on
+// WebGL 2 hardware. A rotated four-tap kernel softens the static shadows.
 float occlusion(vec3 p,float bias){
   if(any(greaterThan(abs(p),vec3(.995)))) return 1.;
   p=p*.5+.5;
-  float exposed=softShade(shadowMap3D,p.xy,p.z-bias,shadowTexel);
+  vec2 a=vec2(.79,.36)*shadowTexel;
+  vec2 b=vec2(a.y,-a.x);
+  float exposed=.25*(texture(shadowMap3D,vec3(p.xy-a,p.z-bias))
+    +texture(shadowMap3D,vec3(p.xy+a,p.z-bias))
+    +texture(shadowMap3D,vec3(p.xy-b,p.z-bias))
+    +texture(shadowMap3D,vec3(p.xy+b,p.z-bias)));
   return mix(1.,exposed,smoothstep(.0,.02,.5-max(abs(p.x-.5),abs(p.y-.5))));
 }
 void main(){
@@ -128,77 +151,115 @@ void main(){
    vec3 curve=normalize(softNormal);
    n=normalize(mix(dot(curve,v)>.12 ? -curve : curve,plane,.07));
  }
- float facing=dot(n,lightDir);
- float direct=max(0.,facing);
- float lit=occlusion(sundial.xyz,.00024+shadowTexel*(.245+.38*(1.-direct)));
+ float direct=max(0.,dot(n,lightDir));
+ float lit=occlusion(sundial.xyz,.000172+shadowTexel*(.24+.78*(1.-direct)));
  vec3 st=(actorsSpace*vec4(world,1.)).xyz*.5+.5;
  if(all(greaterThan(st,vec3(.0)))&&all(lessThan(st,vec3(1.)))){
-    float castShade=softShade(movingMap,st.xy,st.z-.00027-.00033*(1.-direct),1./1024.);
-    lit=min(lit,.18+.82*castShade);
+   float castShade=texture(movingMap,vec3(st.xy,st.z-.00025-.00036*(1.-direct)));
+   lit=min(lit,.11+.89*castShade);
  }
- vec2 uv=world.xz+world.y*vec2(.57,1.43);
- float fleck=noise(uv*1.3)*.45+noise(uv*7.7)*.25+grain(uv*64.)*.3-.5;
- // Broad warm key, reflected grass and soft blue skylight. Keep saturated
- // shadow colours on the far side of the forms instead of outlining the mesh.
- float sun=smoothstep(-.37,.93,facing);
- float warmth=lit*(1.-cloud*.56);
- float day=sun*warmth;
- float upper=clamp(.57+n.y*.49,.0,1.);
- vec3 shade=mix(vec3(.56,.43,.46),vec3(.60,.79,.95),upper);
- vec3 color=hue*mix(shade,vec3(1.115,1.054,.976),day);
- color+=mix(vec3(.083,.032,.018),vec3(.015,.058,.092),upper)*(1.-day);
- color+=hue*fleck*.052;
- float edge=clamp(1.+dot(v,n),0.,1.);
- float rim=edge*edge*max(0.,dot(n,sunDir)*.72+n.y*.28+.14);
- color+=vec3(1.,.766,.413)*rim*.52*(.17+.83*warmth);
- #ifdef ACTOR
-   float shine=pow(max(dot(n,normalize(lightDir-v)),0.),22.);
-   color+=vec3(1.,.84,.63)*shine*.126*warmth;
-   color+=vec3(.51,.72,1.)*.096*edge*edge;
-   color+=hue*vec3(.068,.017,.004)*(1.-sun);
- #endif
- #ifdef LEAF
-   color+=vec3(.118,.136,.025)*max(0.,dot(v,lightDir))*(.4+.6*upper);
-   // Preserve big, bright flowers. Let the thin distant blades recede into
-   // the grass instead of turning into high-contrast subpixel noise.
-   float distanceFade=smoothstep(6.,25.,dist);
-   if(hue.g>hue.r && hue.g>hue.b)color=mix(color,hue*.85+vec3(.054,.135,.033),distanceFade*.78);
- #endif
+ float rough,metal,glow;
+ vec3 base=materialPaint(hue,n,rough,metal,glow);
+ vec4 ground=groundWash(world.xz);
  #ifdef EARTH
-   color+=hue*.076*(noise(world.xz*.72)+noise(world.xz*4.8)-1.);
-   color+=vec3(.006,.033,.023)*max(n.y,.0);
-   float passing=noise(world.xz*vec2(.064,.096)+vec2(elapsed*.018,0.));
-   color*=.9+.15*smoothstep(.32,.62,passing);
- #endif
- #ifdef STREAM
-   vec2 pos=vec2(world.x*.95,world.z*3.-elapsed*1.42);
-   float w=noise(pos+sin(world.z*4.8+elapsed)*.2)+noise(pos*vec2(2.8,1.5)+elapsed*.58);
-   float wave=smoothstep(1.44,1.65,w);
-   color+=vec3(.45,.5,.4)*wave+vec3(.086,.128,.14)*pow(1.-abs(v.y),3.);
+   vec2 q=world.xz;
+   vec4 grass=paint(q*.117);
+   float growth=grass.r*1.17+paint(q*.024).r*.53+grass.a*.47-1.03;
+   float winter=smoothstep(.57,.81,hue.b);
+   vec3 grassTone=mix(vec3(.72,.84,.86),vec3(1.045,.993,.83),smoothstep(-.42,.57,growth));
+   base*=mix(grassTone,vec3(.985,1.,1.028),winter);
+   base+=vec3(.054,.031,.014)*smoothstep(.34,.65,growth);
+   float worn=smoothstep(.054,.47,ground.g+(.59-grass.r)*.12);
+   vec3 yard=mix(vec3(.57,.407,.245),vec3(.84,.739,.613),winter);
+   base=mix(base,yard*(.79+.42*grass.r+.21*(grass.a-.5)),worn*.84);
+   float bank=abs(q.x-${river(bridgeZ)});
+   float shoulder=distanceToRoad(q);
+   if(cover<.5 && abs(shoulder)<2.3){
+     vec4 grit=paint(q*.82);
+     vec4 scratches=paint(q*vec2(.18,1.32));
+     float grain=grit.r*.51+grit.a*.23+grass.r*.49-.598;
+     float width=abs(shoulder)+grain*.66+scratches.r*.18-.061;
+     float rut=abs(abs(shoulder)-.55+(scratches.r-.5)*.095);
+     float track=1.-smoothstep(.04,.29,rut);
+     float border=1.-smoothstep(.84,1.25,width);
+     float shade=.73+.35*grass.r+.26*grain+.136*scratches.r;
+     vec3 gravel=mix(vec3(.739,.553,.372),vec3(.851,.711,.527),track*.42+grit.r*.46);
+     gravel=mix(gravel,vec3(.673,.655,.599),winter);
+     gravel*=shade*(.86+.16*border-.17*smoothstep(.24,.35,rut)*scratches.r);
+     gravel+=vec3(.19,.14,.073)*smoothstep(.70,.89,grit.a);
+     float grassTufts=(1.-smoothstep(.035,.34,abs(shoulder)))*smoothstep(.41,.72,grass.r);
+     base=mix(base,gravel,border*(1.-grassTufts*.44)*smoothstep(3.43,4.47,bank)
+       *(1.-smoothstep(52.,59.,abs(q.x))));
+   }
  #endif
  #ifdef MOUNTAIN
-   color=mix(hue*vec3(.36,.49,.66)+vec3(.019,.082,.171),hue*vec3(1.06,1.03,.97),sun);
-   color+=fleck*.085;
+   vec4 fleck=paint(world.xz*.024+world.y*.023);
+   base*=.8+fleck.r*.39;
+   base=mix(base,vec3(.85,.846,.87),smoothstep(29.,45.,world.y+fleck.r*15.)*smoothstep(.32,.73,n.y));
+ #endif
+ #ifdef STREAM
+   vec2 q=vec2(world.x,world.z);
+   vec4 wave=paint(q*vec2(.26,.15)+vec2(.02,-.14)*elapsed);
+   vec4 foam=paint(q*vec2(.58,.41)-vec2(.017,.25)*elapsed+wave.r*.13);
+   n=normalize(vec3((wave.g-.5)*.61+(foam.b-.5)*.18,1.,(wave.b+foam.g-1.)*.21));
+   float channel=abs(q.x-36.6-sin(.161*q.y)*1.5-cos(.31*q.y)*1.27);
+   float shallows=smoothstep(.15,2.32,channel+wave.r*.52);
+   base=mix(vec3(.061,.29,.352),vec3(.317,.69,.594),shallows)*(.83+wave.r*.35);
+   rough=.22;
+ #endif
+ float clouds=paint(world.xz*vec2(.021,.013)+vec2(elapsed*.0034,0.)).r;
+ lit*=mix(.73,1.,smoothstep(.27,.66,clouds));
+ vec3 color=sunlight(base,n,-v,rough,metal,lit);
+ #if defined(EARTH) || defined(STREAM) || defined(LEAF)
+   color*=1.-ground.r*vec3(.6,.55,.41);
+ #endif
+ #ifdef STONE
+   color*=1.-ground.r*vec3(.56,.52,.44)*(1.-smoothstep(-.04,.93,world.y));
+ #endif
+ #ifdef STREAM
+   float fresnel=pow(1.-abs(dot(v,n)),3.);
+   color=mix(color,vec3(.641,.813,.848),.08+.63*fresnel);
+   color+=vec3(.682,.808,.797)*smoothstep(1.31,1.55,wave.r+foam.r)*(.32+shallows);
+   color+=vec3(.69,.64,.41)*smoothstep(.67,.89,foam.a)*(.21+fresnel);
+ #endif
+ #if defined(LEAF) || defined(WOODLAND)
+   float through=pow(max(dot(v,lightDir),0.),2.);
+   color+=base*vec3(.56,.45,.14)*through*lit;
  #endif
  #ifdef FLAT
    color=hue;
  #endif
- float fog=1.-exp(-max(0.,dist-15.)*fogFalloff);
- fog*=.7+.3*smoothstep(-.08,.06,v.y);
- fog=clamp(fog+cloud*.095,.0,.89);
+ float away=max(0.,dist-11.-${planFogOffset}*planningRange);
+ float fog=1.-exp(-away*fogFalloff);
+ float towardSun=pow(max(.0,dot(v,sunDir)),8.);
+ fog*=.68+.32*smoothstep(-.13,.18,v.y);
+ fog=clamp(fog+cloud*.067,.0,.88);
  #ifdef MOUNTAIN
-   fog*=.74;
+   fog*=.77;
  #endif
- vec3 mist=mix(haze,vec3(1.,.816,.606),.42*pow(max(.0,dot(v,sunDir)),12.));
+ vec3 mist=mix(haze,vec3(1.,.796,.536),.49*towardSun);
  color=mix(color,mist,fog);
- color=mix(color,color*vec3(.83,.91,1.02)+vec3(.022,.035,.055),cloud*.66);
- // Windows and the hearth retain their warm pigment through the evening.
- float glow=1.-smoothstep(.012,.036,length(hue-vec3(1.,.706,.208)));
- glow=max(glow,1.-smoothstep(.018,.05,length(hue-vec3(1.,.698,.094))));
- vec3 blueNight=color*vec3(.415,.536,.76)+vec3(.014,.027,.089);
+ color=mix(color,color*vec3(.79,.91,1.03)+vec3(.022,.035,.06),cloud*.63);
+ color+=vec3(.093,.056,.022)*towardSun*smoothstep(3.,23.,dist)*(1.-cloud);
+ vec3 blueNight=color*vec3(.393,.511,.744)+vec3(.013,.024,.082);
  color=mix(color,blueNight,dusk);
- color+=vec3(.62,.335,.064)*dusk*glow;
- gl_FragColor=vec4(color,1.);
+ color+=vec3(.105,.047,.013)*sin(3.14159*dusk)*lit*direct;
+ float flicker=.914+.06*sin(10.6*elapsed)+.024*cos(29.*elapsed);
+ float shine=ground.b*flicker*.83+ground.a*.72;
+ color+=shine*(.43+dusk*.68)*vec3(.92,.424,.094)*(1.-smoothstep(.72,3.6,world.y));
+ vec3 lightColor=vec3(1.,.45+.426*base.g,.085+.401*base.b);
+ #ifdef STONE
+   if(isSurface(${Finish.lamp}.)) {
+     float panes=1.-smoothstep(.04,.39,abs(objectPoint.y-1.18));
+     lightColor*=vec3(1.,.92+.123*panes,.77+.394*panes);
+     glow*=.832+.13*dusk+.037*sin(3.83*elapsed+world.z*1.12);
+   }
+ #endif
+ #ifdef STONE
+   if(isSurface(${Finish.embers}.)) lightColor=vec3(1.,.038+.95*base.g,base.b*.74);
+ #endif
+ color=mix(color,lightColor,glow);
+ gl_FragColor=vec4(color,1.-glow);
 }
 `;
 const full = `
@@ -224,13 +285,14 @@ void main(){
   float d=length(v-sunDir);
   float light=pow(max(0.,1.-d*.88),3.);
   vec3 horizon=mix(haze,vec3(1.,.796,.548),smoothstep(-.08,.17,y)*(.36+.64*light));
-  vec3 c=mix(horizon,vec3(.277,.755,.947),smoothstep(.018,.39,y));
-  c=mix(c,vec3(.125,.401,.785),smoothstep(.29,.88,y));
+  vec3 c=mix(horizon,vec3(.334,.656,.803),smoothstep(.018,.39,y));
+  c=mix(c,vec3(.144,.363,.625),smoothstep(.29,.88,y));
   float cloudbank=smoothstep(.471,.568,horizontal+streak*.028)*smoothstep(.035,.173,y);
-  vec3 cotton=mix(vec3(.683,.807,.943),vec3(1.,.964,.871),smoothstep(.475,.67,horizontal+.074*streak));
+  vec3 cotton=mix(vec3(.613,.733,.831),vec3(1.,.923,.807),smoothstep(.475,.67,horizontal+.074*streak));
   c=mix(c,cotton,cloudbank*.927);
   c+=vec3(.037,.028,.022)*(streak-.46);
-  c+=vec3(.416,.182,.069)*light+vec3(.346,.196,.134)*exp(-d*13.);
+  c+=vec3(.227,.117,.037)*light+vec3(.27,.177,.093)*exp(-d*11.);
+  c=mix(c,vec3(1.,.877,.631),.37*light);
   c=mix(c,vec3(1.,.998,.912),1.-smoothstep(solarRadius-.0012,solarRadius+.0012,d));
   c=mix(c,mix(vec3(.86,.84,.736),vec3(.28,.384,.455),smoothstep(-.09,.61,y))+vec3(.31)*(horizontal-.4),cloud*.91);
   vec3 night=mix(vec3(.41,.465,.575),vec3(.032,.114,.224),smoothstep(.0,.62,y));
@@ -246,7 +308,8 @@ void main(){
 // sharp. Contact shading only affects the recessed side of nearby depth changes.
 const finish = `
 varying vec2 tex;
-uniform sampler2D sceneColor,sceneDepth;
+uniform sampler2D sceneColor,sceneDepth,scattering;
+uniform float dusk;
 uniform vec2 stepPixel;
 uniform float lineWidth,nearClip,farClip,cover;
 uniform sampler2D paper;
@@ -273,13 +336,28 @@ void main(){
   vec4 around=vec4(depth(tex+vec2(0.,d.y)),depth(tex+vec2(d.x,0.)),depth(tex-vec2(0.,d.y)),depth(tex-vec2(d.x,0.)));
   vec4 diff=(z-around)/max(z,.4);
   vec4 nearby=smoothstep(vec4(.001),vec4(.018),diff)*(1.-smoothstep(vec4(.038),vec4(.16),diff));
-  float contact=dot(nearby,vec4(.082))*(1.-smoothstep(17.,42.,z));
+  float contact=dot(nearby,vec4(.098))*(1.-smoothstep(21.,72.,z));
+  // A wider ring picks up the foot of a wall or a tree, even at farm scale.
+  vec2 lobe=d*vec2(2.39,1.63);
+  vec2 side=vec2(-d.x*1.63,d.y*2.39);
+  vec4 ring=vec4(depth(tex+lobe),depth(tex+side),depth(tex-lobe),depth(tex-side));
+  vec4 change=(z-ring)/max(z,.4);
+  vec4 cavity=smoothstep(vec4(.009),vec4(.058),change)*(1.-smoothstep(vec4(.07),vec4(.23),change));
+  contact+=dot(cavity,vec4(.098));
   c*=vec3(1.)-contact*vec3(1.,.88,.78);
   vec2 p=tex-.5;
   float vignette=dot(p,p);
   float n=texture2D(paper,gl_FragCoord.xy/256.).r-.5;
-  c=(c-.33)*1.04+.336;
-  c=c*(1.-.381*vignette*vignette)+n*.009;
+  c=(c-.39)*1.096+.375;
+  c+=vec3(.009,.011,.034)*(1.-smoothstep(.149,.45,dot(c,luminance)));
+  c+=vec3(.041,.009,-.024)*smoothstep(.46,.89,dot(c,luminance));
+  vec2 soft=textureLod(scattering,tex,.43).rg;
+  vec2 wide=textureLod(scattering,tex,1.96).rg;
+  float aura=soft.r*.16+wide.r*.49+textureLod(scattering,tex,3.36).r*.51;
+  c+=vec3(1.,.53,.125)*aura*(.86+.84*dusk)*(1.-c*.62);
+  float beam=soft.g*.46+wide.g*.54;
+  c+=beam*vec3(.131,.084,.037)*(1.-.62*c);
+  c=c*(1.-.44*vignette*vignette)+n*.007;
   gl_FragColor=vec4(c,1.);
 }
 `;
@@ -298,9 +376,13 @@ const media: Medium[] = [
   'smoke',
   'woodland',
 ];
-function target(side: number) {
+function target(side: number, shadow = false) {
   const rt = new WebGLRenderTarget(side, side, { magFilter: LinearFilter, minFilter: LinearFilter });
   rt.depthTexture = new DepthTexture(side, side);
+  if (shadow) {
+    rt.depthTexture.compareFunction = LessEqualCompare;
+    rt.depthTexture.magFilter = rt.depthTexture.minFilter = LinearFilter;
+  }
   return rt;
 }
 function paperTexture() {
@@ -338,11 +420,18 @@ export class Ink {
   castMembers = new Scene();
   private sunCam = new OrthographicCamera(-44, 44, 44, -44, 0.5, 192);
   private depthMat = new MeshBasicMaterial({ side: DoubleSide });
-  private cast = target(2048);
-  private moving = target(1024);
+  private cast = target(2048, true);
+  private moving = target(1024, true);
   private followCam = new OrthographicCamera(-40, 40, 40, -40, 0.1, 152);
   private aim = new Vector3();
   private picture = target(32);
+  private scatter = new WebGLRenderTarget(16, 16, {
+    minFilter: LinearMipmapLinearFilter,
+    magFilter: LinearFilter,
+    generateMipmaps: true,
+    depthBuffer: false,
+  });
+  private air;
   private night;
   private print;
   private needsSun = true;
@@ -356,7 +445,9 @@ export class Ink {
   private budget = 0;
   private lastAdjust = 0;
   private wasCover = false;
+  ground = new GroundWash();
   private uniforms = {
+    wash: { value: this.ground.map },
     lightDir: { value: new Vector3(-0.67, 0.94, 0.36).normalize() },
     sunDir: { value: new Vector3(0.23, 0.21, -1).normalize() },
     haze: { value: new Vector3(0.702, 0.865, 0.943) },
@@ -365,6 +456,7 @@ export class Ink {
     movingMap: { value: this.moving.depthTexture },
     actorsSpace: { value: new Matrix4() },
     paper: { value: paperTexture() },
+    relief: { value: reliefTexture() },
     shadowTexel: { value: 1 / this.cast.width },
     elapsed: { value: 0 },
     planningRange: { value: 0 },
@@ -376,6 +468,7 @@ export class Ink {
     cover: { value: 0 },
     orientation: { value: this.camera.matrixWorld },
     unproject: { value: this.camera.projectionMatrixInverse },
+    scattering: { value: this.scatter.texture },
     sceneColor: { value: this.picture.texture },
     sceneDepth: { value: this.picture.depthTexture },
     stepPixel: { value: new Vector2() },
@@ -401,7 +494,7 @@ export class Ink {
         stencil: false,
       });
       this.gpu.autoClear = false;
-    } else this.software = new Raster(this.canvas);
+    } else this.software = new Raster(this.canvas, this.ground);
     this.canvas.dataset.renderer = this.software ? 'software' : 'webgl2';
     for (const key of media)
       this.mat[key] = new ShaderMaterial({
@@ -416,6 +509,11 @@ export class Ink {
       });
     this.scene.add(this.env, this.actors);
     this.night = graph(sky, this.uniforms);
+    // Resolve only the uncovered sky pixels, before drawing smoke.
+    this.night.material.depthTest = true;
+    this.night.renderOrder = 800;
+    this.scene.add(this.night);
+    this.air = graph(atmosphere, this.uniforms);
     this.print = graph(finish, this.uniforms);
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.needsSun = true;
@@ -433,13 +531,14 @@ export class Ink {
     disposeTree(this.castMembers);
     this.needsSun = true;
     this.wasCover = isCover;
+    this.ground.clear();
     this.uniforms.cover.value = +isCover;
-    this.uniforms.lightDir.value.set(-0.65, 0.92, isCover ? 0.55 : 0.38).normalize();
+    this.uniforms.lightDir.value.set(-0.84, 0.96, isCover ? 0.16 : -0.39).normalize();
     const size = isCover ? 14 : 48;
     Object.assign(this.sunCam, { left: -size, right: size, top: size, bottom: -size });
     this.sunCam.updateProjectionMatrix();
     this.camera.near = this.uniforms.nearClip.value = isCover ? 0.12 : 0.09;
-    this.setSun(0.29, 0.26, -1, 0.086);
+    this.setSun(0.29, 0.26, -1, 0.063);
     this.climate('clear', true);
     this.last = 0;
     this.frames = 0;
@@ -468,7 +567,7 @@ export class Ink {
     u.breeze.value = kind === 'wind' ? 3.1 : kind === 'rain' ? 2 : 0;
     const mist = u.haze.value,
       gray = u.cloud.value;
-    mist.set(0.703 + gray * 0.093, 0.863 - gray * 0.027, 0.957 - gray * 0.081);
+    mist.set(0.678 + gray * 0.104, 0.802 + gray * 0.02, 0.873 + gray * 0.017);
   }
   shade() {
     this.needsSun = true;
@@ -489,6 +588,7 @@ export class Ink {
     if (this.gpu) this.gpu.setSize(x, y, false);
     else this.software!.size(x, y);
     this.picture.setSize(x, y);
+    this.scatter.setSize(Math.ceil(x * 0.25), Math.ceil(y * 0.25));
     this.uniforms.stepPixel.value.set(1 / x, 1 / y);
     this.uniforms.lineWidth.value = clamp(y * (this.wasCover ? 0.0019 : 0.00115), 1, 2.1);
     this.camera.aspect = w / h;
@@ -516,6 +616,7 @@ export class Ink {
         u.solarRadius.value,
         u.cloud.value,
         u.fogFalloff.value,
+        planFogOffset * planningRange,
         this.needsSun,
         u.dusk.value,
       );
@@ -560,10 +661,11 @@ export class Ink {
     this.castMembers.overrideMaterial = null;
     gpu.setRenderTarget(this.picture);
     gpu.clear();
-    gpu.render(this.night, camera);
     gpu.render(this.scene, camera);
     gpu.render(this.props, camera);
     gpu.render(this.castMembers, camera);
+    gpu.setRenderTarget(this.scatter);
+    gpu.render(this.air, camera);
     gpu.setRenderTarget(null);
     gpu.render(this.print, camera);
     // Only lower resolution on sustained pressure. Geometry, UI and the simulation stay intact.

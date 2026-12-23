@@ -118,6 +118,32 @@ export class Fields {
       plots.set(i, { x, y, z, k: p.kind, i, h: high, body, hit, stamp });
     }
     if (dirty) {
+      const wash = ink.ground;
+      wash.resetPlots();
+      for (const { x, z, k, body } of plots.values()) {
+        if (homes.includes(k)) {
+          const angle = body.rotation.y;
+          wash.pool(x, z, 3.57, 3.29, 1, 0.78);
+          wash.pool(x + Math.sin(angle) * 2, z + Math.cos(angle) * 2, 1.77, 1.94, 0.41, 0.91, 0, 0.48);
+          for (const s of [-1, 1])
+            wash.pool(
+              x + s * 1.827 * Math.cos(angle),
+              z - s * 1.827 * Math.sin(angle),
+              1.414,
+              1.95,
+              0.38,
+              0,
+              0,
+              0.51,
+            );
+        } else if (k === 'spring' || k === 'fire') {
+          wash.pool(x, z, 2.65, 2.61, 0.86, 1);
+          if (k === 'fire') wash.pool(x, z, 3.38, 3.38, 0.49, 0, 1);
+        } else {
+          wash.pool(x, z, 2.93, 2.49, 0.78, k === 'pen' ? 0.98 : 0);
+        }
+      }
+      wash.map.needsUpdate = true;
       ink.shade();
       this.eyes.hits = l.hits.concat([...plots.values()].flatMap((p) => (p.hit ? [p.hit] : [])));
       this.sheds = [...plots.values()].filter(

@@ -8,7 +8,8 @@ import {
   PerspectiveCamera,
   Vector3,
 } from 'three';
-import { clamp, seed } from './geometry.ts';
+import { clamp, Finish, seed } from './geometry.ts';
+import type { GroundWash } from './surfaces.ts';
 
 // Same camera, meshes, articulated rigs and depth test on machines where the
 // browser denies a GL context. A painter's sort would fail at the river and
@@ -35,8 +36,11 @@ export class Raster {
   private cam!: PerspectiveCamera;
   private cloud = 0;
   private fog = 0.004;
+  private fogStart = 17;
   private near = 0.09;
-  constructor(canvas: HTMLCanvasElement) {
+  private ground: GroundWash;
+  constructor(canvas: HTMLCanvasElement, ground: GroundWash) {
+    this.ground = ground;
     this.pen = canvas.getContext('2d', { alpha: false })!;
   }
   size(w: number, h: number) {
@@ -149,12 +153,45 @@ export class Raster {
       this.triangle(a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2], color);
     }
   }
+  // The GPU uses a transparent rim on each puff. Integrate the soft density
+  // directly in screen space here to avoid opaque facets in chimney smoke.
+  private smoke(world: Matrix4, radius: number) {
+    const v = this.screen.multiplyMatrices(this.projection, world).elements;
+    if (v[15] <= this.near) return;
+    const depth = 1 / v[15];
+    const cx = (1 + v[12] * depth) * this.w * 0.5;
+    const cy = (1 - v[13] * depth) * this.h * 0.5;
+    const r =
+      this.h * 0.5 * this.cam.projectionMatrix.elements[5] * world.getMaxScaleOnAxis() * radius * depth;
+    if (r < 0.5) return;
+    const left = Math.max(0, Math.floor(cx - r)),
+      right = Math.min(this.w, Math.ceil(cx + r));
+    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(this.h, cy + r); y++) {
+      const dy = ((y + 0.5 - cy) / r) ** 2;
+      for (let x = left; x < right; x++) {
+        const i = y * this.w + x;
+        if (depth < this.depth[i]) continue;
+        const density = 1 - dy - ((x + 0.5 - cx) / r) ** 2;
+        if (density <= 0) continue;
+        const a = 0.52 * density * density,
+          b = 1 - a,
+          rgb = this.shade[i];
+        this.shade[i] =
+          0xff000000 |
+          ((rgb & 255) * b + 232 * a) |
+          ((((rgb >> 8) & 255) * b + 229 * a) << 8) |
+          ((((rgb >> 16) & 255) * b + 216 * a) << 16);
+      }
+    }
+  }
   private model(m: Mesh, world: Matrix4) {
     const geo = m.geometry,
       index = geo.index?.array,
       pos = geo.attributes.position.array,
       color = geo.attributes.pigment?.array;
     if (!index || !color) return;
+    const defines = m.material instanceof ShaderMaterial ? m.material.defines : {};
+    if (defines.SMOKE && geo.boundingSphere) return this.smoke(world, geo.boundingSphere.radius);
     const matrix = this.screen.multiplyMatrices(this.projection, world).elements;
     if (this.vertices.length < pos.length) {
       this.vertices = new Float32Array(pos.length);
@@ -185,7 +222,9 @@ export class Raster {
     const a = world.elements,
       cam = this.cam.position,
       light = this.sun;
-    const flat = m.material instanceof ShaderMaterial && m.material.defines.FLAT;
+    const flat = defines.FLAT,
+      earth = defines.EARTH;
+    const finish = geo.attributes.finishId?.array;
     const gray = this.cloud;
     for (let n = 0; n < index.length; n += 3) {
       const i = index[n] * 3,
@@ -226,14 +265,27 @@ export class Raster {
         Math.sqrt(x * x + y * y + z * z + 1e-16);
       const dot = (x * light.x + y * light.y + z * light.z) * inv;
       const day = clamp(0.17 + dot) * (1 - gray * 0.53);
-      const sun = flat ? 1 : 0.57 + 0.557 * day + 0.082 * inv * y;
-      const fog = clamp(((z1 + z2 + z3) / 3 - 17) * this.fog, 0, 0.679);
+      const surface = finish?.[index[n]];
+      const glow = surface === Finish.lamp || surface === Finish.embers;
+      let sun = glow ? 1.26 : flat ? 1 : 0.57 + 0.557 * day + 0.082 * inv * y;
+      if (earth) {
+        // Terrain vertices are already in world space.
+        const u = (pos[i] + pos[j] + pos[k]) / 3;
+        const v = (pos[i + 2] + pos[j + 2] + pos[k + 2]) / 3;
+        sun *= 1 - 0.59 * this.ground.shadeAt(u, v);
+      }
+      const fog = clamp(((z1 + z2 + z3) / 3 - this.fogStart) * this.fog, 0, 0.679);
       const f = ((1 - fog) * sun) / 3;
       const red = (color[i] + color[j] + color[k]) * f * (1.02 - gray * 0.093) + fog * 181;
       const green = (color[i + 1] + color[j + 1] + color[k + 1]) * f + fog * 214 + (1 - day) * 6;
       const blue =
         (color[i + 2] + color[j + 2] + color[k + 2]) * f * (1.07 - day * 0.15) + fog * 239 + (1 - day) * 14;
-      const c = 0xff000000 | Math.min(255, red) | (Math.min(255, green) << 8) | (Math.min(255, blue) << 16);
+      // Like the GPU colour buffer, alpha records which surfaces dim at dusk.
+      const c =
+        (glow ? 0 : 0xff000000) |
+        Math.min(255, red) |
+        (Math.min(255, green) << 8) |
+        (Math.min(255, blue) << 16);
       if (cut) this.clipped(i, j, k, c);
       else this.triangle(ax, ay, p, bx, by, q, cx, cy, r, c);
     }
@@ -267,6 +319,7 @@ export class Raster {
     radius: number,
     cloud: number,
     fog: number,
+    planningOffset: number,
     refresh: boolean,
     dusk: number,
   ) {
@@ -274,10 +327,16 @@ export class Raster {
     this.near = cam.near;
     this.sun.copy(light);
     this.cloud = cloud;
-    this.fog = fog;
+    this.fogStart = 17 + planningOffset;
+    this.fog = fog * (planningOffset > 0 ? 0.68 : 1);
     this.projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this.bounds.setFromProjectionMatrix(this.projection);
-    const key = this.projection.elements.map((n) => n.toFixed(5)).join(',') + Math.round(cloud * 9);
+    const key = [
+      ...this.projection.elements.map((n) => n.toFixed(5)),
+      Math.round(cloud * 9),
+      Math.round(this.fog * 500),
+      this.fogStart.toFixed(2),
+    ].join(',');
     if (refresh || key !== this.baseKey) {
       this.depth.fill(0);
       this.sky(direction, radius);
@@ -301,9 +360,10 @@ export class Raster {
         diff = Math.max(depth[i - 1] || 0, depth[i + 1] || 0, depth[i + w] || 0, depth[i - w] || 0);
       const edge = diff > z * 1.093 + 0.0008 ? 0.864 : 1;
       const n = (this.salt[i & 32767] - 0.5) * 3;
-      data[i * 4] = (c & 255) * edge * (1 - dusk * 0.55) + n;
-      data[i * 4 + 1] = ((c >> 8) & 255) * edge * (1 - dusk * 0.438) + n;
-      data[i * 4 + 2] = ((c >> 16) & 255) * edge * (1 - dusk * 0.24) + dusk * 20 + n;
+      const night = c >>> 24 ? dusk : 0;
+      data[i * 4] = (c & 255) * edge * (1 - night * 0.55) + n;
+      data[i * 4 + 1] = ((c >> 8) & 255) * edge * (1 - night * 0.438) + n;
+      data[i * 4 + 2] = ((c >> 16) & 255) * edge * (1 - night * 0.24) + night * 20 + n;
       data[i * 4 + 3] = 255;
     }
     this.pen.putImageData(this.frame, 0, 0);

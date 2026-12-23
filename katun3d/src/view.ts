@@ -676,7 +676,7 @@ export class HomesteadView {
     this.birds(tick);
     this.weather.update(this.eyes, tick, s.climate);
     this.ink.climate(s.climate);
-    this.ink.draw(tick, this.eyes.walking ? 0 : this.eyes.scale);
+    this.ink.draw(tick, this.eyes.walking ? 0 : this.eyes.distance);
     this.project();
   }
 }

@@ -3,7 +3,12 @@ import { clamp, mix, pi } from './geometry.ts';
 import { Walker, cameraRange, damp, rotateTo, type Here } from './path.ts';
 import { type Hit, type Land } from './land.ts';
 
-const initialAngle = -0.11;
+const initialAngle = -0.57;
+const farmFov = 27;
+const farmTilt = 0.741;
+// Use a longer lens to bring the near and far edges of the farm closer
+// in scale. Preserve the original span for panning, zoom and plot labels.
+const setback = Math.tan((35 * pi) / 360) / Math.tan((farmFov * pi) / 360);
 export class Eyes {
   cam: PerspectiveCamera;
   l: Land;
@@ -16,7 +21,7 @@ export class Eyes {
   x = 0;
   z = 0;
   yaw = initialAngle;
-  tilt = 0.812;
+  tilt = farmTilt;
   zoom = 1;
   back = 5.11;
   look = 0.096;
@@ -27,9 +32,9 @@ export class Eyes {
   scale = 60;
   private temp = new Vector3();
   private aimYaw = initialAngle;
-  private aimPitch = 0.812;
+  private aimPitch = farmTilt;
   private arm = 5.11;
-  private fov = 35;
+  private fov = farmFov;
   private lastMode = false;
   private upright = false;
   constructor(camera: PerspectiveCamera, l: Land) {
@@ -37,14 +42,20 @@ export class Eyes {
     this.l = l;
   }
   fit() {
-    this.x = this.z = 0;
-    this.yaw = this.upright ? pi * 0.5 - 0.059 : initialAngle;
-    this.tilt = this.upright ? 1.168 : 0.812;
+    // Look along the valley in portrait. Bias the centre toward the outer
+    // resource plots so both banks fit without steepening the camera.
+    this.x = this.upright ? 0.5 : 0;
+    this.z = this.upright ? -1.2 : 0;
+    this.yaw = this.upright ? 1.4 : initialAngle;
+    this.tilt = farmTilt;
     this.zoom = 1;
   }
   get maxRange() {
     if (this.upright) return Math.max(19.53 / this.cam.aspect, 25.19) / Math.tan((35 * pi) / 360) + 14.1;
     return Math.max(28.8 / this.cam.aspect, 16.2) / Math.tan((35 * pi) / 360) + 10.8;
+  }
+  get distance() {
+    return this.walking ? this.scale : this.scale * setback;
   }
   get direction() {
     return this.walking ? this.heading : this.yaw;
@@ -86,7 +97,7 @@ export class Eyes {
     this.walking = walk;
     this.release();
     if (walk) {
-      this.heading = initialAngle;
+      this.heading = -0.11;
       this.look = 0.096;
     }
   }
@@ -118,7 +129,7 @@ export class Eyes {
     this.aimPitch = mix(this.aimPitch, walk ? this.look : this.tilt, v);
     const yaw = this.aimYaw,
       pitch = this.aimPitch;
-    this.fov = mix(this.fov, walk ? (speed && p.pace > 0.51 ? 60 : 53) : 35, v);
+    this.fov = mix(this.fov, walk ? (speed && p.pace > 0.51 ? 60 : 53) : farmFov, v);
     if (Math.abs(cam.fov - this.fov) > 0.001) {
       cam.fov = this.fov;
       cam.updateProjectionMatrix();
@@ -137,7 +148,7 @@ export class Eyes {
       this.focus.lerp(this.aim, v);
       this.scale = mix(this.scale, this.maxRange / this.zoom, v);
     }
-    this.position.set(x, y, z).multiplyScalar(this.scale).add(this.focus);
+    this.position.set(x, y, z).multiplyScalar(this.distance).add(this.focus);
     if (!walk) this.position.y = Math.max(this.position.y, this.l.y(this.position.x, this.position.z) + 1.2);
     cam.position.copy(this.position);
     cam.lookAt(this.focus);
@@ -161,7 +172,7 @@ export class Eyes {
         .normalize();
     if (d.y > 0.108) return null;
     let prev = 0;
-    for (let t = 0.16; t < 181; t += Math.min(1.086, 0.21 + t * 0.061)) {
+    for (let t = 0.16; t < this.cam.far; t += Math.min(1.086, 0.21 + t * 0.061)) {
       const x = o.x + t * d.x,
         z = o.z + t * d.z;
       if (o.y + t * d.y <= this.l.walkY(x, z)) {

@@ -33,11 +33,13 @@ npm run verify
 
 The browser build targets the full desktop campaign. `build.mjs` imports `pc/katun/main.ts`, keeps the desktop estate, family, weather, trading, progression, save and language systems, and supplies a different view, cover, guide and footsteps at bundle time. The build adds a guarded session flag and a rescue callback to the browser controller to process rewards and save even when the farm clock is paused. It uses no native runtime. No original desktop files need editing.
 
-All world geometry is procedural. The title, farm and walk views share a camera and renderer. The fallback for browsers without WebGL 2 projects the same scene in software. The share image is a capture of the living title screen.
+The title, farm and walk views share a procedural world. The farm uses a long perspective lens for an isometric look. Walk mode keeps its wider field of view. The shadow maps, light shafts and surface relief use WebGL 2. The software fallback draws the terrain and models with simpler lighting. The share image comes from the title screen.
+
+`surfaces.ts` generates the tileable relief and a map of ground shade, worn soil and lamplight. Set `Brush.finish` for a material before emitting its vertices. When a building moves, `Fields` restores the base terrain map and reapplies the current plots. Keep scenery randomness independent of the detail setting so switching renderers preserves collisions and navigation.
 
 The output in `dist/` includes the soundtrack, fonts, code and notices. Only this directory goes to Cloudflare. The [complete browser collection](../play/README.md) also embeds this build in a single local HTML document.
 
-Stana and the flock animate from distance travelled. In walk view, the legs follow the ground, a jump interrupts the footstep rhythm and the pail swings as Stana turns. Run `node --test katun3d/tests/stride.test.ts` from the repository root to check foot placement, landing cues and model geometry.
+Stana and the flock animate from distance travelled. In walk view, the legs follow the ground, a jump interrupts the footstep rhythm and the pail swings as Stana turns. Rescued lambs follow points interpolated by distance along her trail. Run `node --test katun3d/tests/stride.test.ts` from the repository root to check foot placement, landing cues, flock spacing and model geometry.
 
 ## Remote checks
 

@@ -1,7 +1,7 @@
 import { t, notify } from '../../pc/core/desk.ts';
 import { register, rescue, deliver, headcount, type Search, type HighlandEstate } from './search.ts';
 import { X, Z, bridgeZ, river } from './land.ts';
-import { clearSpace, gap, damp, rotateTo, type Here } from './path.ts';
+import { clearSpace, gap, damp, rotateTo, LambTrail, type Here } from './path.ts';
 import { animal, type Model } from './people.ts';
 import { Brush, seed, TAU, clamp, P } from './geometry.ts';
 import type { Eyes } from './camera.ts';
@@ -11,8 +11,14 @@ export class Bells {
   private state: Search;
   private s: HighlandEstate;
   private eyes: Eyes;
-  private lambs: { at: Here; model: Model; beacon: ReturnType<Brush['mesh']>; walk: number }[] = [];
-  private steps: Here[] = [];
+  private lambs: {
+    at: Here;
+    model: Model;
+    beacon: ReturnType<Brush['mesh']>;
+    shadow: ReturnType<Brush['mesh']>;
+    walk: number;
+  }[] = [];
+  private trail = new LambTrail();
   private tracking = -1;
   private refreshPath = 0;
   private button: HTMLButtonElement;
@@ -50,7 +56,11 @@ export class Bells {
       b.rod([0, 0.034, 0], [0, 0.071, 0], 0.164, 0.144, 0xf98e15, 7);
       b.oval(0, 0.019, 0, 0.048, 0.053, 0.048, P.cut, 5, 2);
       const beacon = b.mesh(ink.actors, ink.mat.flat);
-      this.lambs.push({ at, model: m, beacon, walk: 0 });
+      const shade = new Brush();
+      shade.oval(0, 0, 0, 0.415, 0.012, 0.56, e.l.winter ? 0x9eb1cc : 0x426744, 12, 2);
+      const shadow = shade.mesh(ink.actors, ink.mat.contact);
+      shadow.scale.setScalar(ink.software ? 0.42 : m.root.scale.x);
+      this.lambs.push({ at, model: m, beacon, shadow, walk: 0 });
     }
   }
   private waypoint() {
@@ -91,17 +101,14 @@ export class Bells {
       state = this.state;
     const visible = e.walking && !state.returned;
     for (const a of this.lambs) {
-      a.model.root.visible = a.beacon.visible = visible;
+      a.model.root.visible = a.beacon.visible = a.shadow.visible = visible;
     }
     this.button.hidden = !visible;
     if (!visible) {
-      this.steps.length = 0;
+      this.trail.clear();
       return;
     }
-    if (!this.steps.length || gap(p, this.steps[0]) > 0.11) {
-      this.steps.unshift({ x: p.x, z: p.z });
-      if (this.steps.length > 54) this.steps.pop();
-    }
+    this.trail.record(p);
     let count = 0;
     for (const [i, a] of this.lambs.entries()) {
       const m = a.model.root;
@@ -120,18 +127,14 @@ export class Bells {
       a.beacon.visible = !found;
       let pace = 0;
       if (found) {
-        const at = this.steps[Math.min(this.steps.length - 1, 9 + count++ * 8)];
-        const dx = at.x - m.position.x,
-          dz = at.z - m.position.z,
-          d = Math.hypot(dx, dz);
-        if (d > 0.02) {
-          const step = Math.min(1, (dt * 7.9) / d);
-          m.position.x += step * dx;
-          m.position.z += step * dz;
+        const { x, z } = m.position;
+        const travel = this.trail.follow(count++, m.position, dt);
+        if (travel > 0) {
           m.position.y = e.l.walkY(m.position.x, m.position.z);
-          a.walk += step * d;
-          pace = clamp(d * 1.51);
-          m.rotation.y = rotateTo(m.rotation.y, Math.atan2(dx, dz), damp(10, dt));
+          a.walk += travel;
+          pace = clamp(travel / (dt * m.scale.x));
+          const facing = Math.atan2(m.position.x - x, m.position.z - z);
+          m.rotation.y = rotateTo(m.rotation.y, facing, damp(10, dt));
         }
       } else {
         const q = clearSpace(a.at, e.hits, 0.614);
@@ -140,6 +143,9 @@ export class Bells {
         a.beacon.position.set(q.x, m.position.y + 1.14 + 0.08 * Math.sin(clock * 4 + i), q.z);
         a.beacon.scale.setScalar(clamp(gap(p, q) / 9, 1, 2.5));
       }
+      a.shadow.position.copy(m.position);
+      a.shadow.position.y += 0.021;
+      a.shadow.rotation.y = m.rotation.y;
       a.model.pose(clock + i * 3, a.walk * 5.128, pace);
     }
     const { i, at } = this.waypoint();

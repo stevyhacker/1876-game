@@ -3,10 +3,64 @@ import assert from 'node:assert/strict';
 import { Object3D, MeshBasicMaterial, Mesh, Vector3, DynamicDrawUsage } from 'three';
 import { Brush } from '../src/geometry.ts';
 import { human, animal } from '../src/people.ts';
-import { hoof, between, strideLength } from '../src/stride.ts';
-import { Walker } from '../src/path.ts';
+import { hoof, between, strideLength, Travel } from '../src/stride.ts';
+import { LambTrail, Walker } from '../src/path.ts';
 import { land } from '../src/land.ts';
 import type { Ink } from '../src/ink.ts';
+
+test('rescued lambs move on every frame at the walking and running speeds of the shepherd', () => {
+  for (const speed of [3.77, 6.69]) {
+    for (const rates of [[30], [50], [60], [90], [120], [144], [45, 144, 72, 60, 120]]) {
+      const trail = new LambTrail();
+      const followers = [1.15, 2.15, 3.15].map((gap) => {
+        const root = new Object3D();
+        root.scale.setScalar(0.653);
+        return { root, gap, gait: new Travel() };
+      });
+      let time = 0;
+      trail.record({ x: 0, z: 0 });
+      for (let f = 0; time < 3; f++) {
+        const dt = 1 / rates[f % rates.length];
+        time += dt;
+        const x = time * speed;
+        trail.record({ x, z: 0 });
+        for (const [slot, { root, gap, gait }] of followers.entries()) {
+          const previous = gait.stride;
+          const travel = trail.follow(slot, root.position, dt);
+          gait.update(root, time, 0, 0, true);
+          if (time < 1) continue;
+          assert.ok(Math.abs(x - root.position.x - gap) < 1e-8);
+          assert.ok(Math.abs(travel - dt * speed) < 1e-8);
+          assert.ok(Math.abs(gait.stride - previous) < 1e-8);
+        }
+      }
+    }
+  }
+});
+
+test('lambs follow bends, stay still at rest and catch up at a bounded speed after re-entry', () => {
+  const trail = new LambTrail();
+  const lamb = { x: 0, z: 0 };
+  for (const [x, z] of [[0, 0], [2, 0], [2, 0.75]]) trail.record({ x, z });
+  trail.follow(0, lamb, 1);
+  assert.ok(Math.abs(lamb.x - 1.6) < 1e-8);
+  assert.equal(lamb.z, 0);
+  for (let f = 0; f < 120; f++) {
+    trail.record({ x: 2, z: 0.75 });
+    assert.equal(trail.follow(0, lamb, 1 / 60), 0);
+  }
+  for (let f = 1; f <= 100; f++) {
+    trail.record({ x: 2, z: 0.75 + f / 100 });
+    assert.ok(Math.abs(trail.follow(0, lamb, 1 / 120) - 0.01) < 1e-8);
+  }
+  assert.ok(Math.abs(lamb.x - 2) < 1e-8 && Math.abs(lamb.z - 0.6) < 1e-8);
+  trail.clear();
+  assert.equal(trail.follow(0, lamb, 1 / 60), 0);
+  trail.record({ x: 12, z: 0.6 });
+  assert.equal(trail.follow(0, lamb, 0), 0);
+  assert.equal(trail.follow(0, lamb, 1 / 60), 7.9 / 60);
+  assert.ok(lamb.x > 2);
+});
 
 test('planted feet oppose root travel without slipping and meet the swing with equal velocity', () => {
   for (const speed of [1, 2, 3.77, 6.69]) {

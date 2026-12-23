@@ -47,6 +47,52 @@ export function cameraRange(
   }
   return limit;
 }
+
+// Follow the route Stana walked, including bends around the river. Each
+// lamb's distance behind her is in metres, independent of the render rate.
+const lambGaps = [1.15, 2.15, 3.15];
+export class LambTrail {
+  private points: (Here & { distance: number })[] = [];
+
+  clear() {
+    this.points.length = 0;
+  }
+
+  record({ x, z }: Here) {
+    const points = this.points;
+    const last = points[0];
+    const distance = last ? last.distance + Math.hypot(x - last.x, z - last.z) : 0;
+    if (last && distance === last.distance) return;
+    const head = { x, z, distance };
+    // Keep the exact head even for tiny steps. Merge very short segments
+    // behind it so slow movement can't grow the history without bound.
+    if (points.length > 1 && distance - points[1].distance < 0.04) points[0] = head;
+    else points.unshift(head);
+    const oldest = distance - lambGaps[lambGaps.length - 1];
+    while (points.length > 2 && points[points.length - 2].distance <= oldest) points.pop();
+  }
+
+  follow(slot: number, position: Here, dt: number) {
+    const points = this.points;
+    if (!points.length || dt <= 0) return 0;
+    const target = points[0].distance - lambGaps[slot];
+    let i = 0;
+    while (i + 1 < points.length && points[i + 1].distance > target) i++;
+    const a = points[i],
+      b = points[i + 1] ?? a;
+    const t = a === b ? 0 : (a.distance - target) / (a.distance - b.distance);
+    const dx = mix(a.x, b.x, t) - position.x,
+      dz = mix(a.z, b.z, t) - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 1e-8) return 0;
+    // Newly rescued lambs can catch up without teleporting to the trail.
+    const travel = Math.min(distance, dt * 7.9);
+    position.x += dx * (travel / distance);
+    position.z += dz * (travel / distance);
+    return travel;
+  }
+}
+
 export class Walker {
   x = 0;
   z = 0;

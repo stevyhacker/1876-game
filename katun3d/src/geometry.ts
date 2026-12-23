@@ -49,19 +49,39 @@ export const palette = {
   smoke: 0xf2dfb2,
 };
 export const P = palette;
+// A brush can stamp many surfaces into the same mesh. A single byte tells the
+// material how to catch light, without adding draw calls or changing pigment.
+export const Finish = {
+  plain: 0,
+  limestone: 1,
+  plank: 2,
+  post: 3,
+  crossbeam: 4,
+  tile: 5,
+  iron: 6,
+  lamp: 7,
+  needles: 8,
+  fleece: 9,
+  embers: 10,
+  karst: 11,
+} as const;
+type Surface = (typeof Finish)[keyof typeof Finish];
 export type Ring = [number, number, number?, number?, number?, number?]; // y, rx, rz, cx, cz, phase
 // A single indexed draw per sketch. Pigments are authored in display space, including the
 // hand-picked shadows and highlights. A zero normal asks the shader for a hard face.
 // Soft volumes use three extra bytes per vertex. Indexed wisps and wool share their vertices.
 export class Brush {
+  finish: Surface = Finish.plain;
   private pos: number[] = [];
   private color: number[] = [];
+  private finishes: number[] = [];
   private normal: number[] = [];
   private faces: number[] = [];
   get triangles() {
     return this.faces.length / 3;
   }
   private vertex(p: V, c: number, n?: V) {
+    this.finishes.push(this.finish);
     if (n) this.normal.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127));
     else this.normal.push(0, 0, 0);
     this.color.push((c >> 16) & 255, (c >> 8) & 255, c & 255);
@@ -298,6 +318,7 @@ export class Brush {
         Math.round((nz * co - nx * si) / (s || 1)),
       );
       this.color.push(other.color[i], other.color[i + 1], other.color[i + 2]);
+      this.finishes.push(other.finishes[i / 3]);
     }
     for (const v of other.faces) this.faces.push(v + start);
   }
@@ -305,6 +326,7 @@ export class Brush {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('pigment', new BufferAttribute(new Uint8Array(this.color), 3, true));
+    g.setAttribute('finishId', new BufferAttribute(new Uint8Array(this.finishes), 1));
     g.setAttribute('normal', new BufferAttribute(new Int8Array(this.normal), 3, true));
     g.setIndex(this.faces);
     g.computeBoundingSphere();

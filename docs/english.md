@@ -14,7 +14,7 @@ Six free games explore Montenegro in 1876. Play any of the 20 editions in a brow
 
 Play these editions in English or Montenegrin. [Odbrana](../pc/README.md#odbrana) has 48 maps and an editor. [Posljednji junak 3D](../diorama/) has 24 missions, local co-op and timed combat. Move with **WASD**, strike with **J**, parry with **K** and use your weapon with **L**. In [Katun 3D](../katun3d/), press **V** to walk the pastures or manage the farm. The [mobile projects](../mobile/) include the iOS and Android hosts.
 
-[Download all 20 editions for your browser](https://github.com/stevyhacker/1876-game/releases/download/v1.1.1/1876-browser-games.zip). Extract the ZIP and open `index.html`. For [Windows and Linux x64](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.1), choose the matching unsigned archive and extract the whole folder. Native packages include the 2D PC editions, the 3D action and tower defense games and their demos. Each edition has a separate local save. For 3D, use hardware acceleration and WebGL 2.
+[Download all 20 editions for your browser](https://github.com/stevyhacker/1876-game/releases/download/v1.1.2/1876-browser-games.zip). Extract the ZIP and open `index.html`. For [Windows and Linux x64](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.2), choose the matching unsigned archive and extract the whole folder. Native packages include the 2D PC editions, the 3D action and tower defense games and their demos. Each edition has a separate local save. For 3D, use hardware acceleration and WebGL 2.
 
 ## Original games
 

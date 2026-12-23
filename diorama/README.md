@@ -1,6 +1,6 @@
 # Crna Gora 1876 · 3D
 
-[Odbrana 3D](https://play.bogosavljevic.me/odbrana-3d) · [Posljednji junak 3D](https://play.bogosavljevic.me/posljednji-junak-3d) · [Katun 3D](../katun3d/) · [Windows / Linux](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.1)
+[Odbrana 3D](https://play.bogosavljevic.me/odbrana-3d) · [Posljednji junak 3D](https://play.bogosavljevic.me/posljednji-junak-3d) · [Katun 3D](../katun3d/) · [Windows / Linux](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.2)
 
 ## Igraj
 

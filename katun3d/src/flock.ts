@@ -1,5 +1,5 @@
 import { Vector3, type Object3D, type Material } from 'three';
-import { Brush, P, group, tint, mix, smooth, seed, TAU, type V } from './geometry.ts';
+import { Brush, Finish, P, group, tint, mix, smooth, seed, TAU, type V } from './geometry.ts';
 import { cap, brass, ivory, hair, cherry } from './portrait.ts';
 import { Travel, between, hoof, joint } from './stride.ts';
 
@@ -15,6 +15,7 @@ export function animal(parent: Object3D, mat: Material, dog: boolean, index: num
   const r = seed(index + 2830);
   const b = new Brush(),
     face = new Brush();
+  if (!dog) b.finish = Finish.fleece;
   b.oval(
     0,
     0,
