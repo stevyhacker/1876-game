@@ -1,6 +1,8 @@
 # Crna Gora · 1876
 
-[**Igraj svih šest igara**](https://play.bogosavljevic.me/) · [Video od 2D do 3D (20 s)](docs/trailer/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
+[**Igraj svih šest igara**](https://play.bogosavljevic.me/) · [Preuzmi video i titlove](docs/trailer/) · [English guide](docs/english.md) · [Istorijski izvori](docs/istorija.md) · [MIT](LICENSE)
+
+https://github.com/user-attachments/assets/d403ed88-11bd-4e05-bbee-67a9343c031b
 
 Šest besplatnih igara i 20 izdanja za telefon i računar. Igraj direktno u pregledaču. Izvorne igre su na crnogorskom, a proširene verzije podržavaju i engleski. Crteži i 3D prizori nastaju iz koda. Svaka igra ima svoju [instrumentalnu temu](assets/music/) nadahnutu crnogorskom muzičkom tradicijom. Muzika i dio [zvučnih efekata](assets/foley/) nastali su uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
 
