@@ -1,6 +1,6 @@
 # Montenegro, 1876
 
-[Play all six games](https://play.bogosavljevic.me/) · [Crnogorski](../README.md) · [MIT license](../LICENSE)
+[Play all six games](https://play.bogosavljevic.me/) · [From 2D to 3D trailer (20s)](trailer/) · [Crnogorski](../README.md) · [MIT license](../LICENSE)
 
 Six free games explore Montenegro in 1876. Play any of the 20 editions in a browser, including five standalone demos. The games were made with OpenAI Codex. Code draws the artwork. Each game has a different [instrumental score](../assets/music/) generated with Google Lyria 4, inspired by Montenegrin music of the period. The six pieces range from a bowed call inspired by the gusle to a pastoral flute melody. The [sound effects](../assets/foley/) mix short clips from Google Lyria 4 with custom sound synthesis.
 

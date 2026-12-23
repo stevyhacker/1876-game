@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:01,915
+[Topot kopita, bubanj i brzi potezi gudala]
+
+2
+00:00:02,000 --> 00:00:03,920
+[Zamah i zveket sablji]
+
+3
+00:00:04,000 --> 00:00:05,910
+[Pucanj se čuje preko gudača]
+
+4
+00:00:06,000 --> 00:00:07,140
+[Zveket sablji i udarci bubnja]
+
+5
+00:00:07,200 --> 00:00:09,550
+[Udarci čekića dok se kula podiže]
+
+6
+00:00:09,700 --> 00:00:12,080
+[Topovska paljba i tutnjava kamenja]
+
+7
+00:00:12,200 --> 00:00:14,520
+[Pastirska frula i pucketanje vatre]
+
+8
+00:00:14,600 --> 00:00:15,730
+[Koraci po suvoj travi]
+
+9
+00:00:15,800 --> 00:00:16,940
+[Blejanje jagnjeta i zvonce]
+
+10
+00:00:17,000 --> 00:00:19,930
+[Posljednji udarac bubnja. Frula utihne.]

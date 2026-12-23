@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:01,915
+[Hooves, drums and quick bow strokes]
+
+2
+00:00:02,000 --> 00:00:03,920
+[A blade whistles, then steel rings]
+
+3
+00:00:04,000 --> 00:00:05,910
+[A shot rings out over the strings]
+
+4
+00:00:06,000 --> 00:00:07,140
+[Clashing swords and a drum roll]
+
+5
+00:00:07,200 --> 00:00:09,550
+[Hammer blows as the tower rises]
+
+6
+00:00:09,700 --> 00:00:12,080
+[Cannon fire and falling rocks]
+
+7
+00:00:12,200 --> 00:00:14,520
+[A shepherd’s flute and a crackling fire]
+
+8
+00:00:14,600 --> 00:00:15,730
+[Footsteps in dry grass]
+
+9
+00:00:15,800 --> 00:00:16,940
+[A lamb bleats. A bell jingles.]
+
+10
+00:00:17,000 --> 00:00:19,930
+[A final drumbeat. The flute fades.]
