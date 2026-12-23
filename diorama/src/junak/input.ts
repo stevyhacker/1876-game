@@ -1,8 +1,7 @@
 import { Controls as Desktop } from '../../../pc/junak/input.ts';
 import { send } from './orders.ts';
-import { current, markers } from '../../../v5/src/mission.ts';
+import { markers } from '../../../v5/src/mission.ts';
 import { dist2 } from '../../../v5/src/field.ts';
-import { t } from '../../../pc/core/desk.ts';
 export { focusFirst } from '../../../pc/junak/input.ts';
 type Contact = {
   x: number;
@@ -12,15 +11,67 @@ type Contact = {
   travel: boolean;
   pl: number;
   ring: HTMLElement;
+  radius: number;
 };
+
+function steer(p: Contact, x: number, y: number) {
+  const dx = x - p.x,
+    dy = y - p.y,
+    d = Math.hypot(dx, dy);
+  if (!p.travel && d < 8) return;
+  p.travel = true;
+  p.ring.hidden = false;
+  p.ring.classList.add('held');
+  // A little play around the centre lets the thumb rest without drifting.
+  const scale = d <= 5 ? 0 : Math.min(1, (d - 5) / (p.radius - 5)) / d;
+  p.dx = dx * scale;
+  p.dy = dy * scale;
+  const tip = p.ring.firstElementChild as HTMLElement;
+  tip.style.transform = `translate(${p.dx * p.radius}px, ${p.dy * p.radius}px)`;
+}
+
+function release({ ring }: Contact) {
+  if (ring.classList.contains('d-rest')) {
+    ring.classList.remove('held');
+    (ring.firstElementChild as HTMLElement).style.transform = '';
+  } else ring.remove();
+}
 
 // Touch and mouse share a terrain pick. A drag acts as an analogue stick;
 // in co-op each half of the battlefield controls its own hero.
 export class Controls extends Desktop {
   private contacts = new Map<number, Contact>();
+  private presses = new Map<number, HTMLButtonElement>();
   constructor(...args: ConstructorParameters<typeof Desktop>) {
     super(...args);
     const [hooks, canvas] = args;
+    const hud = document.querySelector<HTMLElement>('#j-hud')!;
+    // Browsers normally only synthesize a click for the first finger. Fire
+    // on contact so the other thumb can parry while the stick stays down.
+    const ability = (e: Event) => (e.target as Element).closest<HTMLButtonElement>('.j-ability');
+    let touch = false;
+    hud.addEventListener('pointerdown', (e) => {
+      touch = e.pointerType === 'touch';
+      const button = ability(e);
+      if (!touch || !button || !hooks.active()) return;
+      e.preventDefault();
+      button.setPointerCapture(e.pointerId);
+      this.presses.set(e.pointerId, button);
+      button.classList.add('held');
+      button.click();
+    });
+    hud.addEventListener('click', (e) => {
+      // Ignore the delayed compatibility click, keeping keyboard, mouse,
+      // assistive activation and the single explicit click above intact.
+      if (touch && e.detail && ability(e)) e.stopPropagation();
+    });
+    const lift = (e: PointerEvent) => {
+      this.presses.get(e.pointerId)?.classList.remove('held');
+      this.presses.delete(e.pointerId);
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+      hud.addEventListener(type, lift);
+
     const begin = (e: PointerEvent) => {
       if (e.pointerType !== 'touch' || !hooks.active()) return;
       e.stopImmediatePropagation();
@@ -30,14 +81,37 @@ export class Controls extends Desktop {
         y = e.clientY - r.top;
       const pl = hooks.party()?.ally && x > r.width / 2 ? 1 : 0;
       if ([...this.contacts.values()].some((c) => c.pl === pl)) return;
-      const ring = document.createElement('div');
-      ring.className = 'd-stick' + (pl ? ' second' : '');
-      ring.style.left = x + 'px';
-      ring.style.top = y + 'px';
-      ring.innerHTML = '<i></i>';
-      ring.hidden = true;
-      canvas.parentElement?.append(ring);
-      this.contacts.set(e.pointerId, { x, y, dx: 0, dy: 0, travel: false, pl, ring });
+      const dock = hud.querySelector<HTMLElement>('.d-rest');
+      const box = dock?.getBoundingClientRect();
+      // The visible pad has a fixed centre. A press on its rim steers
+      // immediately and never issues a tap-to-travel order on release.
+      if (
+        dock &&
+        box?.width &&
+        Math.hypot(e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2) <= box.width / 2 + 5
+      ) {
+        const p = {
+          x: box.x - r.left + box.width / 2,
+          y: box.y - r.top + box.height / 2,
+          dx: 0,
+          dy: 0,
+          travel: true,
+          pl,
+          ring: dock,
+          radius: box.width * 0.31,
+        };
+        this.contacts.set(e.pointerId, p);
+        steer(p, x, y);
+      } else {
+        const ring = document.createElement('div');
+        ring.className = 'd-stick' + (pl ? ' second' : '');
+        ring.style.left = x + 'px';
+        ring.style.top = y + 'px';
+        ring.innerHTML = '<i></i>';
+        ring.hidden = true;
+        hud.prepend(ring);
+        this.contacts.set(e.pointerId, { x, y, dx: 0, dy: 0, travel: false, pl, ring, radius: 30 });
+      }
       canvas.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
@@ -45,25 +119,15 @@ export class Controls extends Desktop {
       if (!p) return;
       e.stopImmediatePropagation();
       e.preventDefault();
-      const r = canvas.getBoundingClientRect(),
-        dx = e.clientX - r.left - p.x,
-        dy = e.clientY - r.top - p.y;
-      const d = Math.hypot(dx, dy);
-      if (!p.travel && d < 8) return;
-      p.travel = true;
-      p.ring.hidden = false;
-      const divisor = Math.max(d, 36);
-      p.dx = dx / divisor;
-      p.dy = dy / divisor;
-      const tip = p.ring.firstElementChild as HTMLElement;
-      tip.style.transform = 'translate(' + p.dx * 33 + 'px,' + p.dy * 33 + 'px)';
+      const r = canvas.getBoundingClientRect();
+      steer(p, e.clientX - r.left, e.clientY - r.top);
     };
     const end = (e: PointerEvent) => {
       const p = this.contacts.get(e.pointerId);
       if (!p) return;
       e.stopImmediatePropagation();
       this.contacts.delete(e.pointerId);
-      p.ring.remove();
+      release(p);
       if (!hooks.active() || e.type !== 'pointerup' || p.travel || p.pl) return;
       const s = hooks.party()!,
         stage = hooks.stage()!;
@@ -77,37 +141,17 @@ export class Controls extends Desktop {
     canvas.addEventListener('pointermove', move, true);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       canvas.addEventListener(type, end, true);
-    // Real labels, including an accessible shortcut to the next objective.
-    if (matchMedia('(pointer:coarse)').matches) {
-      const next = document.createElement('button');
-      next.className = 'd-next';
-      next.ariaLabel = t('Prati cilj', 'Travel to objective');
-      next.innerHTML =
-        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="m4 14 22-10-10 22-2-10z" fill="currentColor"/></svg>';
-      next.onclick = () => {
-        const s = hooks.party();
-        if (s?.quest && hooks.active()) {
-          const p = current(s);
-          if (p) send(s, p);
-        }
-      };
-      document.querySelector('#j-field')!.insertBefore(next, document.querySelector('#j-curtain'));
-      const hud = document.querySelector('#j-hud')!;
-      new MutationObserver(() => {
-        const s = hooks.party();
-        next.hidden = !s?.quest || hud.hasAttribute('hidden');
-        const msg = hud.querySelector('#j-message');
-        if (msg && msg.textContent?.startsWith('WASD'))
-          msg.textContent = s?.quest
-            ? t('Povuci za kretanje · Dodirni cilj', 'Drag to move · Tap a destination')
-            : t('Povuci za kretanje', 'Drag to move');
-      }).observe(hud, { subtree: true, childList: true, attributeFilter: ['hidden'] });
-    }
+    window.addEventListener('resize', () => this.releaseTouches());
+  }
+  private releaseTouches() {
+    for (const p of this.contacts.values()) release(p);
+    this.contacts.clear();
+    for (const button of this.presses.values()) button.classList.remove('held');
+    this.presses.clear();
   }
   override clear() {
     super.clear();
-    for (const p of this.contacts.values()) p.ring.remove();
-    this.contacts.clear();
+    this.releaseTouches();
   }
   override sample(...args: Parameters<Desktop['sample']>) {
     const a = super.sample(...args);

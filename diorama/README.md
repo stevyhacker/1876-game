@@ -10,6 +10,8 @@ U igri **Posljednji junak** odigraj 24 zadatka u četiri knjige. Počni na Graho
 
 Kreći se pomoću **WASD**. Pritisni **J** za udarac. Prati zlatnu oznaku i poveži tri udarca za završni zamah. Pritisni **K** tik prije napada protivnika, pa **J** za protivudar. **L** koristi izabrano oružje, **Space** je juriš, **E** poklič, a **M** karta. Pazi na izdržljivost. U zadatku možeš dobiti najviše dva dara.
 
+Na telefonu pomjeraj palicu lijevim palcem, a desnim dodirni **Udarac** ili **Pariraj**. Možeš i da povučeš prstom po terenu ili da dodirneš odredište. Strelica pored zadatka vodi te do cilja. Kad igrate udvoje, svako se kreće povlačenjem po svojoj polovini terena.
+
 ## Play
 
 Open a built HTML file directly or extract a desktop archive and run the executable inside. Switch between Montenegrin and English on the title screen. **F1** opens the field guide and **Esc** pauses the game. Use a browser with hardware-accelerated WebGL 2 for 3D. When a software renderer is detected, the game asks which view to use for this session. If the device cannot create a WebGL 2 context, **Play in 2D** keeps this edition’s rules and progress.
@@ -31,7 +33,9 @@ Open a built HTML file directly or extract a desktop archive and run the executa
 | Strike, parry, weapon | J, K, L | Comma, period, slash |
 | Dash, rally | Space, E | Right Shift, Enter |
 
-Join a second player from the campaign screen. On touchscreens, drag to move, tap a destination to travel and use the action buttons to fight. **M** opens the map. The [original 2D PC edition](../pc/README.md#posljednji-junak) retains its automatic attacks.
+Join a second player from the campaign screen. **M** opens the map. The [original 2D PC edition](../pc/README.md#posljednji-junak) retains its automatic attacks.
+
+On a phone, steer with the left stick and tap **Strike** or **Parry** with your right thumb. You can also drag on the field, tap a destination or use the arrow beside the mission to travel to the objective. In co-op, each player drags on their half of the field.
 
 The browser uses storage under `pc1876.3d.` when permitted. Copying or moving a file can change the storage area in some browsers. Native packages use `Montenegro1876/<edition>/Profiles/local` in the system application data folder. The 3D games, original desktop releases, trial versions and browser previews have separate saves. These packages are unsigned and run offline without Steam.
 
@@ -70,6 +74,8 @@ node diorama/tests/tour.mjs junak-demo
 node diorama/tests/sessions.mjs junak
 node diorama/tests/sessions.mjs odbrana
 node diorama/tests/controls.mjs
+node diorama/tests/touch.mjs --3d
+node diorama/tests/touch.mjs --webkit
 node diorama/tests/practice.mjs
 PC_DIORAMA=1 node pc/tests/hero-ui.mjs
 PC_DIORAMA=1 node pc/tests/courier.mjs

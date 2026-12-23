@@ -1,4 +1,5 @@
 import { manual } from './duel.ts';
+import { touchControls } from './input.ts';
 import { label as keycap } from '../core/keys.ts';
 import { legend } from '../core/keys.ts';
 import { t, icon, button, key, tool, pic, tip, quit, wishlist } from '../core/desk.ts';
@@ -363,6 +364,53 @@ export function help(n: number) {
           'Choose up to two gifts per mission. Strike to activate the falcon, lightning and orbiting stars. Defeat 12 foes and land a counter or a finisher to evolve your weapon.',
         ),
       ]);
+    } else if (touchControls()) {
+      rows.splice(
+        0,
+        rows.length,
+        [
+          t('Kretanje', 'Move'),
+          t(
+            'Pomjeri palicu ili povuci po terenu. Dok se krećeš jednim palcem, drugim dodirni dugme za napad.',
+            'Use the stick or drag on the field. Keep moving with one thumb and tap actions with the other.',
+          ),
+        ],
+        [
+          t('Udarac · Pariraj', 'Strike · Parry'),
+          t(
+            'Usmjeri udarac pokretom ili zastani da se okreneš prema protivniku. Poveži tri udarca kad rombovi zasijaju. Pariraj na zlatni znak i odmah udari da uzvratiš.',
+            'Move to aim or stand still to face a nearby foe. Time three strikes with the diamonds. Tap Parry when the warning turns gold, then Strike to counter.',
+          ),
+        ],
+        [
+          t('Zamah · Pucaj', 'Sweep · Fire'),
+          t(
+            'Dodirni sliku oružja za širok zamah jataganom ili pucanj. Zeleni mjerač pokazuje izdržljivost. Odmori između napada.',
+            'Tap your weapon for a wide sweep or a shot. Rest between attacks to refill the green stamina bar.',
+          ),
+        ],
+        [
+          t('Juriš · Poklič', 'Dash · Rally'),
+          t(
+            'Jurišem izbjegni udarac. Kad se poklič napuni, dodirni barjak da odbaciš protivnike i obnoviš zdravlje.',
+            'Dash to evade a hit. When Rally is full, tap the flag to push enemies back and heal.',
+          ),
+        ],
+        [
+          t('Karta i zadaci', 'Map and objectives'),
+          t(
+            'Dodirni mjesto na terenu ili karti da kreneš tamo. Strelica pored zadatka vodi te do cilja.',
+            'Tap a destination on the field or map. The arrow beside the mission takes you to the objective.',
+          ),
+        ],
+        [
+          two,
+          t(
+            'Prvi igrač se kreće povlačenjem po lijevoj polovini terena, a drugi po desnoj. Drugi igrač koristi plava dugmad.',
+            'Drag on the left half of the field for player one and the right half for player two. Player two uses the blue-rimmed buttons.',
+          ),
+        ],
+      );
     } else {
       rows.splice(
         0,
@@ -441,7 +489,7 @@ export function orders(s: Party) {
         .join('')
     : '';
   return `<div class="j-scout"><div><canvas id="j-route"></canvas>
-    <p>${q ? t('Izaberi mjesto na karti za kretanje.', 'Click any point on the map to move there.') : lang.modeName(s.mode)}</p></div>
+    <p>${q ? t('Izaberi mjesto na karti za kretanje.', 'Choose a point on the map to move there.') : lang.modeName(s.mode)}</p></div>
     <section><h3>${q ? lang.objective(s) : lang.wave + ' ' + s.step}</h3><p>${q ? word(captions[q.id].hint) : lang.zones}</p>
       ${small('closeDesk', lang.resume, true)}${q ? small('navigate', t('Prati cilj', 'Travel to objective')) : ''}
     </section></div>

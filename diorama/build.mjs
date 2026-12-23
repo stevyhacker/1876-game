@@ -71,7 +71,7 @@ for (const id of ids.length ? ids : products) {
     build({
       ...opt,
       stdin: {
-        contents: `@import "./pc/${game}/style.css"; @import "./diorama/src/style.css";${game === 'odbrana' ? '@import "./diorama/src/odbrana/style.css";' : ''}`,
+        contents: `@import "./pc/${game}/style.css"; @import "./diorama/src/style.css"; @import "./diorama/src/${game}/style.css";`,
         loader: 'css',
         resolveDir: root,
       },

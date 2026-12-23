@@ -8,6 +8,7 @@ import { markers } from '../../v5/src/mission.ts';
 import { dist2 } from '../../v5/src/field.ts';
 
 const fresh = (): Aim => ({ x: 0, y: 0 });
+export const touchControls = () => manual && matchMedia('(pointer: coarse)').matches;
 type Hooks = {
   party: () => Party | null;
   stage: () => Stage | null;

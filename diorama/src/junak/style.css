@@ -1,0 +1,421 @@
+/* The moving stick shares its face with the fixed thumb pad. Both are
+   transparent to hit testing: the terrain canvas owns the whole gesture. */
+.d-stick {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  width: 90px;
+  aspect-ratio: 1;
+  margin: -45px;
+  border-radius: 50%;
+  color: #ffdf9d;
+  border: 1.5px solid currentColor;
+  background: radial-gradient(circle, #1c110875 35%, #22180fcc);
+  box-shadow:
+    inset 0 0 0 3px #160e08ab,
+    0 2px 7px #120c0799;
+}
+.d-stick.second {
+  color: #9de2fd;
+}
+.d-stick::before,
+.d-stick::after {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  background: currentColor;
+  clip-path: polygon(50% 0, 57% 8%, 43% 8%, 50% 0, 50% 100%, 43% 92%, 57% 92%, 50% 100%);
+}
+.d-stick::after {
+  transform: rotate(90deg);
+}
+.d-stick i {
+  z-index: 1;
+  width: 40%;
+  aspect-ratio: 1;
+  border: 1.5px solid;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 48% 20%, #997447, #4f3520 55%, #22150e);
+  box-shadow:
+    0 3px 6px #160b05c7,
+    inset 0 0 0 3px #24140896;
+}
+.d-stick.held i {
+  background: radial-gradient(ellipse at 48% 20%, #ffe5a6, #bd773c 65%, #512e16);
+}
+.d-stick:not([hidden]) ~ .d-rest {
+  visibility: hidden;
+}
+
+/* Keep the map, objective shortcut and pause in the header. The familiar
+   brass and enamel colours carry over from the desktop HUD. */
+#j-field #j-hud.touch {
+  --inset: clamp(10px, 3vw, 22px);
+  --left: max(var(--inset), var(--safe-left));
+  --right: max(var(--inset), var(--safe-right));
+  --foot: max(8px, var(--safe-bottom));
+  --deck: calc(var(--foot) + 34px);
+  --key: clamp(50px, min(14.6vw, 16vh), 66px);
+  --space: clamp(7px, 2.1vw, 11px);
+  --cluster: calc(3 * var(--key) + 2 * var(--space));
+  --stick: clamp(90px, min(27vw, 31vh), 124px);
+  --deck-height: calc(2.36 * var(--key) + var(--space));
+  display: grid;
+  grid-template-areas: 'hero radar pause' 'mission mission mission' 'score score score';
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-content: start;
+  align-items: center;
+  gap: 8px;
+  padding: max(9px, var(--safe-top)) var(--right) 0 var(--left);
+  font-size: clamp(11px, 3vw, 13px);
+  touch-action: none;
+  & button {
+    touch-action: none;
+  }
+  & .j-sky {
+    z-index: -1;
+  }
+  & #j-time {
+    display: none;
+  }
+  & .j-player {
+    container-type: inline-size;
+    position: static;
+    grid-area: hero;
+    width: 100%;
+    max-width: 252px;
+    min-width: 0;
+    padding: 4px 8px 4px 5px;
+    gap: 6px;
+  }
+  & .hero-face {
+    width: 36px;
+    height: 36px;
+  }
+  & .j-id {
+    gap: 3px;
+  }
+  & .j-life {
+    font-size: 11px;
+  }
+  & #j-radar {
+    position: static;
+    grid-area: radar;
+    width: 68px;
+    height: 46px;
+  }
+  & .j-pause {
+    position: static;
+    grid-area: pause;
+    justify-self: end;
+    width: 46px;
+    height: 46px;
+    font-size: 16px;
+  }
+  & .d-mission {
+    grid-area: mission;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    justify-content: center;
+  }
+  & #j-brief {
+    position: relative;
+    inset: auto;
+    transform: none;
+    min-width: 0;
+    max-width: none;
+    min-height: 46px;
+    padding: 5px 13px;
+    font-size: 1em;
+  }
+  & .d-next {
+    width: 46px;
+    height: 46px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid #e9c182;
+    color: #ffdf9d;
+    background: radial-gradient(ellipse at 52% 20%, #644428, #23170f 80%);
+    box-shadow:
+      inset 0 0 0 2px #1c120b,
+      inset 0 0 0 3px #ba904f99,
+      0 2px 6px #140e09a1;
+  }
+  & .d-next svg {
+    width: 26px;
+    height: 26px;
+  }
+  & #j-score {
+    grid-area: score;
+    position: static;
+    justify-self: center;
+  }
+  & #j-growth {
+    left: 50%;
+    bottom: var(--foot);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: none;
+    min-width: 0;
+    font-size: 12px;
+    padding: 3px 12px;
+    gap: 9px;
+  }
+  & #j-growth .j-meter {
+    width: min(32vw, 158px);
+  }
+  & #j-message {
+    bottom: calc(var(--deck) + var(--deck-height) + 19px);
+    max-width: calc(100% - var(--left) - var(--right));
+    width: max-content;
+    font-size: 13px;
+    text-align: center;
+    text-wrap: balance;
+    padding: 5px 16px;
+    background: linear-gradient(90deg, transparent, #140e09e0 12%, #140e09e0 88%, transparent);
+  }
+  & .d-rest {
+    left: calc(var(--left) + var(--inset));
+    bottom: calc(var(--deck) + 0.12 * var(--key));
+    width: var(--stick);
+    margin: 0;
+    opacity: 0.8;
+  }
+  & .d-rest.held {
+    opacity: 1;
+  }
+
+  /* The top three share a row. The thumb rests on the larger pair below. */
+  & .j-skills {
+    /* A near miss between actions must not issue a movement order. */
+    pointer-events: auto;
+    bottom: var(--deck);
+    right: var(--right);
+    width: var(--cluster);
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: var(--space);
+    place-items: center;
+  }
+  & .j-stamina {
+    height: 5px;
+    bottom: calc(100% + 5px);
+    left: 6%;
+    right: 6%;
+  }
+  & .j-ability {
+    --face: #64452d;
+    --shade: #211610;
+    --rim: #c89d61;
+    --size: var(--key);
+    grid-column: span 2;
+    flex: none;
+    border-radius: 50%;
+    border: 1.5px solid var(--rim);
+    width: var(--size);
+    height: var(--size);
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    gap: 2px;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 12%, var(--face), var(--shade) 84%);
+    box-shadow:
+      0 0 0 2px #21150ec7,
+      inset 0 0 0 2px #1d100b,
+      inset 0 0 0 3px #fff0b644,
+      0 3px 8px #120b0799;
+    text-shadow: 0 1px 2px #000;
+    transition: filter 90ms;
+  }
+  & .j-ability[data-action-key='1'] {
+    order: -1;
+  }
+  & .j-ability[data-move='guard'] {
+    --face: #396882;
+    --shade: #0b2235;
+    --size: calc(1.14 * var(--key));
+    grid-area: 2 / 1 / 3 / 4;
+    justify-self: end;
+  }
+  & .j-ability[data-move='cut'] {
+    --face: #cd4326;
+    --shade: #601810;
+    --rim: #ffc879;
+    --size: calc(1.36 * var(--key));
+    grid-area: 2 / 4 / 3 / 7;
+    justify-self: start;
+  }
+  & .j-ability .icon {
+    width: calc(0.41 * var(--size));
+    height: calc(0.41 * var(--size));
+    color: #ffe1a1;
+    filter: drop-shadow(0 1px 1px #201106ba);
+  }
+  & .j-ability .j-iron {
+    height: calc(0.41 * var(--size));
+    width: calc(0.62 * var(--size));
+  }
+  & .j-ability strong {
+    font-size: clamp(10px, calc(var(--size) * 0.2), 14px);
+    font-weight: 710;
+  }
+  & .j-ability :is(b, small) {
+    height: calc(0.41 * var(--size));
+  }
+  & .j-ability small {
+    position: absolute;
+    top: calc(50% - 0.31 * var(--size) - 1px);
+    display: grid;
+    place-items: center;
+    font-size: calc(0.245 * var(--size));
+    color: #ffe1a1;
+    font-variant-numeric: tabular-nums;
+  }
+  & .j-ability:has(small:not(:empty)) b {
+    opacity: 0.16;
+  }
+  & .j-ability:not(.ready):not(.sweet) {
+    --rim: #8a7255;
+    --face: #3d3026;
+    --shade: #16100b;
+  }
+  & .j-ability:is(.sweet, .danger) {
+    border-color: #fff5c1;
+    box-shadow:
+      inset 0 0 12px #ffb71ba3,
+      0 0 0 2px #f8ab3f,
+      0 0 15px #ffc14f;
+  }
+  & .j-ability:is(.held, :active) {
+    translate: none;
+    transform: none;
+    filter: brightness(1.48);
+    transition: none;
+  }
+}
+
+@container (max-width: 186px) {
+  #j-hud.touch .j-kit {
+    display: none;
+  }
+}
+@container (max-width: 133px) {
+  #j-hud.touch .j-id b {
+    display: none;
+  }
+  #j-field #j-hud.touch .hero-face {
+    width: 29px;
+    height: 29px;
+  }
+}
+@media (pointer: coarse) {
+  #p-modal :is(.j-scout, .j-pause, .j-tabs) button,
+  #p-modal .p-title .p-tool,
+  #j-curtain :is(.p-btn, .p-tool) {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: max(13px, 1rem);
+  }
+  /* Restoring focus after a dialog can leave a hover tip on the field. */
+  #app[data-page='play'] ~ #p-hint,
+  #j-curtain kbd {
+    display: none;
+  }
+  @media (max-height: 440px) {
+    #p-modal .p-title {
+      padding-block: 6px;
+    }
+    #p-modal .j-pause {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #p-modal .j-pause :is(.j-chapter, [data-pc='closeDesk']) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+@media (min-width: 540px) {
+  #j-field #j-hud.touch:not(.duo) {
+    grid-template-areas: 'hero mission radar pause' 'score score score score';
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(68px, 1fr) 46px;
+    & #j-radar {
+      justify-self: end;
+    }
+    & .d-mission {
+      max-width: min(43vw, 345px);
+    }
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 500px) {
+  #j-field #j-hud.touch {
+    --deck: calc(var(--foot) + 7px);
+    --inset: 14px;
+    --left-controls: calc(var(--inset) + var(--stick));
+    font-size: 11px;
+    &.duo {
+      --left-controls: var(--cluster);
+    }
+    & :is(#j-message, #j-growth) {
+      left: calc(var(--left) + var(--left-controls) + 8px);
+      right: calc(var(--right) + var(--cluster) + 8px);
+      transform: none;
+      margin: auto;
+      width: auto;
+      max-width: 280px;
+    }
+    & #j-growth .j-meter {
+      flex: 1;
+      width: auto;
+    }
+    & #j-message {
+      bottom: calc(var(--deck) + 22px);
+      font-size: 12px;
+      padding: 5px 10px;
+    }
+  }
+}
+
+/* Keep the centre clear between the two players' controls. Stack the
+   actions in two colour-coded rows on narrow portrait screens. */
+#j-field #j-hud.touch.duo {
+  --key: clamp(48px, min(10vw, 15vh), 60px);
+  --space: 7px;
+  grid-template-areas: 'hero partner pause' 'mission mission radar' 'score score score';
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  & .j-player2 {
+    grid-area: partner;
+  }
+  & .j-kit {
+    display: none;
+  }
+  & .j-skills1 {
+    left: var(--left);
+    right: auto;
+    bottom: var(--deck);
+  }
+  & .j-skills2 .j-ability {
+    --rim: #8edce1;
+  }
+  @media (max-width: 499px) {
+    --key: clamp(48px, 14vw, 56px);
+    --cluster: calc(5 * var(--key) + 4 * var(--space));
+    --deck-height: calc(2 * var(--key) + 19px);
+    & .j-skills {
+      grid-template-columns: repeat(5, 1fr);
+      left: 50%;
+      transform: translateX(-50%);
+      right: auto;
+    }
+    & .j-skills1 {
+      bottom: calc(var(--deck) + var(--key) + 19px);
+    }
+    & .j-ability {
+      --size: var(--key);
+      grid-area: auto;
+      order: 0;
+      justify-self: center;
+    }
+  }
+}

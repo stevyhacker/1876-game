@@ -133,51 +133,6 @@
 #j-world {
   touch-action: none;
 }
-.d-stick,
-.d-next {
-  position: absolute;
-  border-radius: 50%;
-  box-shadow:
-    0 2px 8px #08162070,
-    inset 0 0 0 2px #07142177;
-}
-.d-stick {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  margin: -42px;
-  pointer-events: none;
-  color: #ffd472;
-  border: 1.5px solid;
-  background: #07172366;
-}
-.d-stick.second {
-  color: #9de2fd;
-}
-.d-stick i {
-  display: block;
-  width: 31px;
-  height: 31px;
-  border-radius: 50%;
-  border: 2px solid;
-  background: #f3ce7440;
-}
-.d-next {
-  left: calc(11.6em + 16px);
-  bottom: 1.35em;
-  width: 42px;
-  height: 42px;
-  border: 1px solid #e8b866;
-  background: #11212bec;
-  color: #ffdd9b;
-  display: grid;
-  place-items: center;
-}
-.d-next svg {
-  width: 25px;
-  height: 25px;
-}
 .diorama .p-imprint,
 .diorama .p-launch {
   user-select: none;
@@ -233,13 +188,6 @@
   .diorama #j-hud #j-radar kbd {
     display: none;
   }
-  .diorama .d-next {
-    left: calc(max(10em, env(safe-area-inset-left) + 8.5em));
-    bottom: 1.02em;
-  }
-  .diorama #j-hud.duo ~ .d-next {
-    display: none;
-  }
   .diorama #j-hud .j-skills {
     right: max(var(--gap), env(safe-area-inset-right));
   }
@@ -258,13 +206,6 @@
   .diorama.pc .p-tool {
     min-height: 33px;
     min-width: 33px;
-  }
-  .diorama #j-hud .j-ability {
-    min-height: 48px;
-    min-width: 48px;
-  }
-  .diorama #j-hud .j-ability kbd {
-    display: none;
   }
 }
 
@@ -441,8 +382,7 @@
     width: 32vw;
   }
   .diorama #j-hud #j-radar,
-  .diorama #j-hud .j-skills,
-  .diorama .d-next {
+  .diorama #j-hud .j-skills {
     bottom: calc(max(1em, env(safe-area-inset-bottom)) + 3.24em);
   }
   .diorama #j-hud .j-skills {

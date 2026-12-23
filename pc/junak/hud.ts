@@ -1,5 +1,6 @@
 import { manual, imminent, onBeat, reserve, recoverTime, targetXP } from './duel.ts';
 import { label, legend } from '../core/keys.ts';
+import { touchControls } from './input.ts';
 import { el, icon, t, tool, tip } from '../core/desk.ts';
 import { time } from '../../shared/clock.ts';
 import { fit } from '../../src/art/cover.ts';
@@ -139,14 +140,22 @@ function combatBar(p: Gunner) {
 }
 const skills = (p: Gunner, pl = p.number) =>
   `<div class="j-skills j-skills${pl}">${manual ? combatBar(p) : ''}${[0, 1].map((i) => `<button data-pc="${i ? 'call' : 'dash'}:${pl}" data-action-key="${i}" class="j-ability"><i></i><b>${icon(i ? 'flag' : 'dash')}</b><small></small><strong>${i ? t('Poklič', 'Rally') : t('Juriš', 'Dash')}</strong></button>`).join('')}</div>`;
-export function create(s: Party) {
+export function create(s: Party, touch = touchControls()) {
+  const brief = `<button id="j-brief" data-pc="orders"${touch ? '' : tip(t('Karta i zadaci', 'Map and objectives') + ' · M')}><small></small><b></b><i></i></button>`;
+  const travel =
+    touch && s.quest
+      ? `<button class="d-next" data-pc="navigate" aria-label="${t('Prati cilj', 'Travel to objective')}">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="m4 14 22-10-10 22-2-10z" fill="currentColor"/></svg>
+      </button>`
+      : '';
   return `<div class="j-sky"></div>${player(s)}${s.ally ? player(s.ally) : ''}
-   <button id="j-brief" data-pc="orders"${tip(t('Karta i zadaci', 'Map and objectives') + ' · M')}><small></small><b></b><i></i></button>
+   ${touch ? `<div class="d-mission">${brief}${travel}</div>` : brief}
    <button id="j-time" data-pc="orders">${icon('clock')}<span></span> <b></b></button>
-   ${tool('pause', 'pause', t('Predah', 'Pause') + ' · Esc', 'j-pause')}
+   ${tool('pause', 'pause', t('Predah', 'Pause') + (touch ? '' : ' · Esc'), 'j-pause')}
    <div id="j-growth"><b></b><div class="j-meter"><i></i></div><small></small></div>
    <div id="j-message"></div><div id="j-score"></div>
-   <button id="j-radar" data-pc="orders"${tip(t('Pregled', 'Overview') + ' · M')} aria-label="${t('Karta', 'Map')}"><canvas></canvas><kbd data-legend="M">${legend('M')}</kbd></button>
+   <button id="j-radar" data-pc="orders"${touch ? '' : tip(t('Pregled', 'Overview') + ' · M')} aria-label="${t('Karta', 'Map')}"><canvas></canvas>${touch ? '' : `<kbd data-legend="M">${legend('M')}</kbd>`}</button>
+   ${touch && !s.ally ? '<div class="d-stick d-rest" aria-hidden="true"><i></i></div>' : ''}
    ${skills(s)}${s.ally ? skills(s.ally) : ''}`;
 }
 const put = (node: HTMLElement, value: string) => {
@@ -156,7 +165,7 @@ const width = (node: HTMLElement, val: number) => {
   const k = String(Math.round(clamp(val) * 1000) / 10) + '%';
   if (node.style.width !== k) node.style.width = k;
 };
-function bind(p: Gunner, field: Party) {
+function bind(p: Gunner, field: Party, touch: boolean) {
   const root = el('.j-player' + p.number);
   const hp = el('.j-life', root),
     life = el('.j-meter i', root),
@@ -200,8 +209,8 @@ function bind(p: Gunner, field: Party) {
       const value = String(Math.round(d.stamina));
       if (meter.getAttribute('aria-valuenow') !== value) meter.setAttribute('aria-valuenow', value);
       for (const [i, node] of moves.entries()) {
-        const cap = pad ? ['RT', 'LT', 'RB'][i] : label(actionKeys[i]);
-        if (node.key.dataset.label !== cap) {
+        const cap = touch ? '' : pad ? ['RT', 'LT', 'RB'][i] : label(actionKeys[i]);
+        if (cap && node.key.dataset.label !== cap) {
           node.key.innerHTML = key(cap);
           node.key.dataset.label = cap;
         }
@@ -234,7 +243,9 @@ function bind(p: Gunner, field: Party) {
           ? Math.ceil(cooldown) + 's'
           : i && amount < 1
             ? Math.floor(amount * 100) + '%'
-            : key(pad ? (i ? 'X' : 'A') : legend(keys[i]));
+            : touch
+              ? ''
+              : key(pad ? (i ? 'X' : 'A') : legend(keys[i]));
       if (q.clock.dataset.label !== label) {
         q.clock.dataset.label = label;
         q.clock.innerHTML = label;
@@ -244,10 +255,12 @@ function bind(p: Gunner, field: Party) {
 }
 export function display(s: Party) {
   const hud = el('#j-hud');
-  hud.innerHTML = create(s);
+  const touch = touchControls();
+  hud.innerHTML = create(s, touch);
+  hud.classList.toggle('touch', touch);
   hud.classList.toggle('duo', !!s.ally);
-  const p1 = bind(s, s),
-    p2 = s.ally ? bind(s.ally, s) : null;
+  const p1 = bind(s, s, touch),
+    p2 = s.ally ? bind(s.ally, s, touch) : null;
   const timer = el('#j-time span'),
     tally = el('#j-time b'),
     brief = el('#j-brief b'),
@@ -320,7 +333,11 @@ export function display(s: Party) {
               ),
             )
         : '';
-    if (manual && !s.ally && s.now < 6.6) {
+    if (touch && !s.ally && s.now < 6.6) {
+      msg = q
+        ? t('Povuci za kretanje · Dodirni cilj', 'Drag to move · Tap a destination')
+        : t('Povuci za kretanje · Dodirni za udarac', 'Drag to move · Tap Strike to attack');
+    } else if (manual && !s.ally && s.now < 6.6) {
       msg = pads
         ? t('RT · Udarac     LT · Pariraj     RB · Oružje', 'RT · Strike     LT · Parry     RB · Weapon')
         : legend(
@@ -335,19 +352,21 @@ export function display(s: Party) {
         strike = pads ? 'RT' : label('KeyJ'),
         parry = pads ? 'LT' : label('KeyK');
       if (s.now < 11 && !d.parries)
-        msg =
-          parry +
-          t(' · Pariraj na zlatni znak', ' · Parry on gold') +
-          '   ' +
-          strike +
-          t(' · Uzvrati', ' · Counter');
+        msg = touch
+          ? t('Pariraj na zlatni znak, pa udari', 'Tap Parry on gold, then Strike')
+          : parry +
+            t(' · Pariraj na zlatni znak', ' · Parry on gold') +
+            '   ' +
+            strike +
+            t(' · Uzvrati', ' · Counter');
       else if (s.now < 15 && !d.finishers)
-        msg =
-          strike +
-          t(
-            ' · Udari kad zasija romb. Treći udarac je završni.',
-            ' · Strike as each diamond lights up. The third hit finishes the chain.',
-          );
+        msg = touch
+          ? t('Udari kad zasija romb · Poveži tri udarca', 'Tap Strike on each diamond · Chain three hits')
+          : strike +
+            t(
+              ' · Udari kad zasija romb. Treći udarac je završni.',
+              ' · Strike as each diamond lights up. The third hit finishes the chain.',
+            );
       else if (!s.path && s.kills >= evolveAt && !mastered(s) && s.kills < evolveAt + 7) {
         msg = t(
           'Razvoj oružja · Pogodi protivudarom ili završnim udarcem',
@@ -371,7 +390,10 @@ export function display(s: Party) {
     if (manual && s.duel && !s.ally) {
       if (s.duel.tired > 0)
         msg = t('Udahni · Izdržljivost se obnavlja', 'Catch your breath · Stamina is recovering');
-      if (s.duel.counter > 0) msg = (pads ? 'RT' : label('KeyJ')) + t(' · Uzvrati!', ' · Counter!');
+      if (s.duel.counter > 0)
+        msg = touch
+          ? t('Udari za protivudar!', 'Tap Strike to counter!')
+          : (pads ? 'RT' : label('KeyJ')) + t(' · Uzvrati!', ' · Counter!');
     }
     put(note, msg);
     radar(ctx, s, 178, 118);
