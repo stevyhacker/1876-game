@@ -40,9 +40,13 @@ Poslije instalacije zavisnosti za sva izdanja, za provjeru paketa uz Cloudflare 
 
 ## Analitika veb izdanja
 
-Skripte za objavu šest izvornih igara i prva tri zasebna izdanja dodaju [Umami](https://stevan.bogosavljevic.me/site-analytics.js) samo u kopiju za Cloudflare. Fajlovi u `dist/` i ZIP za igranje bez interneta ostaju bez analitike.
+Svih 20 izdanja u pregledaču koriste Umami. [Skripta za objavu](web-assets.mjs) dodaje analitiku samo u kopiju za Cloudflare. ZIP za igranje bez interneta, instalacije za računar i aplikacije za Android i iOS ostaju bez Umami skripte.
 
-Umami bilježi otvaranje stranice i prvi ulazak u igru po učitavanju (`game_start`). Oznaka igre je ista na obje adrese. Rezultati i sačuvane pozicije ostaju u pregledaču.
+Umami bilježi otvaranje stranice i prvi početak ili nastavak igre po učitavanju (`game_start`). Oznaka odgovara putanji izdanja, npr. `odbrana-pc` i `odbrana-pc-demo`. Prvobitne adrese zadržavaju oznake izvornih igara. Rezultati i sačuvane pozicije ostaju u pregledaču. Do Not Track i Global Privacy Control isključuju mjerenje.
+
+Šest izvornih igara i Katun 3D koriste [skriptu sa sajta](https://stevan.bogosavljevic.me/site-analytics.js). Za 13 proširenih izdanja [skripta](edition-analytics.js) čeka da se otvori polje za igru. Izbor prikaza, pregled misija i uređivanje mape ne računaju se kao početak.
+
+Na udaljenom računaru sa Chromiumom za Playwright poslije `npm run play:check-all` pokreni `node play/analytics.browser.mjs`. Za provjeru objavljenih stranica dodaj `--live`. Obje provjere presrijeću događaje prije slanja u Umami.
 
 [Katun 3D](https://katun.bogosavljevic.me/) ima zaseban projekat. U njegovom direktorijumu poslije `npm run verify` pokreni `node ../play/katun-3d.mjs`, pa `node publish.mjs --dry-run` i `npm run deploy`.
 

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { games, expandedAssets } from './expanded.mjs';
 import { editions } from './editions.mjs';
+import { webPage } from './web-assets.mjs';
 
 const files = expandedAssets();
 test('classic URLs, playable editions and standalone stories stay distinct', () => {
@@ -53,5 +55,24 @@ for (const { slug, image, directory, sku, title } of games) {
       raw.match(/<meta[^>]*Content-Security-Policy[^>]*>/gi),
     );
     assert.doesNotMatch(page, /site-analytics\.js|insights\.bizstats\.me|<script[^>]*\ssrc=/);
+  });
+  test(slug + ' measures only the web copy and preserves the original game script', () => {
+    const portable = files.get(slug + '.html').toString();
+    const web = webPage(portable, slug);
+    const tags = [...web.matchAll(/<script data-game="([^"]+)" data-field="([^"]+)">([\s\S]*?)<\/script>/g)];
+    assert.equal(tags.length, 1);
+    const [tag, game, field, code] = tags[0];
+    assert.equal(game, slug);
+    assert.ok(portable.includes('id="' + field + '" hidden'));
+    assert.throws(() => webPage(web, slug), /already added/);
+    let expected = portable;
+    if (directory !== 'mobile') {
+      const hash = createHash('sha256').update(code).digest('base64');
+      expected = expected
+        .replace('; style-src', " 'sha256-" + hash + "' https://insights.bizstats.me/script.js; style-src")
+        .replace('connect-src data: blob:;', 'connect-src data: blob: https://insights.bizstats.me/api/ingest;');
+      assert.throws(() => webPage(portable.replace('connect-src', 'other'), slug));
+    }
+    assert.ok(web.replace(tag, '') === expected, 'Only the loader and its two CSP directives may change');
   });
 }
