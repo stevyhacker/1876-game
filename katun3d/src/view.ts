@@ -17,6 +17,7 @@ import { gap } from './path.ts';
 import { Fields, Flock, birds, Weather, type Plot } from './world.ts';
 import { Bells } from './bells.ts';
 import { walkLabel, tray, help } from './tools.ts';
+import { actionButton, TouchBar, thumbstick, touchMode } from './touch.ts';
 
 type Hooks = {
   pick: (index: number) => void;
@@ -33,10 +34,11 @@ type Touch = {
   pan: boolean;
   drag: boolean;
   plot: number;
+  multi?: boolean;
+  touch: boolean;
   relocating?: boolean;
 };
 const narrow = () => matchMedia('(max-width: 860px), (max-height: 505px), (max-aspect-ratio: 1/1)').matches;
-const touchMode = () => matchMedia('(pointer: coarse)').matches;
 const at = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
 const movement = new Set([
   'KeyW',
@@ -94,6 +96,10 @@ export class HomesteadView {
   private distance = '';
   private aim: HTMLElement;
   private keyboard = new Map<string, string>();
+  private bar?: TouchBar;
+  private resetInputs?: () => void;
+  private resetStick?: () => void;
+  private manual = false;
   constructor(parent: HTMLElement, s: Estate, hooks: Hooks) {
     this.s = s;
     this.main = parent;
@@ -116,6 +122,7 @@ export class HomesteadView {
     this.weather = new Weather(ink);
     this.bells = new Bells(ink, this.eyes, s, el('.k-bells', parent));
     this.bind();
+    if (touchMode()) this.bar = new TouchBar(parent.parentElement!, () => this.drawer(false), signal);
     this.sync();
     this.resize();
     this.walk(wantsWalk());
@@ -144,13 +151,25 @@ export class HomesteadView {
   }
   resize() {
     const { main, ink, eyes } = this;
+    if (this.bar && (this.w !== main.clientWidth || this.h !== main.clientHeight)) this.resetInputs?.();
     this.w = main.clientWidth;
     this.h = main.clientHeight;
     if (!(this.w && this.h)) return;
-    this.mobile = narrow();
+    this.mobile = !!this.bar || narrow();
     this.drawer(this.foldOpen);
     ink.fit(this.w, this.h);
-    eyes.resize();
+    if (this.bar && !eyes.walking && !this.clean) {
+      const style = getComputedStyle(main);
+      const zoom = el('.k-zoom', main.parentElement!);
+      const overlay = getComputedStyle(zoom).position === 'absolute';
+      eyes.resize({
+        width: this.w,
+        height: this.h,
+        left: parseFloat(style.paddingLeft),
+        bottom: parseFloat(style.paddingBottom),
+        zoomHeight: overlay ? zoom.offsetHeight : 0,
+      });
+    } else eyes.resize();
     if (this.fields.reconcile()) this.sync();
     this.refresh = 0;
     eyes.update(0, true);
@@ -160,6 +179,11 @@ export class HomesteadView {
     const world = this.main.parentElement!;
     this.foldOpen = value && this.mobile && !this.clean;
     world.classList.toggle('k-expanded', this.foldOpen);
+    if (this.bar) {
+      if (this.foldOpen) this.resetStick?.();
+      this.bar.panel(this.foldOpen);
+      return;
+    }
     const toggle = el('.k-fold', this.main);
     toggle.setAttribute('aria-expanded', String(this.foldOpen));
     el('span', toggle).textContent = this.foldOpen ? t('Zatvori', 'Close') : t('Imanje', 'Estate');
@@ -174,7 +198,7 @@ export class HomesteadView {
     if (seen) return;
     const text = walk
       ? touchMode()
-        ? t('Povuci za pogled · Dodirni tlo za šetnju', 'Drag to look · Tap the ground to walk')
+        ? t('Povuci za pogled · Palica do ivice za trk', 'Drag to look · Push stick to rim to run')
         : t(
             'WASD za šetnju · Povuci za pogled · Shift za trčanje',
             'WASD to walk · Drag to look · Shift to run',
@@ -193,14 +217,16 @@ export class HomesteadView {
   }
   private walk(value: boolean) {
     if (value && this.placing) this.hooks.cancel();
+    this.resetStick?.();
     this.eyes.toggle(value);
     this.hover = -1;
     this.near = -1;
     this.main.classList.toggle('walking', value);
     this.main.dataset.mode = value ? 'walk' : 'farm';
-    const toggle = el('.k-switch', this.main);
+    const toggle = el('.k-switch', this.main.parentElement!);
     toggle.innerHTML = walkLabel(value);
     toggle.setAttribute('aria-pressed', String(value));
+    this.bar?.walk(value);
     this.drawer(false);
     this.distance = '';
     this.tour();
@@ -209,6 +235,7 @@ export class HomesteadView {
   }
   hide(value: boolean) {
     this.clean = value;
+    this.resetStick?.();
     this.hover = -1;
     this.resize();
   }
@@ -231,20 +258,30 @@ export class HomesteadView {
     this.eyes.z = p.z;
     this.eyes.zoom = clamp(this.eyes.zoom, 1.73, 3.5);
   }
+  // The campaign's confirm command asks for a site. On touch it must
+  // commit exactly the preview, even after a two-finger camera pan.
   nearest(k: Kind, from: number) {
+    if (this.bar && this.placing?.k === k && this.placing.from === from) return this.mouse;
+    return this.suggestedSite(k, from);
+  }
+  private suggestedSite(k: Kind, from: number) {
     return suggest(this.s, k, point(this.eyes.x, this.eyes.z), from);
   }
   order(plan: Order | null) {
     const e = this.eyes;
     this.placing = plan;
     this.main.classList.toggle('placing', !!plan);
+    if (this.bar) this.main.parentElement!.classList.toggle('k-siting', !!plan);
     this.aim.hidden = !plan;
     if (this.ghost) {
       disposeTree(this.ghost);
       this.ghost.removeFromParent();
       this.ghost = null;
     }
-    if (!plan) return;
+    if (!plan) {
+      if (this.aim.hasChildNodes()) this.aim.replaceChildren();
+      return;
+    }
     if (e.walking) this.walk(false);
     this.drawer(false);
     this.endGuide();
@@ -263,7 +300,17 @@ export class HomesteadView {
     };
     this.positive = ring(0xbafa6e);
     this.negative = ring(0xf8471b);
-    this.mouse = this.nearest(plan.k, plan.from);
+    this.mouse = this.suggestedSite(plan.k, plan.from);
+    this.manual = false;
+    if (this.bar) {
+      this.bar.startPlan(landName(plan.k), this.hooks.cancel, () => {
+        this.manual = false;
+        this.mouse = this.suggestedSite(plan.k, plan.from);
+        this.preview();
+      });
+      this.preview();
+      return;
+    }
     this.aim.innerHTML = `<b>${landName(plan.k)}</b><span>${t('Izaberi čistinu', 'Pick a clearing')}</span>
    ${this.mobile ? `<button data-pc="suggest" class="p-btn small">${t('Smjesti', 'Auto place')}</button><button type="button" class="cancel3">${icon('close')}</button>` : '<kbd>Esc</kbd>'}`;
     const close = this.aim.querySelector<HTMLButtonElement>('.cancel3');
@@ -274,11 +321,12 @@ export class HomesteadView {
     const { ghost, placing, mouse, eyes } = this;
     if (!ghost || !placing) return;
     ghost.visible = !!mouse;
+    const valid = !!mouse && fits(this.s, placing.k, mouse, placing.from);
+    this.bar?.preview(this.manual, valid);
+    this.aim.classList.toggle('invalid', !valid);
     if (!mouse) return;
-    const valid = fits(this.s, placing.k, mouse, placing.from);
     this.positive!.visible = valid;
     this.negative!.visible = !valid;
-    this.aim.classList.toggle('invalid', !valid);
     const x = X(mouse),
       z = Z(mouse);
     ghost.position.set(x, eyes.l.y(x, z) + 0.136, z);
@@ -314,7 +362,7 @@ export class HomesteadView {
       walk = e.walking;
     const text = walk ? t('Mapa', 'Map') : Math.round(e.zoom * 100) + '%';
     if (text !== this.distance) {
-      el('[data-pc=fit]', this.main).textContent = this.distance = text;
+      el('[data-pc=fit]', this.main.parentElement!).textContent = this.distance = text;
     }
     if (this.clean) return;
     const s = this.s,
@@ -358,14 +406,21 @@ export class HomesteadView {
         caption = wait ? String(Math.ceil(wait)) : '';
       if (clock.textContent !== caption) clock.textContent = caption;
     }
+    if (walk) this.bar?.airborne(!e.person.grounded);
     const near = el<HTMLButtonElement>('.k-near', this.main);
     near.hidden = !walk || next < 0;
     if (next !== this.near) {
       this.near = next;
       if (next >= 0) {
         const k = stock[next]!.kind;
+        const action =
+          this.bar && wild(k)
+            ? k === 'pasture'
+              ? t('Ispaša', 'Graze')
+              : t('Sakupi', 'Gather')
+            : landName(k);
         near.innerHTML =
-          (wild(k) ? sign(wilds[k].good) : icon('next')) + landName(k) + (touchMode() ? '' : ' <kbd>R</kbd>');
+          (wild(k) ? sign(wilds[k].good) : icon('next')) + action + (this.bar ? '' : ' <kbd>R</kbd>');
       }
     }
   }
@@ -404,6 +459,36 @@ export class HomesteadView {
     }
     return id;
   }
+  // A 44 px hit box can overlap its neighbours at fit zoom. Resolve
+  // nearby badges and buildings by distance, independently of DOM order.
+  private touchPlot(x: number, y: number) {
+    let best = -1,
+      distance = Infinity;
+    for (const [i, button] of this.markers) {
+      if (button.disabled || button.hidden) continue;
+      const r = button.getBoundingClientRect();
+      const dx = x - (r.left + r.width / 2);
+      const dy = y - (r.top + r.height / 2);
+      const toBadge = button.firstElementChild?.hasAttribute('hidden') ? Infinity : Math.abs(y - r.top);
+      if (
+        Math.abs(dx) > Math.max(22, r.width / 2) ||
+        (Math.abs(dy) > Math.max(22, r.height / 2) && toBadge > 22)
+      )
+        continue;
+      const d = dx * dx + Math.min(dy * dy, toBadge * toBadge);
+      if (d < distance) {
+        best = i;
+        distance = d;
+      }
+    }
+    return best;
+  }
+  private aimAt(x: number, y: number) {
+    const pos = this.floor(x, y);
+    this.mouse = pos ? point(pos.x, pos.z) : null;
+    this.manual = true;
+    this.preview();
+  }
   private tap(x: number, y: number, id: number) {
     if (this.clean) {
       el('[data-pc=hide]', this.main).click();
@@ -413,7 +498,12 @@ export class HomesteadView {
       this.drawer(false);
       return;
     }
+    if (this.bar && this.placing) return this.aimAt(x, y);
     const q = this.floor(x, y);
+    if (this.bar && this.eyes.walking) {
+      if (q) this.eyes.person.go(q, this.eyes.hits);
+      return;
+    }
     if (this.placing) {
       if (q) this.hooks.drop(this.placing.k, point(q.x, q.z), this.placing.from);
       return;
@@ -442,15 +532,21 @@ export class HomesteadView {
       e.release();
       help();
     };
-    el('.k-near', main).onclick = () => this.selectPlot(this.near);
-    el('.k-leap', main).onclick = () => e.person.jump();
+    actionButton(el('.k-near', main), () => this.selectPlot(this.near));
+    actionButton(el('.k-leap', main), () => e.person.jump(), true);
     el('.k-fold', main).onclick = () => this.drawer(!this.foldOpen);
-    const stop = () => {
+    this.resetStick = thumbstick(main, e);
+    const clear = (this.resetInputs = () => {
       pointers.clear();
       this.moving = false;
+      this.resetStick?.();
+      stage.classList.remove('moving');
+    });
+    const stop = () => {
+      clear();
       e.release();
       this.keyboard.clear();
-      stage.classList.remove('moving');
+      this.bar?.tools(false);
     };
     window.addEventListener('blur', stop, { signal });
     document.addEventListener('visibilitychange', stop, { signal });
@@ -466,6 +562,8 @@ export class HomesteadView {
     signal.addEventListener('abort', () => {
       size.disconnect();
       onPanel.disconnect();
+      // The title reuses this camera.
+      if (e.cam.view?.enabled) e.cam.clearViewOffset();
       stop();
     });
     document.addEventListener(
@@ -475,7 +573,8 @@ export class HomesteadView {
         if (!b || !b.isConnected || !world.contains(b) || !this.mobile) return;
         const cmd = b.dataset.pc!;
         if (['build', 'tasks', 'craft'].includes(cmd) && !this.placing) this.drawer(true);
-        if (this.placing || openDesk()) this.drawer(false);
+        if (this.placing || openDesk() || (this.bar && ['out', 'fit', 'in'].includes(cmd)))
+          this.drawer(false);
       },
       { signal },
     );
@@ -496,7 +595,7 @@ export class HomesteadView {
           if (!ev.repeat) this.selectPlot(this.near);
         } else if (k === 'Slash') {
           if (!ev.repeat) help();
-        } else if (k === 'Escape' && this.foldOpen) {
+        } else if (k === 'Escape' && (this.bar?.dismissTools() || this.foldOpen)) {
           this.drawer(false);
         } else return;
         ev.preventDefault();
@@ -522,26 +621,35 @@ export class HomesteadView {
     );
     stage.oncontextmenu = (ev) => ev.preventDefault();
     stage.onpointerdown = (ev) => {
+      if (this.bar?.dismissTools()) return;
       const marker = (ev.target as HTMLElement).closest<HTMLElement>('[data-plot]')?.dataset.plot;
       if (pointers.size >= 2) return;
       const p = at(ev);
+      const touch = ev.pointerType === 'touch';
+      if (touch) this.endGuide();
       pointers.set(ev.pointerId, {
         ...p,
         sx: p.x,
         sy: p.y,
         pan: ev.button === 1 || ev.button === 2 || ev.shiftKey,
+        touch,
         drag: false,
-        plot: marker === undefined ? -1 : +marker,
+        plot:
+          touch && this.bar && !e.walking && !this.placing
+            ? this.touchPlot(p.x, p.y)
+            : marker === undefined
+              ? -1
+              : +marker,
       });
-      if (pointers.size > 1) for (const q of pointers.values()) q.drag = true;
+      if (pointers.size > 1) for (const q of pointers.values()) q.multi = q.drag = true;
       stage.setPointerCapture(ev.pointerId);
-      this.touched = ev.pointerType === 'touch';
+      this.touched = touch;
     };
     stage.onpointermove = (ev) => {
       const q = pointers.get(ev.pointerId),
         p = at(ev);
       if (!q) {
-        if (!this.touched) {
+        if (!this.touched && ev.pointerType !== 'touch' && !this.bar) {
           if (this.placing) {
             const v = this.floor(p.x, p.y);
             this.mouse = v ? point(v.x, v.z) : null;
@@ -555,11 +663,13 @@ export class HomesteadView {
       }
       const dx = p.x - q.x,
         dy = p.y - q.y;
-      if (!q.drag && Math.hypot(p.x - q.sx, p.y - q.sy) > (this.touched ? 10 : 5)) {
+      if (!q.drag && Math.hypot(p.x - q.sx, p.y - q.sy) > (q.touch ? 9 : 5)) {
         q.drag = true;
         const item = board(this.s)[q.plot];
         if (
           !q.pan &&
+          !q.touch &&
+          !this.bar &&
           item &&
           !wild(item.kind) &&
           !item.build &&
@@ -581,6 +691,11 @@ export class HomesteadView {
             after = Math.hypot(p.x - other.x, p.y - other.y);
           if (before > 14 && after > 14) this.zoom(after / before);
           if (!e.walking) this.pan(dx * 0.53, dy * 0.53);
+        } else if (q.multi) {
+          // Wait for the last finger to lift before orbiting or placing.
+          return;
+        } else if (this.bar && this.placing && !q.pan) {
+          this.aimAt(p.x, p.y - Math.min(46, this.h * 0.12));
         } else if (q.relocating) {
           const at = this.floor(p.x, p.y);
           this.mouse = at ? point(at.x, at.z) : null;
@@ -604,7 +719,7 @@ export class HomesteadView {
         else this.tap(ev.clientX, ev.clientY, -1);
         return;
       }
-      if (q.drag || !doTap) return;
+      if (q.drag || !doTap || (q.touch && Math.hypot(ev.clientX - q.sx, ev.clientY - q.sy) > 9)) return;
       if (q.pan) {
         if (this.placing) this.hooks.cancel();
       } else this.tap(ev.clientX, ev.clientY, q.plot);
@@ -620,33 +735,6 @@ export class HomesteadView {
       const id = (ev.target as Element).closest<HTMLElement>('[data-plot]')?.dataset.plot;
       if (ev.detail === 0 && id !== undefined && !this.placing && !this.clean) this.selectPlot(+id);
     };
-    const stick = el('.k-stick', main),
-      knob = el('i', stick);
-    const reset = () => {
-      e.stick.x = e.stick.z = 0;
-      e.speed = false;
-      knob.style.transform = 'none';
-    };
-    const pull = (ev: PointerEvent) => {
-      const r = stick.getBoundingClientRect();
-      const x = ((ev.clientX - r.left) / r.width) * 2 - 1,
-        z = ((ev.clientY - r.top) / r.height) * 2 - 1;
-      const k = Math.max(1, Math.hypot(x, z));
-      e.stick.x = x / k;
-      e.stick.z = z / k;
-      e.speed = k > 1.1;
-      knob.style.transform = `translate(${(x / k) * 59}%,${(z / k) * 59}%)`;
-    };
-    stick.onpointerdown = (ev) => {
-      stick.setPointerCapture(ev.pointerId);
-      pull(ev);
-    };
-    stick.onpointermove = (ev) => {
-      if (stick.hasPointerCapture(ev.pointerId)) pull(ev);
-    };
-    stick.onlostpointercapture = reset;
-    stick.onpointerup = reset;
-    stick.onpointercancel = reset;
   }
   paint() {
     const now = performance.now();

@@ -1,10 +1,11 @@
 // Simulate an external game gallery and a browser blocking third-party site storage.
-import { start, shot } from './runner.mjs';
+import { start, shot, optOut } from './runner.mjs';
 import { strict as assert } from 'node:assert';
 const run = await start();
 try {
   for (const deny of [false, true]) {
     const p = await run.browser.newPage({ viewport: { width: 920, height: 650 }, locale: 'en-US' });
+    await p.addInitScript(optOut);
     const errors = run.errors;
     p.on('pageerror', (e) => {
       console.error(e.message);

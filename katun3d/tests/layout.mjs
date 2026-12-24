@@ -33,10 +33,21 @@ try {
     ? process.argv.slice(2)
     : ['375x812', '844x390', '960x540']) {
     const [w, h] = spec.split('x').map(Number);
-    const p = await run.fresh(w, h, { locale: 'sr-Latn-ME', hasTouch: true, reducedMotion: 'reduce' });
+    const p = await run.fresh(w, h, {
+      locale: 'sr-Latn-ME',
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    });
     const check = (k, photo = false) => scan(p, 'me' + spec + '-' + k, photo);
-    const click = async (id) => by(p, id).click();
-    const close = () => p.keyboard.press('Escape');
+    const click = async (id) => {
+      if (!(await by(p, id).isVisible()) && (await p.locator('.k-more').isVisible())) {
+        await p.locator('.k-more').tap();
+        await check('more');
+      }
+      await by(p, id).tap();
+    };
+    const close = () => p.locator('dialog[open] .p-title button').tap();
     await check('title', true);
     await click('help');
     await check('guide');

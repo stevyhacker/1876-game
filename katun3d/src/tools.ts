@@ -1,4 +1,5 @@
 import { button, icon, key, t, tip, modal } from '../../pc/core/desk.ts';
+import { touchMode } from './touch.ts';
 
 const walk =
   '<circle cx="14" cy="4" r="2"/><path d="M4 13 7 8l5-1 4 4 5 1M12 7 10 14l5 3 1 6M10 14l-2 5-5 3"/>';
@@ -7,7 +8,7 @@ const plane = '<path d="m12 3 8 18-8-4-8 4z" fill="currentColor"/>';
 const svg = (body: string) =>
   `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.83" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
 export const walkLabel = (on: boolean) =>
-  on ? svg(farm) + t('Imanje', 'Farm view') : svg(walk) + t('Šetnja', 'Walk');
+  on ? svg(farm) + t('Imanje', touchMode() ? 'Farm' : 'Farm view') : svg(walk) + t('Šetnja', 'Walk');
 export const tray = () => `
 <div class="k-plane"><div class="k-gl"></div><div class="k-fields"></div><div class="k-bursts"></div></div>
 <div class="k-zoom">
@@ -22,7 +23,19 @@ export const tray = () => `
 <div class="k-stick"><i></i></div>
 <button class="k-return" data-pc="hide" aria-label="${t('Prikaži trake', 'Show interface')}">${icon('fullscreen')}</button>
 <button class="k-fold" type="button">${icon('book')}<span>${t('Ciljevi', 'Goals')}</span></button>`;
+export function touchHelp() {
+  return `<section class="k-help3d">
+    <h3>${walkLabel(false)}</h3>
+    <p>${t('Dodirni tlo ili pomjeri palicu lijevim palcem. Za trčanje povuci palicu do zlatnog oboda. Desnim palcem okreni pogled ili dodirni Skoči.', 'Tap the ground or move the stick with your left thumb. Push to the gold rim to run. Use your right thumb to look around or tap Jump.')}</p>
+    <p>${t('Dodirni strelicu da pratiš zvona. Ponovo je dodirni da staneš. Vrati tri jagnjeta stadu za tri snopa sijena i dvije vune. Priđi zgradi ili šumi za radnju iznad dugmeta Skoči.', 'Tap the compass to follow the bells. Tap again to stop. Bring three lambs back for three bundles of hay and two fleeces. Walk up to a building or forest to use the action above Jump.')}</p>
+    <h3>${walkLabel(true)}</h3>
+    <p>${t('Dodirni šumu, krš ili livadu za drvo, kamen ili sijeno. Dodirni pašnjak da pozoveš stado. Povuci jednim prstom da okreneš pogled, sa dva da pomjeriš mapu. Raširi prste da približiš pogled. Dodirni procenat da vidiš cijelo imanje.', 'Tap a forest, rocks or meadow for wood, stone or hay. Tap a pasture to call the flock. Drag with one finger to orbit or two to pan. Pinch to zoom. Tap the percentage to fit the whole farm.')}</p>
+    <p>${t('U meniju Gradnja izaberi objekat. Dodirni tlo ili povuci da izabereš mjesto. Kad je krug zelen, dodirni Postavi. Za predloženo mjesto dodirni Smjesti. Za selidbu dodirni zgradu, pa Premjesti.', 'Choose a building in Build. Tap or drag to preview a site. Tap Place when the ring is green, or use Auto place for the suggested spot. To relocate, tap the building and choose Move.')}</p>
+    <p>${t('U meniju Imanje pogledaj ciljeve. Dugme Više otvara porodicu, zanate i druge poslove. Dodirni brzinu za 1×, 2× ili 4×, a pauzu da zaustaviš vrijeme.', 'See goals in Estate. Open More for family, crafting and other tasks. Tap the speed to cycle through 1×, 2× and 4×. Tap pause to freeze time.')}</p>
+   </section>`;
+}
 export function help() {
+  if (touchMode()) return modal(t('Kroz katun', 'Explore in 3D'), touchHelp());
   modal(
     t('Kroz katun', 'Explore in 3D'),
     `<section class="k-help3d">

@@ -37,6 +37,8 @@ export class Eyes {
   private fov = farmFov;
   private lastMode = false;
   private upright = false;
+  private fitWidth = 1;
+  private fitHeight = 1;
   constructor(camera: PerspectiveCamera, l: Land) {
     this.cam = camera;
     this.l = l;
@@ -51,8 +53,11 @@ export class Eyes {
     this.zoom = 1;
   }
   get maxRange() {
-    if (this.upright) return Math.max(19.53 / this.cam.aspect, 25.19) / Math.tan((35 * pi) / 360) + 14.1;
-    return Math.max(28.8 / this.cam.aspect, 16.2) / Math.tan((35 * pi) / 360) + 10.8;
+    const width = this.cam.aspect * this.fitWidth;
+    const span = this.upright
+      ? Math.max(19.53 / width, 25.19 / this.fitHeight)
+      : Math.max(28.8 / width, 16.2 / this.fitHeight);
+    return span / Math.tan((35 * pi) / 360) + (this.upright ? 14.1 : 10.8);
   }
   get distance() {
     return this.walking ? this.scale : this.scale * setback;
@@ -60,8 +65,22 @@ export class Eyes {
   get direction() {
     return this.walking ? this.heading : this.yaw;
   }
-  resize() {
-    const portrait = this.cam.aspect < 0.978;
+  resize(frame?: { width: number; height: number; left: number; bottom: number; zoomHeight?: number }) {
+    const portrait = frame ? (frame.width - frame.left) / frame.height < 0.978 : this.cam.aspect < 0.978;
+    this.fitWidth = this.fitHeight = 1;
+    if (frame) {
+      // Render to the edge of the display. Fit the clickable plots inside
+      // the usable area, keeping their projection and touch rays aligned.
+      const { width, height, left } = frame;
+      // Portrait fit already reserves room along the banks. The wider
+      // view needs half a touch target below the southernmost building.
+      const top = portrait ? 0 : 6;
+      const zoom = frame.zoomHeight ?? 0;
+      const bottom = frame.bottom + (portrait ? Math.max(0, zoom + 22 - height * 0.13) : zoom + 22);
+      this.fitWidth = Math.max(0.5, 1 - (left + (portrait ? 0 : 36)) / width);
+      this.fitHeight = Math.max(0.5, 1 - (bottom + top) / height);
+      this.cam.setViewOffset(width, height, -left / 2, (bottom - top) / 2, width, height);
+    } else if (this.cam.view?.enabled) this.cam.clearViewOffset();
     if (this.upright !== portrait) {
       this.upright = portrait;
       this.fit();

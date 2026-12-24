@@ -6,6 +6,9 @@ import { resolve, extname, basename } from 'node:path';
 const here = fileURLToPath(new URL('../', import.meta.url));
 const root = resolve(here, 'dist');
 export const shots = resolve(here, 'shots');
+// Exclude release checks from the production visitor counts, including framed games.
+export const optOut = () =>
+  Object.defineProperty(navigator, 'doNotTrack', { value: '1', configurable: true });
 await mkdir(shots, { recursive: true });
 const mime = {
   '.css': 'text/css',
@@ -62,6 +65,7 @@ export async function start() {
     p.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.url() + ' ' + r.status());
     });
+    await p.addInitScript(optOut);
     await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await p.evaluate(() => document.fonts.ready);
     return p;

@@ -3,10 +3,10 @@ import { start, shot } from './runner.mjs';
 import assert from 'node:assert/strict';
 const run = await start();
 const phone = process.argv.includes('phone');
-const page = await run.fresh(phone ? 393 : 1152, phone ? 852 : 680, { hasTouch: phone });
+const page = await run.fresh(phone ? 393 : 1152, phone ? 852 : 680, { hasTouch: phone, isMobile: phone });
 const tag = phone ? 'phone' : 'pc';
 const press = (key) => page.keyboard.press(key),
-  close = () => press('Escape');
+  close = () => (phone ? page.locator('dialog[open] .p-title button').tap() : press('Escape'));
 const by = (id) =>
   page
     .locator(`dialog[open] [data-pc="${id}"]:visible, body:not(:has(dialog[open])) [data-pc="${id}"]:visible`)
@@ -14,8 +14,10 @@ const by = (id) =>
 const openSide = async (id) => {
   if (!phone || !(await page.locator('#k-game').isVisible())) return;
   if (await page.locator('dialog[open]').count()) return;
-  if (!(await by(id).isVisible()) && (await page.locator('.k-fold[aria-expanded="false"]').isVisible()))
-    await page.locator('.k-fold').tap();
+  if (await by(id).isVisible()) return;
+  if (['family', 'flock', 'craft', 'journal', 'pantry', 'weather'].includes(id))
+    await page.locator('.k-more').tap();
+  else await page.locator('.k-primary [data-pc=tasks]').tap();
 };
 async function click(id) {
   await openSide(id);
@@ -64,7 +66,12 @@ async function visit(marry = false) {
 }
 try {
   await click('begin');
-  await click('pace:4');
+  if (phone) {
+    const speed = page.locator('.k-rate');
+    await speed.tap();
+    await speed.tap();
+    assert.equal(await speed.innerText(), '4×');
+  } else await click('pace:4');
   await visit();
   await click('flock');
   await click('shear');
@@ -89,7 +96,9 @@ try {
   await shot(page, tag + '-trade');
   const q = page.locator('.k-quotes');
   await q.evaluate((n) => (n.scrollTop = n.scrollHeight));
-  await page.locator('.k-quotes [data-pc^="sell:"]:enabled').last().click();
+  const sell = page.locator('.k-quotes [data-pc^="sell:"]:enabled').last();
+  if (phone) await sell.tap();
+  else await sell.click();
   await close();
   await build('barn');
   await gather();

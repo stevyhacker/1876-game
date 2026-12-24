@@ -102,7 +102,7 @@ test('scenery quality never moves a collision or consumes extra layout randomnes
   assert.deepEqual(high, sample(true));
 });
 
-test('portrait fit keeps the starting plots clear of the screen edges and farm toolbar', () => {
+test('farm fit keeps the starting plots clear of touch controls and cutouts in every valley', () => {
   for (const region of [0, 1, 2]) {
     const state = start(region);
     for (const season of [0, 1, 2, 3] as const) {
@@ -116,7 +116,15 @@ test('portrait fit keeps the starting plots clear of the screen edges and farm t
         return [{ x, z, top: l.y(x, z) + high + 0.15, name: plot.kind }];
       });
       assert.ok(sites.length);
-      for (const [w, h] of [
+      // Dimensions of the map after layout, with the left cutout, the
+      // home indicator and any zoom group floating over the map.
+      for (const [w, h, left = 0, bottom = 0, zoomHeight = 0] of [
+        [320, 397, 0, 0, 50],
+        [405, 296, 47, 21],
+        [614, 339, 59, 21],
+        [659, 246],
+        [694, 221, 42, 16],
+        [1024, 570, 0, 0, 50],
         [320, 550],
         [393, 726],
         [430, 806],
@@ -124,12 +132,16 @@ test('portrait fit keeps the starting plots clear of the screen edges and farm t
         [540, 570],
       ]) {
         const eye = new Eyes(new PerspectiveCamera(35, w / h, 0.08, 420), l);
-        eye.resize();
+        eye.resize({ width: w, height: h, left, bottom, zoomHeight });
         eye.update(0, true);
         for (const site of sites) {
           const p = eye.project(site.x, site.top, site.z, w, h);
           assert.ok(
-            p.visible && p.x >= 20 && p.x <= w - 20 && p.y >= 20 && p.y <= h - 60,
+            p.visible &&
+              p.x >= left + 20 &&
+              p.x <= w - 20 &&
+              p.y >= 20 &&
+              p.y <= h - bottom - (h > w ? 60 : zoomHeight + 20),
             `${site.name} in region ${region}, season ${season}, ${w}×${h} at ${p.x}, ${p.y}`,
           );
         }

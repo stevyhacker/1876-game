@@ -1,4 +1,5 @@
 @import '../../pc/katun/style.css';
+@import './touch.css';
 .loading {
   position: fixed;
   inset: 0;

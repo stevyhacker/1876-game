@@ -50,7 +50,11 @@ try {
     ...new Set(
       performance
         .getEntriesByType('resource')
-        .filter((r) => /^https?:/.test(r.name))
+        // The published edition loads the first-party consent check even
+        // with Do Not Track set. No tracker or ingest request should follow.
+        .filter(
+          (r) => /^https?:/.test(r.name) && r.name !== 'https://stevan.bogosavljevic.me/site-analytics.js',
+        )
         .map((r) => new URL(r.name).origin),
     ),
   ]);
@@ -60,7 +64,9 @@ try {
   await p.locator('.walking').waitFor();
   await p.locator('.k-bells').filter({ hasText: '1/3' }).waitFor();
   assert.equal(await count(), built, 'saved buildings');
-  console.log('New farm, 3D trail, harvest, hay shed and save reload passed. Only', host, 'was contacted.');
+  console.log(
+    'New farm, 3D trail, harvest, hay shed and save reload passed. Only game assets and the optional analytics loader were requested.',
+  );
 } finally {
   await run.close();
 }
