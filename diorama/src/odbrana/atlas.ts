@@ -17,7 +17,7 @@ export class Valley extends Atlas {
   private size: number;
   private center: number;
   private view: V = [0, 0, 0];
-  constructor(v: World, w: number, h: number, inset: Insets) {
+  constructor(v: World, w: number, h: number, inset: Insets, touch = false) {
     super(w, h, inset);
     this.v = v;
     const { width, height } = inset.world ?? { width: 1000, height: 600 };
@@ -27,8 +27,8 @@ export class Valley extends Atlas {
     this.span = rotate ? height : width;
     this.depth = (rotate ? width : height) * this.stretch;
     const compact = h < 540;
-    const top = compact ? 39 : rotate ? 52 : Math.max(49, h * 0.082),
-      btm = compact ? 49 : rotate ? 67 : Math.max(63, h * 0.108);
+    const top = touch ? inset.top : compact ? 39 : rotate ? 52 : Math.max(49, h * 0.082),
+      btm = touch ? inset.bottom : compact ? 49 : rotate ? 67 : Math.max(63, h * 0.108);
     const margin = rotate ? 0.032 : 0.047;
     const horizontal = (w * (1 - 2 * margin)) / this.span;
     const vertical = Math.max(h * 0.51, h - top - btm) / this.depth;

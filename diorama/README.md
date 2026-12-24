@@ -6,6 +6,8 @@
 
 U **Odbrani** vodi junaka i brani prolaze na 48 mapa. Počni kod Starog mlina ili u Kartografu napravi svoju mapu. Izaberi mjesto i tip kule, a zatim pritisni **Space** za prvi talas. **P** zaustavlja borbu dok izdaješ naređenja. [Tri straže](https://play.bogosavljevic.me/odbrana-3d-demo) su zaseban pohod od tri bitke.
 
+Na telefonu dodirni **+**, izaberi kulu pa dodirni **Kreni**. Prevuci **Junak**, **Pojačanje** ili **Odron** na put ili dodirni dugme pa odredište. Dodirni najavu talasa za pregled neprijatelja. Raširi dva prsta da uvećaš kartu, a za povratak na cijelu kartu dodirni procenat.
+
 U igri **Posljednji junak** odigraj 24 zadatka u četiri knjige. Počni na Grahovu ili izaberi **Vježba · Crni kuk** i zapali tri signalne vatre. Vježba ne donosi zvjezdice za pohod. U izdanju [Glasnik](https://play.bogosavljevic.me/posljednji-junak-3d-demo) čekaju te tri posebna zadatka.
 
 Kreći se pomoću **WASD**. Pritisni **J** za udarac. Prati zlatnu oznaku i poveži tri udarca za završni zamah. Pritisni **K** tik prije napada protivnika, pa **J** za protivudar. **L** koristi izabrano oružje, **Space** je juriš, **E** poklič, a **M** karta. Pazi na izdržljivost. U zadatku možeš dobiti najviše dva dara.
@@ -24,6 +26,8 @@ Open a built HTML file directly or extract a desktop archive and run the executa
 | The Courier | `junak-demo/index.html` | `PosljednjiJunak3DDemo.exe` | `PosljednjiJunak3DDemo` |
 
 **Defence** starts by the old mill. Pick a site and tower, then press **Space** to call a wave. **P** pauses combat for orders, **F** changes speed and **U** upgrades the selected tower. Move your hero with a right click. Use **Q**, **W** and **E** for your hero ability, recruits and a rockfall. [Maps and editor](../pc/README.md#odbrana)
+
+On a phone, tap **+**, pick a tower and tap **Start wave**. Drag **Hero**, **Recruits** or **Rockfall** onto the road, or tap the button and then the destination. Tap the wave preview to pause and inspect the incoming troops. Pinch to zoom and tap the percentage to see the whole map again.
 
 **The Last Hero** starts at Grahovo. Choose **Practice · Crni kuk** to learn the controls around three beacons. Attack with individual presses. Holding the key delivers one strike. Time the second and third strikes with the chain indicator to land a finisher. Parry just before impact and strike while the counter is available. A counter or finisher is required for weapon evolution. Watch your stamina and leave enough for a dash or parry. Campaign missions allow two gifts and survival runs allow five.
 
@@ -73,6 +77,9 @@ node diorama/tests/tour.mjs junak
 node diorama/tests/tour.mjs junak-demo
 node diorama/tests/sessions.mjs junak
 node diorama/tests/sessions.mjs odbrana
+node diorama/tests/odbrana-touch.mjs
+node diorama/tests/odbrana-touch.mjs --webkit
+node diorama/tests/odbrana-touch.mjs --3d
 node diorama/tests/controls.mjs
 node diorama/tests/touch.mjs --3d
 node diorama/tests/touch.mjs --webkit

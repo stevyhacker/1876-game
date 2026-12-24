@@ -31,6 +31,7 @@ import {
 import { vows, vowOf, seal } from '../../mobile/odbrana/vows.ts';
 import { iconsWithin, portrait, postcard } from '../../mobile/odbrana/art.ts';
 import { building } from './battle.ts';
+import { touchControls } from './touch.ts';
 import { paintAtlas, markers } from './cartography.ts';
 import {
   total,
@@ -172,8 +173,55 @@ export function company(from: string) {
       ${button('campaign', pic('map', t('Na kartu', 'Campaign atlas')), 'primary')}</div>
     </div>`;
 }
+function touchGuide() {
+  return [
+    [
+      t('Gradnja', 'Build'),
+      t(
+        'Dodirni + i izaberi građevinu. Dodirni je ponovo za poboljšanja ili prodaju.',
+        'Tap + and choose a building. Tap it again to upgrade or sell.',
+      ),
+    ],
+    [
+      t('Junak', 'Hero'),
+      t(
+        'Prevuci dugme Junak na put ili dodirni dugme pa put.',
+        'Drag Hero onto the road, or tap Hero and then tap the road.',
+      ),
+    ],
+    [
+      t('Moći', 'Powers'),
+      t(
+        'Moć junaka djeluje odmah. Prevuci Pojačanje ili Odron na put i pusti. Dodirni × za odustajanje.',
+        'The hero skill works instantly. Drag Recruits or Rockfall onto the road and release. Tap × to cancel an order.',
+      ),
+    ],
+    [
+      t('Talas', 'Wave'),
+      t(
+        'Dodirni najavu talasa da zaustaviš vrijeme i izvidiš neprijatelje. Crveno dugme poziva talas.',
+        'Tap the wave preview to stop time and inspect the approaching troops. The red button calls the wave.',
+      ),
+    ],
+    [
+      t('Vrijeme', 'Time'),
+      t(
+        'Dodirni 1× za promjenu brzine. Dugme za pauzu zaustavlja vrijeme dok izdaješ naređenja.',
+        'Tap 1× to change speed. Use pause to stop time while you give orders.',
+      ),
+    ],
+    [
+      t('Karta', 'Map'),
+      t(
+        'Raširi dva prsta za uvećanje i povuci kartu. Dodirni procenat za cijelu kartu.',
+        'Pinch to zoom, drag to move the map and tap the percentage to fit it all on screen.',
+      ),
+    ],
+  ];
+}
 export function help() {
-  const rows = [
+  const touch = touchControls();
+  const keyboard = [
     [
       'H · ' + t('Desni klik', 'Right click'),
       t('Pošalji junaka na put.', 'Send the hero to a point on the road.'),
@@ -202,9 +250,10 @@ export function help() {
     ],
     ['Esc · F11', t('Odustani ili pauziraj. Cijeli ekran.', 'Cancel or pause. Toggle fullscreen.')],
   ];
+  const rows = touch ? touchGuide() : keyboard;
   return `<p>${t('Sačuvaj barjak do kraja. Za drugu zvijezdu treba ti 14 srca, za treću svih 20. Pozovi sljedeći talas ranije za više zlata.', 'Keep the flag standing. Finish with 14 hearts for a second star or all 20 for three. Call waves early for extra gold.')}</p>
-    <div class="o-bindings">${rows.map(([k, s]) => `<div>${key(k)}<span>${s}</span></div>`).join('')}</div>
-    <div class="o-manual">${designs.map((d, i) => `<article>${building(i)}<div><b>${word(d.title)}</b><p>${word(d.description).replace('Tap', 'Click').replace('Dodirni', 'Klikni')}</p></div></article>`).join('')}</div>`;
+    <div class="o-bindings">${rows.map(([k, s]) => `<div>${touch ? '<b>' + k + '</b>' : key(k)}<span>${s}</span></div>`).join('')}</div>
+    <div class="o-manual">${designs.map((d, i) => `<article>${building(i)}<div><b>${word(d.title)}</b><p>${touch ? word(d.description) : word(d.description).replace('Tap', 'Click').replace('Dodirni', 'Klikni')}</p></div></article>`).join('')}</div>`;
 }
 export function challenge() {
   const week = weekAt(),

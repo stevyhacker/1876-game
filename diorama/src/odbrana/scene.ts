@@ -32,7 +32,7 @@ export class Diorama extends FieldArt {
 
   override resize(w: number, h: number, inset: Insets, b: Front) {
     const v = world(),
-      atlas = new Valley(v, w, h, inset);
+      atlas = new Valley(v, w, h, inset, !!this.live.closest('.o-theatre.touch'));
     if (!this.land || this.battle?.field !== b.field || this.a.portrait !== atlas.portrait) {
       this.land = new Landscape(atlas, b.field);
       this.samples = new Samples();

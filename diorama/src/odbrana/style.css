@@ -1,3 +1,5 @@
+@import './touch.css';
+
 .diorama.accelerated #cover .motes {
   display: none;
 }

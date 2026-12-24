@@ -1,3 +1,4 @@
+import { mapGestures, menuIcon, rockfall, touchControls } from './touch.ts';
 import { scenery } from './scenery.ts';
 import { legend } from '../core/keys.ts';
 import {
@@ -73,6 +74,8 @@ export class Battlefield {
   focus: Focus = emptyFocus();
   speed = 1;
   frozen = false;
+  private readonly touch = touchControls();
+  private resetGesture?: () => void;
   private view: ReturnType<typeof scenery>;
   private overSite = -1;
   private lastSave = 0;
@@ -87,38 +90,68 @@ export class Battlefield {
     this.b = b;
     const h = heroes[b.config.hero];
     const m = b.field;
-    root.innerHTML = `<div class="o-theatre">
+    const touch = this.touch;
+    const zoom = `<div class="o-zoom">${button('minus', '−', 'small', '−')}${button('fit', '100%', 'small', t('Prikaži sve', 'Fit map') + ' · 0')}${button('plus', '+', 'small', '+')}</div>`;
+    const belt = `<div class="o-belt">${power('hero', 'H', portrait(b.config.hero), touch ? t('Junak', 'Hero') : h.name, touch ? t('Dodirni put da pomjeriš junaka.', 'Tap the road to move your hero.') : t('Desni klik na put pomjera junaka.', 'Right-click the road to move your hero.'))}
+        ${power('skill', 'Q', icon('seal'), word(h.ability), word(h.tip))}
+        ${power('aid', 'W', icon('flag'), orderTitle('aid'), t('Tri borca čuvaju put 13 sekundi.', 'Three fighters guard a section of road for 13 seconds.'))}
+        ${power('slide', 'E', touch ? rockfall : icon('dash'), orderTitle('slide'), t('Obruši kamenje na okupljene jedinice.', 'Bring rocks down on a group of enemies.'))}
+      </div>`;
+    const next = button(
+      'send',
+      '',
+      'primary o-next',
+      t('Ranim pozivom dobijaš zlato.', 'Call waves early to earn extra gold.'),
+    );
+    root.innerHTML = `<div class="o-theatre${touch ? ' touch' : ''}">
     <div class="o-stage">
       <div class="o-map"><canvas class="terrain"></canvas><canvas class="action"></canvas>
       <div class="o-pads">${m.sites.map((_, i) => `<button aria-label="${t('Gradilište', 'Build site')} ${i + 1}" class="o-pad" data-pad="${i}" data-pc="pad:${i}"></button>`).join('')}</div></div>
       <div class="o-topline">
-        ${tool('pause', 'pause', t('Pauza', 'Pause') + ' · Esc')}
+        ${touch ? `<button type="button" class="p-tool" data-pc="pause" aria-label="${t('Meni', 'Menu')}">${menuIcon}</button>` : tool('pause', 'pause', t('Pauza', 'Pause') + ' · Esc')}
         <div class="o-meters">
           <span>${icon('heart')}<b id="o-hp"></b></span>${gold('<b id="o-gold"></b>')}
           <span>${icon('flag')}<b id="o-wave"></b></span>
         </div>
-        <div class="o-speeds">${button('freeze', key('P') + icon('pause'), 'small', t('Taktička pauza', 'Tactical pause'))}${button('speed', '1×', 'small', 'F · ' + t('Promijeni brzinu', 'Change speed'))}</div>
+        <div class="o-speeds">${button('freeze', key('P') + icon('pause'), 'small', t('Taktička pauza', 'Tactical pause'))}${button('speed', '1×', 'small', (touch ? '' : 'F · ') + t('Promijeni brzinu', 'Change speed'))}</div>
       </div>
       <div class="o-message"></div>
       <div class="o-boss" hidden><strong></strong><progress max="1"></progress></div>
-      <div class="o-zoom">${button('minus', '−', 'small', '−')}${button('fit', '100%', 'small', t('Prikaži sve', 'Fit map') + ' · 0')}${button('plus', '+', 'small', '+')}</div>
-      <div class="o-belt">${power('hero', 'H', portrait(b.config.hero), h.name, t('Desni klik na put pomjera junaka.', 'Right-click the road to move your hero.'))}
-        ${power('skill', 'Q', icon('seal'), word(h.ability), word(h.tip))}
-        ${power('aid', 'W', icon('flag'), orderTitle('aid'), t('Tri borca čuvaju put 13 sekundi.', 'Three fighters guard a section of road for 13 seconds.'))}
-        ${power('slide', 'E', icon('dash'), orderTitle('slide'), t('Obruši kamenje na okupljene jedinice.', 'Bring rocks down on a group of enemies.'))}
-      </div>
+      ${touch ? '' : zoom + belt}
     </div>
-    <aside class="o-sidebar" data-hints-left>
+    ${
+      touch
+        ? `<div class="o-deck">
+      ${zoom}
+      <button type="button" class="o-brief" data-pc="brief" aria-expanded="false" aria-controls="o-intel"></button>
+      ${button('cancel', '', 'o-abort')}
+      ${belt}${next}
+    </div>`
+        : ''
+    }
+    <aside class="o-sidebar" id="o-intel" data-hints-left>
       <header><div class="p-kicker">${m.id >= total ? t('Slobodna karta', 'Custom map') : modeName(b.config.mode)} · ${m.when}</div>
-      <h2>${clean(english ? m.en : m.name)}</h2><small>${word(conditions[m.weather])}</small></header>
+      <h2>${clean(english ? m.en : m.name)}</h2><small>${word(conditions[m.weather])}</small>
+      ${touch ? tool('cancel', 'close', t('Zatvori', 'Close')) : ''}</header>
       <div class="o-supply"></div><footer>
       <div class="o-counter"></div>
-      ${button('send', '', 'primary o-next', t('Ranim pozivom dobijaš zlato.', 'Call waves early to earn extra gold.'))}
+      ${touch ? '' : next}
       </footer>
     </aside></div>`;
     this.field = el('.o-stage', root);
     this.map = el('.o-map', root);
     this.pane = el('.o-supply', root);
+    if (touch) {
+      for (const [id, label] of Object.entries({
+        minus: t('Umanji', 'Zoom out'),
+        plus: t('Uvećaj', 'Zoom in'),
+        fit: t('Prikaži sve', 'Fit map'),
+        speed: t('Promijeni brzinu', 'Change speed'),
+        freeze: t('Taktička pauza', 'Tactical pause'),
+        hero: orderTitle('hero') + ' · ' + h.name,
+      }))
+        el(`[data-pc="${id}"]`, root).setAttribute('aria-label', label);
+    }
     this.art = new FieldArt(this.map, reduced());
     if (typeof __DIORAMA__ !== 'undefined' && __DIORAMA__ && 'viewport' in this.art) {
       this.camera = this.art as FieldArt & Projection;
@@ -134,6 +167,7 @@ export class Battlefield {
     );
     this.field.oncontextmenu = (e) => {
       e.preventDefault();
+      if (this.touch) return;
       if (this.focus.order || this.focus.site !== -1) {
         this.cancel();
         return;
@@ -143,33 +177,24 @@ export class Battlefield {
       if (b.act('hero', q.x, q.y)) this.save();
     };
     let drag: { x: number; y: number; id: number } | null = null;
-    // Pinch around the moving midpoint. Touch capture is limited to empty
-    // ground so a tap on a pad or an aimed ability still reaches its target.
-    const fingers = new Map<number, { x: number; y: number }>();
-    const pinch = () => {
-      const [a, b] = fingers.values();
-      const rect = this.field.getBoundingClientRect();
-      return {
-        x: (a.x + b.x) * 0.5 - rect.x,
-        y: (a.y + b.y) * 0.5 - rect.y,
-        d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)),
-      };
-    };
+    if (this.camera || this.touch) {
+      this.resetGesture = mapGestures(this.field, {
+        order: () => this.focus.order,
+        preview: (e) => {
+          this.focus.aim = e ? b.tap(this.point(e)) : null;
+        },
+        confirm: (e) => this.issue(e),
+        dismiss: () => this.cancel(),
+        move: (dx, dy, ratio, center) => {
+          if (ratio === 1 && this.zoom === 1) return;
+          this.x += dx;
+          this.y += dy;
+          this.magnify(this.zoom * ratio, center.x, center.y);
+        },
+      });
+    }
     this.field.onpointerdown = (e) => {
-      const touchPan =
-        this.camera &&
-        e.pointerType === 'touch' &&
-        !this.focus.order &&
-        (e.target as Element).closest('.o-map') &&
-        (fingers.size > 0 || !(e.target as Element).closest('button'));
-      if (touchPan) {
-        e.preventDefault();
-        if (fingers.size === 2) return;
-        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        this.field.setPointerCapture(e.pointerId);
-        if (fingers.size === 1) this.cancel();
-        return;
-      }
+      if (this.resetGesture && e.pointerType === 'touch') return;
       if (e.button === 1 && this.zoom > 1) {
         e.preventDefault();
         drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -182,45 +207,21 @@ export class Battlefield {
         (e.target as Element).closest('.o-map') &&
         !(e.target as Element).closest('[data-pad]')
       ) {
-        if (this.focus.order) {
-          const p = this.point(e);
-          if (b.act(this.focus.order, p.x, p.y, this.focus.site)) {
-            this.cancel();
-            this.save();
-          } else notify(t('Odaberi put u dometu.', 'Choose a road in range.'));
-        } else this.cancel();
+        if (this.focus.order) this.issue(e);
+        else this.cancel();
       }
     };
     this.field.onlostpointercapture =
       this.field.onpointerup =
       this.field.onpointercancel =
         (e) => {
-          fingers.delete(e.pointerId);
           if (drag && drag.id === e.pointerId) {
             drag = null;
             this.field.classList.remove('o-moving');
           }
         };
     this.field.onpointermove = (e) => {
-      const finger = fingers.get(e.pointerId);
-      if (finger) {
-        const before = fingers.size === 2 ? pinch() : null;
-        const dx = e.clientX - finger.x,
-          dy = e.clientY - finger.y;
-        finger.x = e.clientX;
-        finger.y = e.clientY;
-        if (before) {
-          const after = pinch();
-          this.x += after.x - before.x;
-          this.y += after.y - before.y;
-          this.magnify((this.zoom * after.d) / before.d, after.x, after.y);
-        } else if (this.zoom > 1) {
-          this.x += dx;
-          this.y += dy;
-          this.shift();
-        }
-        return;
-      }
+      if (this.resetGesture && e.pointerType === 'touch') return;
       if (drag && drag.id === e.pointerId) {
         this.x += e.clientX - drag.x;
         this.y += e.clientY - drag.y;
@@ -246,6 +247,27 @@ export class Battlefield {
     this.resize();
     this.scout();
     this.draw();
+    if (touch) {
+      // On rotation WebKit can send window.resize before the safe insets
+      // and command strip settle. Keep the picking atlas tied to the map.
+      const layout = new ResizeObserver(() => {
+        if (!this.field.isConnected) return layout.disconnect();
+        const { width, height } = this.art.a;
+        if (width === this.field.clientWidth && height === this.field.clientHeight) return;
+        this.resize();
+        this.draw();
+      });
+      layout.observe(this.field);
+    }
+  }
+  private issue(e: MouseEvent) {
+    if (!this.focus.order) return;
+    const p = this.point(e);
+    if (this.b.act(this.focus.order, p.x, p.y, this.focus.site)) {
+      this.cancel();
+      if (this.touch) this.updateHud();
+      this.save();
+    } else notify(t('Odaberi put u dometu.', 'Choose a road in range.'));
   }
   private point(e: MouseEvent) {
     const r = this.map.getBoundingClientRect();
@@ -261,7 +283,37 @@ export class Battlefield {
     this.y = clamp(this.y, this.field.clientHeight * (1 - this.zoom), 0);
     if (this.camera) this.camera.viewport(this.zoom, this.x, this.y);
     else this.map.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.zoom})`;
-    el('[data-pc="fit"]', this.field).textContent = Math.round(this.zoom * 100) + '%';
+    el('[data-pc="fit"]', this.root).textContent = Math.round(this.zoom * 100) + '%';
+    if (this.touch) {
+      el<HTMLButtonElement>('[data-pc="minus"]', this.root).disabled = this.zoom <= 1;
+      el<HTMLButtonElement>('[data-pc="plus"]', this.root).disabled = this.zoom >= 2.8;
+      this.placePanel();
+    }
+  }
+  private placePanel() {
+    if (!this.root.classList.contains('o-choice')) return;
+    const pad = el(`[data-pad="${this.focus.site}"]`, this.map).getBoundingClientRect();
+    const sheet = el('.o-sidebar', this.root);
+    // Keep the selected tower and its range in view. Never move or resize
+    // the battlefield underneath a finger when a sheet opens.
+    sheet.style.removeProperty('--room');
+    if (this.field.clientHeight === this.root.clientHeight) {
+      // Each side panel fits inside half of the usable width. Exclude
+      // asymmetric cutouts when deciding which half the tower is on.
+      const left = this.field.getBoundingClientRect().left;
+      const right = el('.o-deck', this.root).getBoundingClientRect().right;
+      sheet.classList.toggle('o-opposite', pad.left + pad.right > left + right);
+      return;
+    }
+    // Prefer the bottom edge for thumb reach. On very short screens
+    // constrain the scrollable sheet rather than hiding the selected site.
+    const y = (pad.top + pad.bottom) / 2;
+    const above = y - el('.o-topline', this.field).getBoundingClientRect().bottom - 8;
+    const below = this.root.clientHeight - y;
+    const flip = above > below && below < sheet.offsetHeight + 24;
+    sheet.classList.toggle('o-opposite', flip);
+    const room = (flip ? above : below) - 12;
+    if (room < sheet.offsetHeight) sheet.style.setProperty('--room', Math.floor(room) + 'px');
   }
   private magnify(value: number, x = this.field.clientWidth / 2, y = this.field.clientHeight / 2) {
     const before = this.zoom;
@@ -271,18 +323,27 @@ export class Battlefield {
     this.shift();
   }
   resize() {
+    this.resetGesture?.();
     const area = this.field,
       w = area.clientWidth,
       h = area.clientHeight;
     if (!w || !h) return;
+    const landscape = w > h;
+    const wasLandscape = this.art.a && this.art.a.width > this.art.a.height;
+    if (this.touch && this.art.a && landscape !== wasLandscape) {
+      this.zoom = 1;
+      this.x = this.y = 0;
+    }
     const f = this.b.field;
     const look = (this.view = __DEMO__ ? undefined : scenery(f));
+    const top = this.touch ? el('.o-topline', area).getBoundingClientRect().bottom : 0;
+    const zoomBar = this.touch ? el('.o-zoom', this.root).getBoundingClientRect() : null;
     this.art.resize(
       w,
       h,
       {
-        top: Math.max(h * (look ? 0.13 : 0.085), 58),
-        bottom: Math.max(h * 0.101, 64),
+        top: this.touch ? top + 3 : Math.max(h * (look ? 0.13 : 0.085), 58),
+        bottom: zoomBar ? (zoomBar.left < w ? h - zoomBar.top + 4 : 22) : Math.max(h * 0.101, 64),
         left: 0,
         right: 0,
         world: f.size,
@@ -310,10 +371,10 @@ export class Battlefield {
     this.lastSave = this.b.clock;
   }
   cancel() {
-    const active = this.focus.site !== -1 || !!this.focus.order;
+    const active = this.focus.site !== -1 || !!this.focus.order || this.root.classList.contains('o-scout');
     this.focus = emptyFocus();
     this.overSite = -1;
-    this.root.classList.remove('o-aim', 'o-choice');
+    this.root.classList.remove('o-aim', 'o-choice', 'o-scout');
     if (active) {
       this.lastUI = '';
       this.scout();
@@ -334,8 +395,19 @@ export class Battlefield {
               );
     const counts: Partial<Record<Troop, number>> = {};
     for (const [, type, count] of wave?.groups ?? []) counts[type] = (counts[type] ?? 0) + count;
-    this.pane.innerHTML = `<div class="o-orders"><div class="p-kicker">${wave ? t('Sljedeći talas', 'Next wave') + '   ' + fmt(b.wave + 1) : t('Posljednji talas', 'Final wave')}</div>
-      <h3>${wave ? waveName(b.wave, english) : t('Sačuvaj barjak', 'Hold the flag')}</h3>
+    const heading = wave
+      ? t('Sljedeći talas', 'Next wave') + ' ' + fmt(b.wave + 1)
+      : t('Posljednji talas', 'Final wave');
+    const title = wave ? waveName(b.wave, english) : t('Sačuvaj barjak', 'Hold the flag');
+    if (this.touch) {
+      const preview = el('.o-brief', this.root);
+      const total = Object.values(counts).reduce((n, count) => n + count, 0);
+      preview.innerHTML = `<span><small>${heading}</small><b>${title}</b></span>${wave ? `<strong>${icon('attack')} ${total}</strong>` : ''}${icon('next')}`;
+      preview.setAttribute('aria-expanded', String(this.root.classList.contains('o-scout')));
+      el('.o-sidebar', this.root).classList.remove('o-opposite');
+    }
+    this.pane.innerHTML = `<div class="o-orders"><div class="p-kicker">${heading}</div>
+      <h3>${title}</h3>
       ${Object.entries(counts)
         .map(
           ([type, n]) =>
@@ -343,7 +415,8 @@ export class Battlefield {
         )
         .join('')}
       ${b.field.boss ? `<div class="o-advice"><b>${word(leaders[b.field.boss][0])}</b>${word(leaders[b.field.boss][1])}</div>` : ''}
-      <p>${b.wave && b.vow === -1 && b.config.mode !== 'weekly' ? (this.camera && matchMedia('(pointer:coarse)').matches ? t('Dodirni junaka, pa mjesto na putu. Dodirni kulu da je poboljšaš.', 'Tap the hero button, then a spot on the road. Tap a tower to upgrade it.') : t('Desni klik pomjera junaka. Izaberi kulu za poboljšanja.', 'Right-click to move your hero. Select a tower to upgrade it.')) : intro}</p>
+      <p>${b.wave && b.vow === -1 && b.config.mode !== 'weekly' ? (this.touch ? t('Dodirni dugme Junak, pa mjesto na putu. Dodirni kulu da je poboljšaš.', 'Tap Hero, then a spot on the road. Tap a tower to upgrade it.') : t('Desni klik pomjera junaka. Izaberi kulu za poboljšanja.', 'Right-click to move your hero. Select a tower to upgrade it.')) : intro}</p>
+      ${this.touch ? `<p><b>${word(heroes[b.config.hero].ability)}</b> · ${word(heroes[b.config.hero].tip)}</p>` : ''}
       ${team.seal >= 0 && team.seal < 7 ? seal(team.seal) : ''}</div>`;
     this.lastLane = String(b.wave);
   }
@@ -357,7 +430,7 @@ export class Battlefield {
       site: i,
       radius: b.radius(s?.variant ?? 0, s?.level ?? 1, p, s?.fork ?? -1),
     };
-    this.root.classList.remove('o-aim');
+    this.root.classList.remove('o-aim', 'o-scout');
     this.root.classList.add('o-choice');
     let title, body;
     if (!s) {
@@ -365,7 +438,7 @@ export class Battlefield {
       body = `<div class="o-market">${designs
         .map((d, j) => {
           const cost = b.cost(j);
-          return `<div ${tip(word(d.description).replace('Tap', 'Click').replace('Dodirni', 'Klikni'))}>
+          return `<div ${tip(this.touch ? word(d.description) : word(d.description).replace('Tap', 'Click').replace('Dodirni', 'Klikni'))}>
           ${button('build:' + j, key(String(j + 1)) + building(j) + '<b>' + word(d.title) + '</b>' + (b.limited(j) ? icon('lock') : gold(cost)), 'o-product', '', b.limited(j) || cost > b.cash)}</div>`;
         })
         .join('')}</div>`;
@@ -383,21 +456,47 @@ export class Battlefield {
           '',
           price > b.cash,
         );
+      const detail = this.touch
+        ? t('Domet', 'Range') + ' ' + Math.round(this.focus.radius!) + ' → ' + Math.round(b.radius(v, 2, p))
+        : word(d.role);
       body = `<div class="o-fort">${building(v, s.level)}<b>${power}</b>
         <small>${t('Domet', 'Range')} ${Math.round(this.focus.radius!)}  ·  ${t('Pogoci', 'Hits')} ${s.hits}</small>
-        ${s.level === 1 ? improve(0, t('Poboljšaj', 'Improve'), word(d.role)) : s.level === 2 ? (b.levelCap === 2 ? word(vows[b.vow].detail) : d.forks.map((f, k) => improve(k, word(f.name), word(f.tip))).join('')) : ''}
+        ${s.level === 1 ? improve(0, t('Poboljšaj', 'Improve'), detail) : s.level === 2 ? (b.levelCap === 2 ? word(vows[b.vow].detail) : d.forks.map((f, k) => improve(k, word(f.name), word(f.tip))).join('')) : ''}
         ${[0, 2, 4].includes(v) ? button('target', key('T') + pic('target', s.priority === 'first' ? t('Prvi', 'First') : t('Najjači', 'Strongest')), 'small') : v === 1 ? button('rally', key('R') + orderTitle('rally'), 'small') : ''}
         ${button('sell', key('X') + t('Prodaj', 'Sell') + ' ' + gold(b.refund(s)), 'small')}</div>`;
     }
-    this.pane.innerHTML = `<div class="o-buytitle"><b>${title}</b>${tool('cancel', 'close', 'Esc')}</div>${body}`;
+    this.pane.innerHTML = `<div class="o-buytitle"><b>${title}</b>${this.touch ? gold(b.cash) : ''}${tool('cancel', 'close', this.touch ? t('Zatvori', 'Close') : 'Esc')}</div>${body}`;
     iconsWithin(this.pane);
     this.pane.scrollTop = 0;
+    if (this.touch) this.placePanel();
     this.lastUI = '';
+  }
+  private freeze(value: boolean) {
+    this.frozen = value;
+    const button = el('[data-pc="freeze"]', this.field);
+    button.classList.toggle('chosen', value);
+    if (this.touch) {
+      button.innerHTML = icon(value ? 'play' : 'pause');
+      button.setAttribute(
+        'aria-label',
+        value ? t('Nastavi', 'Resume') : t('Taktička pauza', 'Tactical pause'),
+      );
+    }
   }
   command(id: string, n: number) {
     const b = this.b,
       site = this.focus.site;
     switch (id) {
+      case 'brief':
+        if (!this.touch) return;
+        if (this.root.classList.contains('o-scout')) this.cancel();
+        else {
+          this.cancel();
+          this.root.classList.add('o-scout');
+          this.scout();
+          this.pane.scrollTop = 0;
+        }
+        break;
       case 'cancel':
         this.cancel();
         break;
@@ -410,8 +509,7 @@ export class Battlefield {
         el('[data-pc="speed"]', this.field).textContent = this.speed + '×';
         break;
       case 'freeze':
-        this.frozen = !this.frozen;
-        el('[data-pc="freeze"]', this.field).classList.toggle('chosen', this.frozen);
+        this.freeze(!this.frozen);
         break;
       case 'plus':
         this.magnify(this.zoom * 1.24);
@@ -438,8 +536,7 @@ export class Battlefield {
       case 'send':
         if (!b.wave && !b.bases.some(Boolean)) return notify(t('Prvo podigni kulu.', 'Build a tower first.'));
         if (b.act('send')) {
-          this.frozen = false;
-          el('[data-pc="freeze"]', this.field).classList.remove('chosen');
+          this.freeze(false);
           this.cancel();
           this.save();
         }
@@ -457,6 +554,9 @@ export class Battlefield {
         break;
     }
     this.lastUI = '';
+    // A frame can be expensive on phones. Show selection and cooldowns
+    // synchronously so the next tap sees the current command state.
+    if (this.touch) this.updateHud();
   }
   input(code: string) {
     const i = this.focus.site,
@@ -507,7 +607,7 @@ export class Battlefield {
     el('#o-wave').textContent = String(b.wave) + (b.endless ? '' : ' / ' + b.field.waves.length);
     for (const [i, id] of (['hero', 'skill', 'aid', 'slide'] as const).entries()) {
       const cool = [h.hp <= 0 ? h.ready - b.time : 0, b.skill, b.powers.aid, b.powers.slide][i],
-        node = el<HTMLButtonElement>('[data-pc="' + id + '"]', this.field);
+        node = el<HTMLButtonElement>('[data-pc="' + id + '"]', this.root);
       node.disabled =
         (i === 2 && b.restricted('aid')) ||
         (i === 3 && b.restricted('slide')) ||
@@ -515,17 +615,20 @@ export class Battlefield {
         (i <= 1 && h.hp <= 0) ||
         (i > 0 && !b.wave);
       node.classList.toggle('chosen', order === id);
+      if (this.touch && id !== 'skill') node.setAttribute('aria-pressed', String(order === id));
       el('output', node).textContent = cool > 0.01 ? Math.ceil(cool) + 's' : '';
     }
-    const hint = order
-      ? orderTitle(order) + ' · ' + t('Odaberi put', 'Select a road')
-      : this.frozen || this.focus.site >= 0
-        ? t('Taktička pauza', 'Tactical pause')
-        : !b.wave
-          ? !b.bases.some(Boolean)
-            ? t('Klikni + za gradnju', 'Click + to build')
-            : t('Pozovi prvi talas', 'Call the first wave') + '  ·  ' + legend('Space')
-          : '';
+    const hint = this.touch
+      ? this.touchHint()
+      : order
+        ? orderTitle(order) + ' · ' + t('Odaberi put', 'Select a road')
+        : this.frozen || this.focus.site >= 0
+          ? t('Taktička pauza', 'Tactical pause')
+          : !b.wave
+            ? !b.bases.some(Boolean)
+              ? t('Klikni + za gradnju', 'Click + to build')
+              : t('Pozovi prvi talas', 'Call the first wave') + '  ·  ' + legend('Space')
+            : '';
     const message = el('.o-message', this.field);
     message.hidden = !hint;
     message.textContent = hint;
@@ -534,20 +637,33 @@ export class Battlefield {
     if (b.boss) el('strong', badge).textContent = word(leaders[b.field.boss ?? 'ram'][0]);
     if (this.lastLane !== String(b.wave) && !this.root.classList.contains('o-choice')) this.scout();
     const send = el<HTMLButtonElement>('[data-pc="send"]', this.root);
-    send.disabled = !b.available;
+    send.disabled = !b.available || (this.touch && !b.wave && !b.bases.some(Boolean));
     send.innerHTML =
-      key('Space') +
+      (this.touch ? '' : key('Space')) +
       (b.available
         ? b.wave
-          ? t('Talas', 'Wave') + ' +' + b.reward
+          ? t('Talas', 'Wave') + ' ' + (this.touch ? gold('+' + b.reward) : '+' + b.reward)
           : t('Kreni', 'Start wave')
         : b.last
           ? t('Posljednji', 'Final wave')
-          : Math.ceil(b.countdown) + 's');
+          : (this.touch ? icon('clock') : '') + Math.ceil(b.countdown) + 's');
     el('.o-counter', this.root).innerHTML =
       icon('clock') + ' ' + time(b.time) + ' <span>' + t('Bodovi', 'Score') + '  ' + b.score + '</span>';
   }
-  draw() {
+  private touchHint() {
+    const { b, focus } = this;
+    if (focus.order) {
+      const undo = el('.o-abort', this.root);
+      undo.innerHTML = `<span><small>${orderTitle(focus.order)}</small><b>${t('Dodirni put', 'Tap the road')}</b></span>${icon('close')}`;
+      undo.setAttribute('aria-label', t('Otkaži', 'Cancel') + ' · ' + orderTitle(focus.order));
+      return '';
+    }
+    if (focus.site >= 0 || this.root.classList.contains('o-scout')) return '';
+    if (this.frozen) return t('Taktička pauza', 'Tactical pause');
+    if (!b.wave && !b.bases.some(Boolean)) return t('Dodirni + za gradnju', 'Tap + to build');
+    return '';
+  }
+  private updateHud() {
     const b = this.b;
     const state = [b.cash, b.hp, b.wave, b.score, Math.floor(b.time * 4), b.mode, b.available, !!b.boss].join(
       '.',
@@ -556,6 +672,10 @@ export class Battlefield {
       this.info();
       this.lastUI = state;
     }
+  }
+  draw() {
+    const b = this.b;
+    this.updateHud();
     if (b.boss) el<HTMLProgressElement>('.o-boss progress').value = b.boss.hp / b.boss.max;
     let f = this.focus;
     if (this.overSite >= 0 && f.site < 0 && !f.order) {
@@ -576,7 +696,11 @@ export class Battlefield {
     this.view?.water?.(this.art.ctx, this.art.reduced ? 0 : b.time);
   }
   advance(dt: number) {
-    if (!this.frozen && (this.focus.site < 0 || this.focus.order)) {
+    if (
+      !this.frozen &&
+      !this.root.classList.contains('o-scout') &&
+      (this.focus.site < 0 || this.focus.order)
+    ) {
       const fraction = this.b.frame(dt * this.speed * (this.focus.order ? 0.35 : 1), this.art.beforeStep);
       if (this.art.beforeStep) this.art.fraction = fraction;
       if (this.b.clock - this.lastSave > 360) this.save();
