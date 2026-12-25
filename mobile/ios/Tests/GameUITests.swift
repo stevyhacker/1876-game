@@ -108,10 +108,9 @@ final class GameUITests: XCTestCase {
         throw NSError(domain: "Cover did not become visible", code: 2)
     }
 
-    // The UIKit accessibility tree still advertises all build sites when
-    // WebKit loses the terrain. Sample Old mill's pale road in three separate
-    // bands along its route, excluding the HUD and the action buttons.
-    private func hasRoad(_ image: CGImage) -> Bool {
+    // WebKit advertises controls before their frame reaches the screen.
+    // Sample broad areas so animation and pixel density can vary by device.
+    private func hasScene(_ image: CGImage, paused: Bool) -> Bool {
         var rgba = [UInt8](repeating: 0, count: 64 * 64 * 4)
         return rgba.withUnsafeMutableBytes { (p: UnsafeMutableRawBufferPointer) -> Bool in
             guard let c = CGContext(data: p.baseAddress, width: 64, height: 64, bitsPerComponent: 8,
@@ -119,6 +118,21 @@ final class GameUITests: XCTestCase {
                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
             c.interpolationQuality = .high
             c.draw(image, in: CGRect(x: 0, y: 0, width: 64, height: 64))
+            if game == "junak" {
+                // Grahovo fills the screen with grass. The loading poster
+                // and a half-rotated field must not pass as a restored game.
+                var grass = 0, paper = 0, shadow = 0
+                for i in stride(from: 0, to: p.count, by: 4) {
+                    let r = Int(p[i]), g = Int(p[i + 1]), b = Int(p[i + 2])
+                    if g > 75 && g > r && g > b + 10 { grass += 1 }
+                    if r > 210 && g > 174 && b < 225 { paper += 1 }
+                    if r < 50 && g < 60 && b < 80 { shadow += 1 }
+                }
+                // The pause sheet has light paper over a darkened field.
+                return paused ? paper > 300 && shadow > 1500 : grass > 1300 && paper < 250
+            }
+            // Build sites remain accessible even without the terrain.
+            // Check Old mill's road in three bands, avoiding the HUD.
             var bands = [0, 0, 0]
             for y in 12..<51 {
                 for x in 12..<51 {
@@ -132,24 +146,25 @@ final class GameUITests: XCTestCase {
         }
     }
 
-    private func battlefield(_ step: String) throws {
-        if game != "odbrana" { return capture(step) }
+    private func battlefield(_ step: String, paused: Bool = false) throws {
+        if game == "katun" { return capture(step) }
         let deadline = ProcessInfo.processInfo.systemUptime + 35
         let wide = app.frame.width > app.frame.height
         repeat {
             let screen = XCUIScreen.main.screenshot()
             // A landscape attachment can be a portrait pixel buffer with
             // an orientation tag. Check the displayed orientation here.
-            // hasRoad samples along the long axis of the raw pixels.
             let shot = screen.image
-            if (shot.size.width > shot.size.height) == wide, let image = shot.cgImage, hasRoad(image) {
+            if (shot.size.width > shot.size.height) == wide, let image = shot.cgImage,
+               hasScene(image, paused: paused) {
                 capture(step, screenshot: screen)
                 return
             }
+            if game == "junak" && !paused { chooseGift() }
             Thread.sleep(forTimeInterval: 0.5)
         } while ProcessInfo.processInfo.systemUptime < deadline
-        capture("missing-road")
-        throw NSError(domain: "Old mill road missing at \(step)", code: 4)
+        capture("missing-frame")
+        throw NSError(domain: "Missing \(game) frame at \(step)", code: 4)
     }
 
     private func play(_ name: String) throws {
@@ -183,16 +198,15 @@ final class GameUITests: XCTestCase {
     private func restore() throws {
         try battlefield("field")
         device.press(.home)
-        // iPadOS can suspend the app before the first background-state poll.
-        let deadline = ProcessInfo.processInfo.systemUptime + 20
-        var state = app.state
-        while state == .runningForeground && ProcessInfo.processInfo.systemUptime < deadline {
-            Thread.sleep(forTimeInterval: 0.25)
-            state = app.state
-        }
-        XCTAssertTrue(state == .runningBackground || state == .runningBackgroundSuspended,
-                      "Expected an installed, backgrounded game, got \(state.rawValue)")
+        // Let XCTest process the Home transition. Sleeping on the main actor
+        // can leave a stale foreground state even when the game has paused.
+        // iPadOS can also suspend the game before we see the intermediate state.
+        let backgrounded = app.wait(for: .runningBackground, timeout: 10)
+            || app.wait(for: .runningBackgroundSuspended, timeout: 20)
+            || app.state == .runningBackground
+        XCTAssertTrue(backgrounded, "Expected a backgrounded game, got \(app.state.rawValue)")
         app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
         if game == "junak" && app.staticTexts["Choose a gift"].exists {
             capture("gift-on-return")
             try ready("Close").tap()
@@ -227,16 +241,24 @@ final class GameUITests: XCTestCase {
             try ready("Juriš").tap()
             try ready("Pauza").tap()
             try ready("Nastavi")
-            capture("wide-pause")
+            try battlefield("wide-pause", paused: true)
             try find("Nastavi").tap()
             device.orientation = .landscapeRight
             try ready("Juriš")
             try ready("Poklič")
-            capture("reversed")
+            try battlefield("reversed")
         }
         device.orientation = .portrait
         try ready("Pauza")
         XCTAssertGreaterThan(app.frame.height, app.frame.width)
+    }
+
+    // The battle keeps running while the device rotates and we capture
+    // screenshots. A later wave is valid, a fresh or older battle is not.
+    private func activeMillWave() throws -> Int {
+        let label = try ready("Talas ").label
+        return try XCTUnwrap((1...4).first { label.hasPrefix("Talas \($0)/4 ") },
+                             "Expected an active wave on Old mill, got \(label)")
     }
 
     func testOdbrana() throws {
@@ -270,6 +292,7 @@ final class GameUITests: XCTestCase {
         try find("Back to battle").tap()
         try ready("Pause")
         try restore()
+        let savedWave = try activeMillWave()
         try ready("Pauza").tap()
         try ready("Sačuvaj i izađi").tap()
         try cover("Nastavi")
@@ -278,12 +301,12 @@ final class GameUITests: XCTestCase {
         XCTAssertTrue(try find("Prostor za kameru").label.contains("Auto"))
         try ready("Natrag").tap()
         try ready("Nastavi").tap()
-        try ready("Talas 1/")
+        XCTAssertGreaterThanOrEqual(try activeMillWave(), savedWave)
         try battlefield("auto-resume")
         try ready("Pauza").tap()
         try ready("Ponovi").tap()
         try ready("Započni").tap()
-        try ready("Talas 0/")
+        try ready("Talas 0/4")
         try battlefield("restart")
     }
 
