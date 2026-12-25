@@ -1,0 +1,133 @@
+name: iOS playtests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ios-playtests.yml'
+      - 'mobile/ios/**'
+      - 'mobile/scripts/build.mjs'
+      - 'mobile/core/**'
+      - 'mobile/odbrana/**'
+      - 'mobile/katun/**'
+      - 'mobile/junak/**'
+      - 'assets/**'
+      - 'scripts/notices.mjs'
+      - 'shared/**'
+      - 'src/**'
+      - 'v2/src/**'
+      - 'v5/src/**'
+      - 'v6/src/**'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-playtests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    name: ${{ matrix.game }} on ${{ matrix.device }}
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [Odbrana, Katun, Junak]
+        device: [iPhone 16, 'iPad (A16)']
+    env:
+      GAME: ${{ matrix.game }}
+      DEVICE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build offline games and generate Xcode projects
+        run: |
+          set -euo pipefail
+          npm ci --no-fund --no-audit
+          npm run mobile:build
+          shasum -a 256 mobile/dist/*/index.html
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec mobile/ios/project.yml
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec mobile/ios/Tests/project.yml
+      - name: Select a clean simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          # Prefer the iOS 18 runtime used for the original regression captures.
+          xcrun simctl list devices available -j | node -e '
+            const pairs = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices)
+              .filter(([os]) => os.includes(".iOS-"))
+              .sort(([a],[b]) => Number(b.includes("iOS-18-")) - Number(a.includes("iOS-18-"))
+                || b.localeCompare(a, "en", {numeric: true}));
+            for (const [os, devices] of pairs) {
+              const match = devices.find(d => d.isAvailable && d.name === process.env.DEVICE);
+              if (!match) continue;
+              console.error(match.name, os);
+              console.log("DEVICE_ID=" + match.udid);
+              process.exit(0);
+            }
+            throw Error("No available " + process.env.DEVICE);
+          ' >> "$GITHUB_ENV"
+      - name: Compile and install the unsigned app
+        timeout-minutes: 22
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet -project mobile/ios/Montenegro1876.xcodeproj -scheme "$GAME" \
+            -sdk iphonesimulator -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$RUNNER_TEMP/games" CODE_SIGNING_ALLOWED=NO STORE_ENABLED=NO GAME_SERVICE= build
+          app="$RUNNER_TEMP/games/Build/Products/Debug-iphonesimulator/$GAME.app"
+          slug="$(printf '%s' "$GAME" | tr '[:upper:]' '[:lower:]')"
+          cmp "$app/index.html" "mobile/dist/$slug/index.html"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" "$app"
+      - name: Play the installed game
+        id: test
+        timeout-minutes: 24
+        run: |
+          set -euo pipefail
+          xcodebuild -project mobile/ios/Tests/Check1876.xcodeproj -scheme Playtests \
+            -sdk iphonesimulator -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$RUNNER_TEMP/qa" -parallel-testing-enabled NO \
+            -only-testing:"GameUITests/GameUITests/test$GAME" -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 1200 -collect-test-diagnostics never \
+            -resultBundlePath "$RUNNER_TEMP/Play.xcresult" test
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/Play.xcresult" | \
+            node -e 'require("node:assert/strict").equal(JSON.parse(require("fs").readFileSync(0)).passedTests, 1)'
+      - name: Keep only game screenshots from the test
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          test -d Play.xcresult || exit 0
+          xcrun xcresulttool export attachments --path Play.xcresult --output-path captures
+          mkdir frames
+          node <<'JS'
+          const fs = require('node:fs');
+          const shots = require('./captures/manifest.json').flatMap(test => test.attachments)
+            .filter(a => a.suggestedHumanReadableName.startsWith(process.env.GAME.toLowerCase() + '-')
+              && /^[a-f0-9-]+\.png$/i.test(a.exportedFileName))
+            .sort((a, b) => a.timestamp - b.timestamp);
+          for (const [i, shot] of shots.entries()) {
+            const name = shot.suggestedHumanReadableName.split('_')[0].replace(/[^a-z0-9-]/gi, '');
+            fs.copyFileSync('captures/' + shot.exportedFileName, 'frames/' + String(i + 1).padStart(2, '0') + '-' + name + '.png');
+          }
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        with:
+          name: ${{ matrix.game }}-${{ matrix.device }}
+          path: ${{ runner.temp }}/frames/*.png
+          retention-days: 3
+          if-no-files-found: error

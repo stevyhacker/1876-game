@@ -123,6 +123,8 @@ For a manual Android UI run, install the debug APK on an isolated portrait emula
 
 ### iOS UI tests
 
+The [iOS playtests workflow](../.github/workflows/ios-playtests.yml) runs each game on a fresh iPhone and iPad simulator for pull requests that touch the games. You can also start it manually from Actions. Each job compares the installed bundle's game document with the build output, runs one XCUITest and keeps the named game screenshots for three days. No signing credentials or store services are required.
+
 Use a fresh iOS 17 or newer Simulator on a Mac runner. With the Simulator booted, set `SIMULATOR_ID` to its UDID. The test project drives the installed applications by bundle ID, so these checks exercise the binaries from the archive.
 
 ```sh
