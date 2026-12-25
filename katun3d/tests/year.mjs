@@ -47,6 +47,7 @@ async function build(k) {
 }
 async function next() {
   const date = await page.locator('#k-date').innerText();
+  if (phone) await page.locator('.k-primary .can-travel[data-pc=tasks]').waitFor({ timeout: 24500 });
   await click('next');
   await page.locator('.k-changing').waitFor({ state: 'detached' });
   await page.waitForTimeout(165);
@@ -77,6 +78,7 @@ try {
   await click('shear');
   await close();
   await click('goal:0');
+  if (phone) assert.equal(await page.locator('#k-game.k-expanded').count(), 0);
   await gather();
   await build('haystack');
   await next();

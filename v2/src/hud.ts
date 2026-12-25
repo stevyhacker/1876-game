@@ -238,6 +238,9 @@ export class Controls {
   get tactical() {
     return !!this.f.order || this.f.site >= 0;
   }
+  get rate() {
+    return this.tactical && this.b.mode === 'active' ? 0.32 : this.speed;
+  }
   cancel() {
     this.f = cleanFocus();
     this.selling = false;
@@ -280,10 +283,7 @@ export class Controls {
     return this.board.a.world({ x: clientX - rect.left, y: clientY - rect.top });
   }
   aim(p: Point) {
-    if (this.f.order) {
-      this.f.aim = p;
-      return;
-    }
+    if (this.f.order) this.f.aim = this.board.a.aimPoint(this.b, this.f.order, p);
   }
   send(p: Point) {
     const b = this.b;
@@ -293,6 +293,11 @@ export class Controls {
     }
     if (!this.f.order && distance(p, b.tap(p)) > 58) return;
     const current = this.f.order ?? 'hero';
+    if (!this.board.a.aimPoint(b, current, p)) {
+      this.f.aim = null;
+      this.notice('Predaleko od puta. Pokušaj ponovo.');
+      return;
+    }
     if (!b.order(current, p, this.f.site)) {
       if (current === 'rally') this.notice('Mjesto mora biti u dometu čete.');
       else this.notice('Vuk se oporavlja.');
@@ -315,6 +320,7 @@ export class Controls {
         break;
       case 'speed':
         this.speed = this.speed === 1 ? 2 : 1;
+        if (this.rate < 1) this.notice('Nakon izbora · ' + this.speed + '×');
         this.draw(true);
         break;
       case 'site':
@@ -384,9 +390,12 @@ export class Controls {
       toggle(el, 'cleared', i < b.cleared);
       toggle(el, 'now', i === b.wave - 1 && b.cleared <= i);
     }
-    put(n.speed, this.speed + '×');
-    attr(n.speed, 'aria-label', this.speed === 1 ? 'Ubrzaj' : 'Uspori');
-    toggle(n.speed, 'fast', this.speed === 2);
+    const rate = this.rate;
+    put(n.speed, String(rate).replace('.', ',') + '×');
+    const action = this.speed === 1 ? 'Ubrzaj' : 'Uspori';
+    attr(n.speed, 'aria-label', rate < 1 ? action + ' nakon izbora · trenutno usporeno' : action);
+    toggle(n.speed, 'fast', rate === 2);
+    toggle(n.speed, 'slow', rate < 1);
     const boss = b.boss;
     n.boss.hidden = !boss;
     if (boss) n.bossHP.style.width = clamp((100 * boss.hp) / boss.max, 0, 100) + '%';

@@ -104,7 +104,7 @@ export function help(page: number) {
       [
         'clock',
         'Odredi ritam',
-        'Pritisni „Kreni”. Zatim možeš pozvati sljedeći talas ranije za još zlata. Dodirni naziv mjesta za pregled talasa.',
+        'Pritisni „Kreni”. Dok biraš mjesto ili izdaješ naredbu, bitka se usporava. Pozovi talas ranije za još zlata. Kad put ostane prazan, odbrojavanje se skraćuje.',
       ],
     ] as const;
     guide = `<div class="help-list">${guides.map(([sym, title, text]) => `<div><span class="sigil">${icon(sym)}</span><div><strong>${title}</strong><p>${text}</p></div></div>`).join('')}</div>

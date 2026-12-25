@@ -89,7 +89,7 @@ const tradeUnits: Record<Stock, [one: string, few: string, many: string]> = {
   cloth: ['komad platna', 'komada platna', 'komada platna'],
   flax: ['snop lana', 'snopa lana', 'snopova lana'],
 };
-function tradeGoods(items: Bill) {
+export function tradeGoods(items: Bill) {
   return Object.entries(items)
     .map(([key, count]) => {
       const k = key as Stock;
@@ -652,8 +652,8 @@ export function letter(s: Farm) {
 export const help = () =>
   lead(
     t(
-      'Dodirni ovcu na pašnjaku. Dok pas vodi stado, skupi drva, kamen i sijeno dodirivanjem njihovih oznaka.',
-      'Tap a sheep badge in a pasture. While the dog guides your flock, tap the wood, rock and hay badges to collect supplies.',
+      'Pas sam vodi stado između pašnjaka. Dodirni ovcu da odabereš pašnjak. Dodirni oznake za drva, kamen i sijeno da prikupiš zalihe.',
+      'The dog moves your flock between pastures. Tap a sheep badge to choose a pasture. Tap the wood, rock and hay badges to collect supplies.',
     ),
   ) +
   row(

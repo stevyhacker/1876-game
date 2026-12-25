@@ -16,7 +16,7 @@ import { Basin } from './basin.ts';
 import { paint } from './paint.ts';
 import { medal } from './medals.ts';
 import { clamp } from '../../src/math.ts';
-import { controls, foley } from './controls.ts';
+import { abilityHint, controls, foley } from './controls.ts';
 import warrior from '../../src/art/warrior.svg?raw';
 
 const key = 'posljednji-junak-1876:5';
@@ -177,7 +177,7 @@ function refresh() {
                 : l.mission === 'caravan'
                   ? 'Kreći se uz karavan'
                   : 'Prati zlatnu strelicu'
-          : '',
+          : abilityHint(s, pilot.used),
     );
     text(combo, q.seal ? '✦ Pečat' : s.combo >= 6 && s.chain > 0 ? s.combo + ' u nizu' : '');
   } else {

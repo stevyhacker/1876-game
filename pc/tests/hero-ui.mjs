@@ -40,6 +40,12 @@ try {
   await page.waitForTimeout(600);
   await press('Escape');
   await shot('pause');
+  await click('settings');
+  await press('Escape');
+  await by('home').waitFor();
+  await press('p');
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  await press('p');
   await click('home');
   await page.reload();
   await click('begin');

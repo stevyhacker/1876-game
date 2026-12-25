@@ -147,6 +147,11 @@
   background: #9e281b;
   color: #fff1bf;
 }
+.hud-actions .tool[data-action='speed'].slow {
+  font-size: clamp(11px, 2.8vw, 15px);
+  background: #174158;
+  color: #fff1bf;
+}
 .wealth,
 .stage-info {
   position: relative;

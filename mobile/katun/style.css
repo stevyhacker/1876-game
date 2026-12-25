@@ -3,6 +3,16 @@
 .e6.handheld #game {
   --gap: clamp(4px, 0.72vw, 12px);
 }
+.e6.handheld .place-order {
+  gap: 1em;
+  text-align: center;
+}
+.e6.handheld .place-order small:not(:empty) {
+  display: block;
+  margin-top: 3px;
+  font: 600 0.88em/1.16 var(--sans);
+  color: var(--cream);
+}
 .e6.handheld .rural button {
   width: clamp(68px, 9.6vw, 130px);
   font-size: clamp(12px, 1.45vw, 19px);

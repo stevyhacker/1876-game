@@ -1,4 +1,5 @@
 import { get, type Stage } from '../../shared/stage.ts';
+import { touchPress } from '../../shared/touch-press.ts';
 import { clamp } from '../../src/math.ts';
 import { markers } from './mission.ts';
 import { send } from './navigation.ts';
@@ -6,10 +7,25 @@ import type { Run, Point } from './field.ts';
 import type { Basin } from './basin.ts';
 import * as clips from '../../src/game/clips.ts';
 
+// Follow the movement prompt in Grahovo. Mission updates still take priority.
+export function abilityHint(s: Run, moved: boolean, en = false) {
+  if (!moved || s.quest?.id !== 0 || s.now < 1 || s.now >= 8) return '';
+  if (s.now < 4) {
+    if (s.dashId) return '';
+    return en ? 'Dash to dodge a hit' : 'Jurišem izbjegni udarac';
+  }
+  if (s.shoutDelay) return '';
+  if (s.power >= 100) return en ? 'Rally to push foes back' : 'Pokličem odbij napadače';
+  return en ? 'Defeat foes to charge Rally' : 'Pobjedama puniš poklič';
+}
+
 export function controls(ui: Stage, active: () => { s: Run; b: Basin }, objective: () => void) {
   const arena = get('#arena'),
     stick = get('.stick'),
     knob = get('.stick i');
+  touchPress(get('[data-action="pause"]', ui.game), 'secondary');
+  touchPress(get('[data-action="dash"]', ui.game), 'immediate');
+  touchPress(get('[data-action="call"]', ui.game), 'immediate');
   let press: { id: number; at: Point; move: Point; tap: boolean } | null = null;
   const down = new Set<string>();
   let rush = false,

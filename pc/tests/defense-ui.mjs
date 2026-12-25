@@ -35,6 +35,9 @@ try {
   await press('p');
   await press('Escape');
   await shot('pause');
+  await click('settings');
+  await click('closeDesk');
+  await by('home').waitFor();
   await click('home');
   await page.reload();
   await click('resume:story');

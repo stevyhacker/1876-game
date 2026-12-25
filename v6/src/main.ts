@@ -576,7 +576,7 @@ function almanac() {
   }
   const story = [
     'Na proljeće spremi sijeno u selu i povedi stado na prvu ispašu.',
-    'Na katunu podigni kolibu i mljekar. Iz dvije posude mlijeka dobijaš kolut sira.',
+    'Na katunu podigni kolibu i mljekar. Napravi sir od mlijeka. Sir iz trampe se ne računa.',
     'U selu razmijeni sir za drvo ili kamen. Pripremi staju i zalihe za snijeg.',
     'Dodirni staju i kuću. Potrebne su ti ove zalihe za zimu.',
   ][s.season];
@@ -654,7 +654,7 @@ function help() {
   ui.sheet(
     'Katun · 1876',
     'Kako igrati',
-    '<div class="tips"><p><b>Stado.</b> Dodirni pašnjak označen ovcom. Pas vodi stado, a planinka skuplja mlijeko.</p><p><b>Zalihe.</b> Dodirni drvo, kamen ili sijeno na imanju. Zalihe se obnavljaju. Mljekar pretvara mlijeko u sir dok si u tom naselju.</p><p><b>Gradnja.</b> Izaberi građevinu i dodirni slobodno mjesto. Možeš i prvo izabrati parcelu. Dodirni građevinu za brži rad ili premještanje.</p><p><b>Godina.</b> Dodirni godišnje doba za zadatke. Vrijeme za put biraš sam. Imanje u planini čeka te i sljedećeg ljeta.</p><p><b>Tastatura.</b> G otvara gradnju, S prikazuje stado, T otvara trampu, P prikazuje predio, a Esc pauzu.</p></div>' +
+    '<div class="tips"><p><b>Stado.</b> Pas sam vodi stado između pašnjaka. Dodirni pašnjak označen ovcom da usmjeriš stado.</p><p><b>Zalihe.</b> Dodirni drvo, kamen ili sijeno na imanju. Zalihe se obnavljaju. Zgrade rade samo u naselju u kom si.</p><p><b>Gradnja.</b> Izaberi građevinu i dodirni slobodno mjesto. Možeš i prvo izabrati parcelu. Dodirni građevinu za brži rad ili premještanje.</p><p><b>Godina.</b> Dodirni godišnje doba za zadatke. Vrijeme za put biraš sam. Imanje u planini čeka te i sljedećeg ljeta.</p><p><b>Tastatura.</b> G otvara gradnju, S prikazuje stado, T otvara trampu, P prikazuje predio, a Esc pauzu.</p></div>' +
       primary('close', 'Razumijem', 'check'),
     () => (ui.running ? ui.pause() : ui.close()),
   );

@@ -85,6 +85,7 @@ try {
   assert.equal(await p.locator('dialog kbd').count(), 0);
   assert.match(await p.locator('dialog').innerText(), /thumb/);
   await tap('dialog .p-title button');
+  await tap('dialog .k-pause [data-pc=closeDesk]');
   console.log('Two-thumb camera and jump, cancellation, rotation, photo mode and touch help passed');
   const before = await route.innerText();
   await fingers('touchStart', [[x, y]]);

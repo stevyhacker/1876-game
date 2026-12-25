@@ -432,8 +432,9 @@ function frame(now: number) {
     return;
   }
   const { b } = controls;
-  b.frame(dt * (controls.tactical ? 0.32 : controls.speed));
-  controls.draw();
+  b.frame(dt * controls.rate);
+  // The results sheet freezes the board, including the last enemy to get through.
+  controls.draw(b.over);
   if (b.over) open('results');
 }
 syncTools();

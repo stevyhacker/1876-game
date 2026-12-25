@@ -662,6 +662,17 @@
   display: grid;
   gap: 0.6em;
 }
+.pc .p-pane:has(.o-result) #p-notice {
+  display: none;
+}
+.pc .p-pane:has(.o-result) #p-notice.alive {
+  display: block;
+  position: static;
+  flex: none;
+  align-self: center;
+  margin: 0 0.8em 0.8em;
+  transform: none;
+}
 .o-week,
 .o-result {
   text-align: center;
@@ -692,6 +703,35 @@
   display: block;
   font: 800 1.4em var(--serif);
   color: var(--gold);
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  .pc #p-modal:has(.o-result) {
+    width: min(94vw, 45em);
+  }
+  .o-result {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 0.4em 1em;
+  }
+  .o-result > * {
+    grid-column: 2;
+  }
+  .o-result > :first-child {
+    grid-area: 1 / 1;
+    font-size: 1.75em;
+  }
+  .o-result h3 {
+    grid-area: 2 / 1;
+    font-size: 1.45em;
+  }
+  .o-resultstats {
+    grid-area: 3 / 1;
+    padding: 0.4em 0;
+    margin: 0;
+  }
+  .pc .p-inside .o-result > p {
+    margin: 0;
+  }
 }
 @media (max-height: 780px), (max-width: 1150px) {
   .o-dispatch {

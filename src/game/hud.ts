@@ -4,6 +4,7 @@ import type { Move } from './chapters.ts';
 import { LIFE } from './simulation.ts';
 import type { Run } from './simulation.ts';
 import { clamp } from '../math.ts';
+import { touchPress } from '../../shared/touch-press.ts';
 
 const moves: Move[] = ['jump', 'dash', 'attack'];
 export const keyNames = { jump: 'Space', dash: 'Shift', attack: 'J' };
@@ -66,6 +67,7 @@ export class Hud {
     this.el = el;
     this.el.innerHTML = hudHTML;
     const get = (selector: string) => this.el.querySelector<HTMLElement>(selector)!;
+    touchPress(get('[data-action="pause"]'), 'secondary');
     this.root = get('.hearts');
     this.hearts = [...this.root.querySelectorAll('svg')];
     this.count = get('#count');

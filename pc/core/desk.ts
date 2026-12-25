@@ -1,7 +1,7 @@
 import { steam } from './entry.ts';
 import { awards } from './medals.ts';
 import { badge } from './engraving.ts';
-import { legend, bindings, rebind, defaults, usable } from './keys.ts';
+import { legend, bindings, rebind, defaults, usable, logical } from './keys.ts';
 import { t, english, read, write, clean, switchLanguage } from '../../mobile/core/platform.ts';
 import { icon, type SymbolName } from '../../src/art/icons.ts';
 import type { Music } from '../../src/game/music.ts';
@@ -53,6 +53,7 @@ let song: Music;
 let previous: HTMLElement | null = null;
 let listening = '';
 let afterClose: () => void = () => {};
+let pausePage: { title: string; body: string; resume: () => void; child: boolean } | undefined;
 let onSuspend: () => void = () => {};
 let changeLocale: () => void = () => switchLanguage('menu');
 let openHelp = () => {};
@@ -87,6 +88,7 @@ export function earn(id: string) {
 export const openDesk = () => !!panel?.open;
 export function closeDesk() {
   if (!panel.open) return;
+  pausePage = undefined;
   listening = '';
   if (help) {
     help.hidden = true;
@@ -101,7 +103,20 @@ export function closeDesk() {
   previous?.focus({ preventScroll: true });
   previous = null;
 }
+// Keep the dialog open when backing out of settings or help during a game.
+// Programmatic closeDesk() calls (restart, leave game) still exit the whole menu.
+export function pauseMenu(title: string, body: string, resume: () => void) {
+  modal(title, body, true, resume);
+  pausePage = { title, body, resume, child: false };
+}
+export function dismissDesk() {
+  if (!pausePage?.child) return closeDesk();
+  const { title, body, resume } = pausePage;
+  pauseMenu(title, body, resume);
+  panel.querySelector<HTMLElement>('.p-primary')?.focus({ preventScroll: true });
+}
 export function modal(title: string, body: string, small = false, done?: () => void) {
+  if (pausePage) pausePage.child = true;
   if (!panel.open) previous = document.activeElement as HTMLElement | null;
   listening = '';
   if (done) afterClose = done;
@@ -232,7 +247,7 @@ export function desktopAction(id: string) {
       if (!__DEMO__) achievements();
       break;
     case 'closeDesk':
-      closeDesk();
+      dismissDesk();
       break;
     case 'wishlist':
       if (steam.store) window.highlands?.setWindow('store');
@@ -321,7 +336,7 @@ export function setup(
     for (const [name] of catalog) if (earned[name]) window.highlands?.unlock(name);
   panel.oncancel = (e) => {
     e.preventDefault();
-    closeDesk();
+    dismissDesk();
   };
   panel.addEventListener('input', (e) => {
     const node = e.target as HTMLInputElement;
@@ -370,9 +385,12 @@ export function setup(
         return;
       }
       if (panel.open) {
-        if (e.key === 'Escape') {
+        const toggle =
+          __GAME__ === 'junak' && pausePage && !pausePage.child && !e.ctrlKey && !e.metaKey &&
+          !e.altKey && logical(e.code) === 'KeyP';
+        if (e.key === 'Escape' || toggle) {
           e.preventDefault();
-          closeDesk();
+          if (!e.repeat) dismissDesk();
         }
         e.stopImmediatePropagation();
         return;

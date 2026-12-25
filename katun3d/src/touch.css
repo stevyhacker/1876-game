@@ -181,6 +181,22 @@
     color: var(--gold-light);
     flex: none;
   }
+  .k-primary .can-travel {
+    position: relative;
+    border-color: #f9ce73;
+    color: #ffe6a1;
+  }
+  .k-primary .can-travel::after {
+    content: '';
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #fff0bb;
+    border-radius: 50%;
+    background: #f1b839 center/11px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='%2336210d' stroke-width='2'/%3E%3C/svg%3E");
+  }
   .k-primary .k-switch {
     background: var(--red);
     border-color: #f6b960;

@@ -36,8 +36,8 @@ async function checkPanel(p) {
     );
   assert.deepEqual(bad, [], 'Small or clipped touch target in dialog');
 }
-const save = async (p) => {
-  await at(p, 'pause').tap();
+const save = async (p, pause = () => at(p, 'pause').tap()) => {
+  await pause();
   await p.locator('dialog[open]').waitFor();
   return p.evaluate(() => JSON.parse(window.game1876.mirror['junak.pc.1.campaign']));
 };
@@ -74,6 +74,10 @@ async function layout(sku, locale, duo) {
   assert.equal(await p.locator('.j-ability').count(), duo ? 10 : 5);
   assert.equal(await p.locator('.d-rest').count(), duo ? 0 : 1);
   assert.equal(await p.locator('#j-hud kbd').count(), 0);
+  const par = sku === 'junak-demo' ? '0:25' : '0:24';
+  const clock = await p.locator('#j-brief small').innerText();
+  assert.match(clock, /\d+:\d\d\s*\/\s*\d+:\d\d$/);
+  assert.ok(clock.endsWith(par), clock);
   for (const [width, height, top = 0, side = 0, bottom = 0] of sizes) {
     await p.setViewportSize({ width, height });
     const failures = await p.evaluate(
@@ -173,6 +177,7 @@ async function combat() {
     return [b.x + b.width / 2, b.y + b.height / 2];
   };
   const tap = async (id) => p.touchscreen.tap(...(await centre(at(p, id + ':1'))));
+  let pauseWhileSteering;
   if (!safari) {
     const cdp = await p.context().newCDPSession(p);
     const signal = (type, ...points) =>
@@ -190,15 +195,27 @@ async function combat() {
     assert.equal(await p.locator('#j-hud .held').count(), 0);
     await p.locator('[data-move=cut].ready').waitFor();
     await signal('touchStart', left);
-    await signal('touchStart', left, await centre(at(p, 'cut:1')));
+    const cut = await centre(at(p, 'cut:1'));
+    await signal('touchStart', left, cut);
     await p.locator('[data-move=cut].held:not(.ready)').waitFor();
     await p.locator('[data-move=cut].held.ready').waitFor();
-    await signal('touchEnd');
+    // End only the attack contact. The stick should still be steering
+    // when the free thumb taps Pause.
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [{ id: 2, x: cut[0], y: cut[1] }],
+    });
+    assert.equal(await p.locator('.d-rest.held').count(), 1);
+    pauseWhileSteering = async () => {
+      await signal('touchStart', left, await centre(at(p, 'pause')));
+      await signal('touchEnd');
+    };
   } else {
     await tap('cut');
     await p.locator('[data-move=cut]:not(.ready)').waitFor();
   }
-  const state = await save(p);
+  const state = await save(p, pauseWhileSteering);
+  assert.equal(await p.locator('#j-hud .held').count(), 0, 'pause must release the stick');
   assert.equal(state.duel.attacks, 1, 'one press should cause just one attack');
   if (!safari) assert.ok(state.hero.travel > 15 && !state.quest.path.length, 'steering while attacking');
   await resume({ power: 100 });

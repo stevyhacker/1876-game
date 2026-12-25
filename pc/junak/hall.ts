@@ -44,6 +44,19 @@ const gallery = (l: Roster) =>
   `<div class="j-cameos">${face(l.hero)}${l.joined ? face(l.second) : ''}<b>${people[l.hero].name}${l.joined ? ' & ' + people[l.second].name : ''}<small>${l.joined ? two : one} · ${word(weapons[l.weapon].name)}</small></b></div>`;
 const equal = t('Prikupi pečat', 'Recover seal');
 const isDemo = __DEMO__;
+function missionHint(id: number) {
+  if (manual && chapters[id].mission === 'letters')
+    return t(
+      'Savladaj stražu, pokupi tri pisma i odnesi ih u kulu sa crvenim barjakom.',
+      'Clear the guards, collect all three letters and take them to the red-flagged tower.',
+    );
+  if (manual && chapters[id].mission === 'fires')
+    return t(
+      'Savladaj stražu i ostani u svakom zlatnom krugu dok se vatra ne razgori.',
+      'Clear the guards and stay in each gold circle until the fire catches.',
+    );
+  return word(captions[id].hint);
+}
 export function board(l: Roster, id: number, s: Party | null) {
   const page = Math.floor(id / 6),
     a = chapters[id],
@@ -77,7 +90,7 @@ export function board(l: Roster, id: number, s: Party | null) {
       <span class="j-chapter">${roman[id]} · ${a.place}</span>
       <h2>${title(id)}</h2>
       <p>${word(desc.story)}</p>
-      <p class="j-orders">${word(desc.hint)}</p>
+      <p class="j-orders">${missionHint(id)}</p>
       <ul class="j-trophies">
         <li class="${done ? 'won' : ''}">${icon('star')}${t('Završi zadatak', 'Complete the mission')}</li>
         <li class="${l.swift[id] ? 'won' : ''}">${icon('clock')}${t('Vrijeme', 'Time')} ≤ ${time(a.par)} ${record ? ' · ' + record : ''}</li>
@@ -490,7 +503,7 @@ export function orders(s: Party) {
     : '';
   return `<div class="j-scout"><div><canvas id="j-route"></canvas>
     <p>${q ? t('Izaberi mjesto na karti za kretanje.', 'Choose a point on the map to move there.') : lang.modeName(s.mode)}</p></div>
-    <section><h3>${q ? lang.objective(s) : lang.wave + ' ' + s.step}</h3><p>${q ? word(captions[q.id].hint) : lang.zones}</p>
+    <section><h3>${q ? lang.objective(s) : lang.wave + ' ' + s.step}</h3><p>${q ? missionHint(q.id) : lang.zones}</p>
       ${small('closeDesk', lang.resume, true)}${q ? small('navigate', t('Prati cilj', 'Travel to objective')) : ''}
     </section></div>
     <div class="j-bar">${face(s.kit.hero)}<b>${name(s)}</b>${s.ally ? face(s.ally.kit.hero) + name(s.ally) : ''} · ${score(s)} ${lang.points}</div><div class="j-gifts">${list.join('')}</div>${lesson}`;

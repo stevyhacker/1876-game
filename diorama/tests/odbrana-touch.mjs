@@ -148,6 +148,9 @@ async function layout(p) {
     assert.doesNotMatch(guide, /Space|F11|Right click|mišem/);
     assert.match(guide, /Pinch|prsta/);
     await tap('closeDesk');
+    await p.locator('dialog[open] [data-pc="home"]').waitFor();
+    await tap('closeDesk');
+    assert.equal(await p.locator('dialog[open]').count(), 0);
   }
   await resize(p, sizes[2]);
 }
@@ -217,6 +220,11 @@ async function play(sku, locale) {
   await tap('plus');
   assert.equal(await at(p, 'fit').innerText(), '124%');
   await tap('fit');
+  await tap('slide');
+  await p.touchscreen.tap(30, 420);
+  assert.equal((await moves(p)).at(-1), 'send', 'a miss must keep the power ready');
+  await at(p, 'cancel').filter({ hasText: /bliže putu|closer to the road/ }).waitFor();
+  await tap('cancel');
   if (!safari) {
     const cdp = await p.context().newCDPSession(p);
     const signal = (type, ...points) =>
@@ -251,8 +259,10 @@ async function play(sku, locale) {
     await signal('touchMove', [185, 274]);
     await signal('touchEnd');
     await tap('slide');
-    await signal('touchStart', [181, 276]);
-    await signal('touchMove', [201, 330]);
+    // Drag from the bank to the road. Ending on the bank used to work
+    // only because the old targeting snapped from anywhere on the map.
+    await signal('touchStart', [201, 330]);
+    await signal('touchMove', [185, 274]);
     assert.equal((await moves(p)).at(-1), 'aid');
     await signal('touchEnd');
   } else {

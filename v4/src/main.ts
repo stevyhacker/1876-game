@@ -518,7 +518,7 @@ function goal() {
       s.posts.filter((p) => p.owner === 1).length +
       '/2</b>Barjaci</div><div><b>' +
       s.fallen +
-      '</b>Pobjede</div></div>' +
+      '</b>Poražene čete</div></div>' +
       (s.mode === 'campaign'
         ? targets(s.level) + '<p class="minor">Dodatne zvjezdice donose brzina i očuvan tabor.</p>'
         : '') +
@@ -588,7 +588,7 @@ function result() {
       preserved(s) +
       '%</b>Tabor</div><div><b>' +
       s.fallen +
-      '</b>Pobjede</div></div>' +
+      '</b>Poražene čete</div></div>' +
       '<p class="minor">' +
       note +
       '</p>' +

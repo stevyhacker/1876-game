@@ -12,6 +12,11 @@ try {
   }
   await click('begin');
   await shot('estate');
+  await press('Space');
+  const forest = page.locator('.k-plot[aria-label="Forest"], .k-plot[aria-label="Šuma"]').first();
+  await forest.click();
+  await forest.locator('small').filter({ hasText: '08' }).waitFor();
+  await press('Space');
   await click('goal:0');
   await click('goal:2');
   await click('goal:1');
@@ -50,6 +55,9 @@ try {
   await shot('ascent', 2070);
   await click('pause');
   await shot('pause');
+  await click('settings');
+  await close();
+  await by('home').waitFor();
   await click('settings');
   const before = await page.evaluate(() => document.documentElement.lang);
   await Promise.all([page.waitForEvent('load'), page.locator('#p-modal [data-pc=language]').click()]);

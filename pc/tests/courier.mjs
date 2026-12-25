@@ -52,6 +52,9 @@ try {
             await click('orders');
             await by('navigate').waitFor();
             await press('Escape');
+            assert.equal(await page.locator('#p-heading').innerText(), 'Paused');
+            await press('Escape');
+            assert.equal(await by('card:0').innerText(), title);
             await click('giftPause');
             await click('home');
             await click('begin');

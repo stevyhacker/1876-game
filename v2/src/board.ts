@@ -26,6 +26,7 @@ export interface Focus {
   site: number;
   order: Order | null;
   aim: Point | null;
+  missed?: boolean;
   preview: Post | null;
   radius?: number;
 }

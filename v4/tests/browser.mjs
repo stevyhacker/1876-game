@@ -169,6 +169,7 @@ await trial('v4', async ({ p, el, btn, tap, advance, check, resize, load, shot, 
     assert.ok(turn > 3);
     if (id === 5) assert.ok(aid > 0 && swaps > 0 && calls > 0);
     assert.equal(await el('#sheet-title').textContent(), id === 5 ? 'Pohod je završen!' : 'Pobjeda!');
+    assert.match(await el('dialog .stats').textContent(), /Poražene čete/);
     assert.ok((await p.locator('dialog .route-stars .lit').count()) > 0);
     await shot('victory-' + id);
     if (id < 5) await tap('next');

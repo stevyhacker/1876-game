@@ -250,6 +250,8 @@ export class HomesteadView {
     c.restore();
   }
   float(e: Harvest) {
+    // A player can harvest during tactical pause, when simulation time is frozen.
+    this.stamp = -Infinity;
     if (e.i < 0 || this.clean) return;
     const q = this.f.sites[e.i];
     if (!q) return;

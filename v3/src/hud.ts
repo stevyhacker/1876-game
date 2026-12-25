@@ -1,4 +1,5 @@
 import { clamp } from '../../src/math.ts';
+import { touchPress } from '../../shared/touch-press.ts';
 import { icon, tool } from '../../src/art/icons.ts';
 import { shoeIcon } from './cover.ts';
 import { clearsLane, formatTime } from './courses.ts';
@@ -70,6 +71,7 @@ export class Hud {
         <div class="strength" data-ui="strength">Snaga</div>
       </div>
       ${controls()}`;
+    touchPress(root.querySelector<HTMLButtonElement>('[data-action="pause"]')!, 'secondary');
     for (const el of root.querySelectorAll<HTMLElement>('[data-ui]')) this.node[el.dataset.ui!] = el;
     for (const el of root.querySelectorAll<HTMLButtonElement>('[data-control]'))
       this.buttons[el.dataset.control!] = el;

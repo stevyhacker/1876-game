@@ -20,6 +20,7 @@ import {
   openDesk,
   closeDesk,
   modal,
+  pauseMenu,
   notify,
   setup,
   english,
@@ -209,7 +210,7 @@ function help() {
 function pause() {
   if (!battle || battle.b.over || openDesk()) return;
   battle.save();
-  modal(
+  pauseMenu(
     t('Pauza', 'Paused'),
     `<div class="o-column"><p>${terrainName(battle.b.field.id)} · ${time(battle.b.time)}</p>
   ${button('closeDesk', pic('play', t('Nastavi', 'Resume')), 'primary')}
@@ -218,7 +219,6 @@ function pause() {
   ${button('settings', pic('sound', t('Podešavanja', 'Settings')))}
   ${custom() ? button('editor', pic('map', t('Nazad na kartu', 'Back to editor'))) : button('home', pic('home', t('Sačuvaj i izađi', 'Save and return to menu')))}
   ${quit()}</div>`,
-    true,
     () => {
       stamp = performance.now();
     },
