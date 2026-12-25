@@ -35,7 +35,7 @@ export const units = {
     speed: 11,
     hit: 16,
     period: 0.92,
-    desc: 'Brzo stiže do mosta. Prvi nalet razbija stražu.',
+    desc: 'Brza na čistom putu, ali ne prestiže druge čete. Prvi nalet razbija stražu.',
   },
   vuk: {
     name: 'Vuk',

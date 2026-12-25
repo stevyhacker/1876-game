@@ -39,6 +39,15 @@ await run('odbrana', async ({ page, origin, tap, snap, rotate }) => {
   await click('speed');
   await page.waitForTimeout(1600);
   await snap('wave');
+  await click('slide');
+  await page.touchscreen.tap(30, 520);
+  assert.equal(await page.locator('#arena.aiming').count(), 1, 'a miss must keep Rockfall ready');
+  await page.locator('.coach').filter({ hasText: /bliže putu|closer to the road/ }).waitFor();
+  assert.ok(!(await load()).moves.some((m) => m[1] === 'slide'));
+  await page.touchscreen.tap(90, 245);
+  assert.equal(await page.locator('#arena.aiming').count(), 0);
+  await page.locator('.coach').filter({ hasText: /bliže putu|closer to the road/ }).waitFor({ state: 'hidden' });
+  assert.equal((await load()).moves.filter((m) => m[1] === 'slide').length, 1);
   await click('move');
   await page.touchscreen.tap(205, 480);
   await click('skill');

@@ -98,6 +98,7 @@ const climate = (m: Stage) => `<div class="condition">${icon('leaf')}${word(cond
 const foe = (m: Stage) =>
   m.boss ? `<p class="notice"><b>${word(leaders[m.boss][0])}</b> · ${word(leaders[m.boss][1])}</p>` : '';
 export function briefing(id: number) {
+  const points = free();
   const m = maps[id],
     c = chapters[m.chapter],
     hero = heroes[progress.hero],
@@ -110,7 +111,7 @@ export function briefing(id: number) {
     `<div class="split"><div><div class="printing">${mini(m)}</div>
  <div class="figures"><b>${t('Talasi', 'Waves')} · ${m.waves.length}</b>${money(m.money + 25 * progress.perks.coins)}${rating(row.stars)}</div>
  ${climate(m)}${foe(m)}</div>
- <div>${button('team', portrait(progress.hero) + `<span><b>${hero.name} · ${word(hero.ability)}</b><small>${word(doctrines[progress.school].name)} · ${free()} ${t('slob. poena', 'points free')}</small></span>` + icon('next'), 'strip')}
+ <div>${button('team', portrait(progress.hero) + `<span><b>${hero.name} · ${word(hero.ability)}</b><small>${word(doctrines[progress.school].name)} · ${points} ${points === 1 ? t('slob. poen', 'point free') : t('slob. poena', 'points free')}</small></span>` + icon('next'), 'strip')}
  ${id === 0 && !row.stars ? `<p>${t('Dodirni znak + kraj puta i podigni dvije kule. Sačuvaj crveni barjak od prvog talasa.', 'Tap + by the road and place two towers. Protect the red flag through the first wave.')}</p>` : ''}
  ${cont?.config.id === id ? button('continue:story', icon('play') + t('Nastavi', 'Continue'), 'ruby') : ''}
  ${button('start:story', icon('flag') + (cont?.config.id === id ? t('Od početka', 'Start over') : play), cont?.config.id === id ? 'stroke' : 'ruby')}

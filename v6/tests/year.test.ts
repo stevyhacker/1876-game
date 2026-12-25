@@ -159,6 +159,17 @@ test('only a finished structure may move, upgrade or be reclaimed', () => {
   assert.equal(s.stock.stone, stone + 4);
   assert.equal(board(s)[9], null);
 });
+test('summer cheese bought at the market adds to stores but not to the production goal', () => {
+  const s = begin(false, 1);
+  s.stock.milk = 12;
+  const before = s.stock.cheese;
+  for (let i = 0; i < 3; i++) assert.ok(exchange(s, 3));
+  assert.equal(s.stock.cheese, before + 3);
+  assert.equal(s.stock.milk, 0);
+  assert.equal(s.made, 0);
+  assert.equal(s.earned, 0);
+  assert.equal(goals(s).find((goal) => goal.action === 'dairy')?.done, false);
+});
 test('the dairy consumes milk in pairs, stops when empty and caps at level three', () => {
   const s = begin(true, 1);
   s.stock.milk = 1;
@@ -176,6 +187,7 @@ test('the dairy consumes milk in pairs, stops when empty and caps at level three
   assert.equal(s.stock.cheese, 2);
   assert.equal(s.stock.milk, 1);
   assert.equal(s.made, 2);
+  assert.equal(s.earned, 2);
 });
 test('barn and fire can be supplied from an empty winter inventory', () => {
   const s = begin(false, 3);

@@ -1,9 +1,10 @@
 import { get, text, icon, tool, time } from '../../shared/stage.ts';
 import { clamp } from '../../src/math.ts';
 import { avatars } from '../core/portraits.ts';
-import { t, word } from '../core/platform.ts';
+import { english, t, word } from '../core/platform.ts';
 import { button } from '../core/shell.ts';
 import { need, duration, type Gift } from '../../v5/src/abilities.ts';
+import { abilityHint } from '../../v5/src/controls.ts';
 import { medal } from '../../v5/src/medals.ts';
 import { people, evolutions } from './legacy.ts';
 import { type Journey } from './adventure.ts';
@@ -81,7 +82,7 @@ export function hud(root: HTMLElement) {
     text(total, s.kills);
     const q = s.quest,
       now = s.now;
-    let msg = now < 8 && !used ? lang.hint(s) : '';
+    let msg = now < 8 && !used ? lang.hint(s) : abilityHint(s, used, english);
     if (q) {
       const l = chapters[q.id];
       text(clock, now < 8 && l.place.length < 14 ? l.place : time(now));

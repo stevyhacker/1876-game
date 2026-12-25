@@ -8,6 +8,8 @@ import {
   el,
   icon,
   modal,
+  pauseMenu,
+  dismissDesk,
   closeDesk,
   openDesk,
   read,
@@ -273,12 +275,12 @@ function hold() {
   if (!s || openDesk() || s.end) return;
   checkpoint();
   game.clear();
-  modal(t('Predah', 'Paused'), hall.pause(s), true, closeMenu);
+  pauseMenu(t('Predah', 'Paused'), hall.pause(s), closeMenu);
   if (document.documentElement.classList.contains('j-pad')) focusFirst();
 }
 function back() {
   if (openDesk()) {
-    closeDesk();
+    dismissDesk();
     return;
   }
   if (mode === 'play' && s) {
@@ -305,7 +307,7 @@ function resize() {
 }
 function cards() {
   if (!s) return;
-  game.clear();
+  game.clear(true);
   checkpoint();
   accum = 0;
   last = performance.now();

@@ -181,7 +181,7 @@ export class Battlefield {
       this.resetGesture = mapGestures(this.field, {
         order: () => this.focus.order,
         preview: (e) => {
-          this.focus.aim = e ? b.tap(this.point(e)) : null;
+          this.focus.aim = e ? this.aim(e) : null;
         },
         confirm: (e) => this.issue(e),
         dismiss: () => this.cancel(),
@@ -230,7 +230,7 @@ export class Battlefield {
         this.shift();
         return;
       }
-      if (this.focus.order) this.focus.aim = b.tap(this.point(e));
+      if (this.focus.order) this.focus.aim = this.aim(e);
       const pad = (e.target as Element).closest<HTMLElement>('[data-pad]');
       this.overSite = pad ? Number(pad.dataset.pad) : -1;
     };
@@ -260,9 +260,17 @@ export class Battlefield {
       layout.observe(this.field);
     }
   }
+  private aim(e: MouseEvent) {
+    return this.art.a.aimPoint(this.b, this.focus.order, this.point(e));
+  }
   private issue(e: MouseEvent) {
     if (!this.focus.order) return;
-    const p = this.point(e);
+    const p = this.aim(e);
+    if (!p) {
+      this.focus.aim = null;
+      this.focus.missed = true;
+      return this.info();
+    }
     if (this.b.act(this.focus.order, p.x, p.y, this.focus.site)) {
       this.cancel();
       if (this.touch) this.updateHud();
@@ -621,9 +629,9 @@ export class Battlefield {
     const hint = this.touch
       ? this.touchHint()
       : order
-        ? orderTitle(order) + ' · ' + t('Odaberi put', 'Select a road')
+        ? orderTitle(order) + ' · ' + this.aimPrompt()
         : this.frozen || this.focus.site >= 0
-          ? t('Taktička pauza', 'Tactical pause')
+          ? this.pauseHint()
           : !b.wave
             ? !b.bases.some(Boolean)
               ? t('Klikni + za gradnju', 'Click + to build')
@@ -646,20 +654,29 @@ export class Battlefield {
           : t('Kreni', 'Start wave')
         : b.last
           ? t('Posljednji', 'Final wave')
-          : (this.touch ? icon('clock') : '') + Math.ceil(b.countdown) + 's');
+          : (this.touch ? icon('clock') : '') + 'Auto · ' + Math.ceil(b.countdown) + 's');
     el('.o-counter', this.root).innerHTML =
       icon('clock') + ' ' + time(b.time) + ' <span>' + t('Bodovi', 'Score') + '  ' + b.score + '</span>';
+  }
+  private aimPrompt() {
+    if (this.focus.missed) return t('Ciljaj bliže putu', 'Aim closer to the road');
+    return this.touch ? t('Dodirni put', 'Tap the road') : t('Odaberi put', 'Select a road');
+  }
+  private pauseHint() {
+    return this.b.available && this.b.wave
+      ? t('Pauza · Pozovi talas za nastavak', 'Paused · Calling a wave resumes play')
+      : t('Taktička pauza', 'Tactical pause');
   }
   private touchHint() {
     const { b, focus } = this;
     if (focus.order) {
       const undo = el('.o-abort', this.root);
-      undo.innerHTML = `<span><small>${orderTitle(focus.order)}</small><b>${t('Dodirni put', 'Tap the road')}</b></span>${icon('close')}`;
+      undo.innerHTML = `<span><small>${orderTitle(focus.order)}</small><b>${this.aimPrompt()}</b></span>${icon('close')}`;
       undo.setAttribute('aria-label', t('Otkaži', 'Cancel') + ' · ' + orderTitle(focus.order));
       return '';
     }
     if (focus.site >= 0 || this.root.classList.contains('o-scout')) return '';
-    if (this.frozen) return t('Taktička pauza', 'Tactical pause');
+    if (this.frozen) return this.pauseHint();
     if (!b.wave && !b.bases.some(Boolean)) return t('Dodirni + za gradnju', 'Tap + to build');
     return '';
   }

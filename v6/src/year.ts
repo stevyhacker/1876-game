@@ -58,7 +58,7 @@ export const plans: Record<Kind, Plan> = {
   },
   haystack: {
     title: 'Sjenik',
-    desc: 'Čuva sijeno. Od proljeća do jeseni dodaje dva snopa na svakih 12 s.',
+    desc: 'Dok si u ovom naselju, dodaje dva snopa na svakih 12 s, osim zimi.',
     cost: { wood: 4, stone: 2 },
     time: 12,
     goods: { hay: 2 },
@@ -259,10 +259,6 @@ function pay(s: Year, c: Cost) {
 function reward(s: Year, i: number, good: Good, n: number) {
   s.stock[good] += n;
   s.events.push({ i, good, value: n });
-  if (good === 'cheese') {
-    s.earned += n;
-    if (s.season === 1) s.made += n;
-  }
 }
 export function build(s: Year, k: Kind, i: number) {
   const m = board(s);
@@ -385,7 +381,7 @@ export function goals(s: Year): Goal[] {
         count('Snopovi sijena', s.stock.hay, 6, 'grass'),
       ];
     case 1:
-      return [built('hut'), built('dairy'), count('Kolutovi sira', s.made, enough, 'dairy')];
+      return [built('hut'), built('dairy'), count('Napravi sir', s.made, enough, 'dairy')];
     case 2:
       return [
         count('Trampa', s.trades, 1, 'market'),
@@ -445,7 +441,13 @@ function produce(s: Year, p: Spot, i: number, dt: number) {
   if (p.kind === 'dairy' && s.stock.milk < 2) return;
   p.wait = countdown(p.wait, dt);
   if (p.wait > 0) return;
-  if (p.kind === 'dairy') s.stock.milk -= 2;
+  if (p.kind === 'dairy') {
+    s.stock.milk -= 2;
+    // Track cheese we made, independently of cheese we traded for.
+    const wheels = spec.goods.cheese!;
+    s.earned += wheels;
+    if (s.season === 1) s.made += wheels;
+  }
   for (const k of supplies) if (spec.goods[k]) reward(s, i, k, spec.goods[k]!);
   p.wait = spec.time / (1 + (p.level - 1) * 0.55);
   p.active = 1.05;

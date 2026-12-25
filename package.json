@@ -16,6 +16,7 @@
     "test": "node --test tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",
     "test:mobile": "node tests/mobile.mjs",
+    "test:multitouch": "node tests/multitouch.mjs",
     "v2:build": "node v2/build.mjs",
     "v2:card": "node v2/build.mjs --card",
     "v2:test": "node --test v2/tests/*.test.ts",

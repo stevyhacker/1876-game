@@ -1,4 +1,4 @@
-import { el } from '../core/desk.ts';
+import { el, notify, t } from '../core/desk.ts';
 
 export const touchControls = () =>
   typeof __DIORAMA__ !== 'undefined' && __DIORAMA__ && matchMedia('(pointer: coarse)').matches;
@@ -138,6 +138,8 @@ export function mapGestures(field: HTMLElement, actions: Actions) {
       if (!held || e.pointerId !== held.id) return;
       const { moved } = held;
       clear();
+      if (moved && !targeted && e.type === 'pointerup' && overMap(e))
+        return notify(t('Dodirni moć junaka bez povlačenja.', 'Tap the hero ability without dragging.'));
       if (
         !moved &&
         e.type === 'pointerup' &&

@@ -64,7 +64,7 @@ const scene = `<canvas class="world"></canvas><div class="lots" aria-label="${t(
      ),
    )
    .join('')}</div>
- <div class="place-order" hidden><b></b>${link('cancel', t('Odustani', 'Cancel'), 'close')}</div></div>
+ <div class="place-order" hidden><div><b></b><small></small></div>${link('cancel', t('Odustani', 'Cancel'), 'close')}</div></div>
  <div class="mailbox">${button('letter', icon('book') + '<i>1</i>', 'brass', false, t('Pismo', 'Letter'))}${button('progress', '', 'brass')}</div>
  <div class="curtain" hidden><b></b><span></span></div>`;
 const ui = new MobileStage('katun', menu, scene, soundtrack, Pasture);
@@ -301,7 +301,11 @@ function setOrder(order: typeof placing) {
   placing = order;
   glow = -1;
   plot = -1;
-  if (order) text(get('b', choose), p.landName(order.kind) + ' · ' + t('Dodirni +', 'Tap +'));
+  if (order) {
+    text(get('b', choose), p.landName(order.kind) + ' · ' + t('Dodirni +', 'Tap +'));
+    const charge = order.from < 0 && !s.creative;
+    text(get('small', choose), charge ? p.tradeGoods(plans[order.kind].cost) : '');
+  }
   choose.hidden = !order;
   rural.hidden = quest.hidden = !!order;
   ui.close();
@@ -328,6 +332,7 @@ function graze() {
   collect(s, current);
   glow = current;
   ui.close();
+  ui.notice(t('Stado ide na pašnjak. Sačekaj mlijeko.', 'Flock sent to pasture. Wait for milk.'));
   ui.sound.sample(clips.flock, 0.26);
 }
 function use(i: number) {

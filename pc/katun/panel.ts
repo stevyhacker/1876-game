@@ -118,6 +118,11 @@ export function sky(s: Estate) {
   return `<button class="k-weather" data-pc="weather">${glyph(image)}<span><strong>${weatherName(s)}</strong><small>${word(weatherText[s.climate][1])}</small></span>${icon('next')}</button>
     ${dangerNow ? button('weather', glyph('warning') + word(dangerNow.label) + ' <output id="k-storm"></output>', 'k-warning') : ''}`;
 }
+const travelName = (s: Estate) =>
+  __DEMO__ && s.season === 2 ? t('Završi demo', 'Finish demo') : journey[s.season];
+export function travelCue(s: Estate) {
+  return !s.creative && canLeave(s) ? t('Ciljevi ostvareni', 'Goals complete') + ' · ' + travelName(s) : '';
+}
 export function tasksPage(s: Estate) {
   const list = tasks(s);
   const title = __DEMO__ ? demoNames[s.season] : place(s);
@@ -130,7 +135,7 @@ export function tasksPage(s: Estate) {
     ${
       s.creative
         ? `<p class="p-sub">${t('Neograničena gradnja. Biraj godišnje doba i preuredi imanje.', 'Build freely, choose the season and rearrange your farm.')}</p><div class="k-tiles">${seasons.map((n, i) => tiny('season:' + i, token(weather[i]) + n, false, i === s.season)).join('')}</div>`
-        : `<p class="k-story">${word(flavor[s.season])}</p>
+        : `<p class="k-story">${travelCue(s) || word(flavor[s.season])}</p>
       <div class="k-goals">${list.map((g, i) => button('goal:' + i, `<i>${g.done ? icon('check') : i + 1}</i><b>${g.label}</b>${g.done ? '' : icon('next')}`, 'k-goal' + (g.done ? ' complete' : ''))).join('')}</div>`
     }
     <div class="k-chieftain">${button('family', face(s, chief(s)) + `<div>${chief(s).name}<small>${t('Ukućani', 'Family')} ${s.kin.length} · ${t('Kuće', 'Homes')} ${s.families + 1}</small></div>`, 'p-text')}
@@ -193,8 +198,7 @@ export function craft(s: Estate) {
     <div class="k-recipes">${recipes.map((r, i) => button('make:' + i, sign(r.key) + `<span><b>${resource(r.key)}</b>${bill(r.cost, s)}</span><small>${r.station && !has(s, r.station) ? landName(r.station) : '+' + r.seconds + 's'}</small>`, 'k-recipe', '', !craftable(s, i))).join('')}</div>`;
 }
 export function footer(s: Estate) {
-  const finish = __DEMO__ && s.season === 2;
-  const label = finish ? t('Završi demo', 'Finish demo') : journey[s.season];
+  const label = travelName(s);
   return `${
     s.creative
       ? button('pantry', glyph('pantry') + t('Zalihe', 'Pantry'), 'small')

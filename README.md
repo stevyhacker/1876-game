@@ -146,4 +146,6 @@ ENGINE=chromium npm run test:mobile
 ENGINE=webkit npm run test:mobile
 ```
 
+Poslije `npm run play:all`, na udaljenom računaru pokreni `ENGINE=chromium npm run test:multitouch`. Test u oba položaja telefona provjerava pauzu dok držiš drugu komandu, istovremeno kretanje i juriš u oba 2D izdanja Posljednjeg junaka i skok u galopu.
+
 `ENGINE=chrome` bira instalirani Google Chrome. `REACTION` je kašnjenje u milisekundama od prikaza znaka do poteza. [Test pohoda](tests/browser.mjs) čita prikazane znakove i šalje dodire ili pritiske tastera, provjerava obje tabele i prijavljuje greške i neočekivane mrežne zahtjeve. [Test telefona](tests/mobile.mjs) provjerava i rotaciju, uvećanu gustinu piksela, rubove ekrana, zvuk i rad bez lokalne memorije. Snimci za provjeru nastaju u `.artifacts/`.

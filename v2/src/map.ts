@@ -1,6 +1,7 @@
 import { clamp } from '../../src/math.ts';
 import { HEIGHT, pt, WIDTH } from './field.ts';
 import type { Point } from './field.ts';
+import type { Battle, Order } from './battle.ts';
 
 export interface Insets {
   top: number;
@@ -40,6 +41,15 @@ export class Atlas {
     const x = (p.x - this.left) / this.sx,
       y = (p.y - this.top) / this.sy;
     return this.portrait ? pt(y, x) : pt(x, y);
+  }
+  // A forgiving road snap is useful on a small map. Don't spend a timed
+  // ability on an unrelated stretch of road after a miss. Keep this in the
+  // input layer so old saves and deterministic command replays stay valid.
+  aimPoint(b: Battle, order: Order | null, p: Point) {
+    if (order !== 'slide' && order !== 'aid') return p;
+    const from = this.screen(p);
+    const to = this.screen(b.tap(p));
+    return Math.hypot(from.x - to.x, from.y - to.y) <= Math.max(48, 60 * this.u) ? p : null;
   }
   facing(p: { faceX: number; faceY: number }) {
     const dx = this.portrait ? p.faceY : p.faceX,

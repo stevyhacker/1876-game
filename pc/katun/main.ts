@@ -8,6 +8,7 @@ import {
   el,
   icon,
   modal,
+  pauseMenu,
   closeDesk,
   openDesk,
   read,
@@ -247,7 +248,14 @@ function refresh() {
   if (sky !== weather) bar.innerHTML = weather = sky;
   if (danger(s)) el('#k-storm').textContent = Math.ceil(s.threat!.left) + 's';
   const bottom = pages.footer(s);
-  if (foot !== bottom) end.innerHTML = foot = bottom;
+  if (foot !== bottom) {
+    end.innerHTML = foot = bottom;
+    const estate = el('.k-dock [data-pc="tasks"]', world);
+    const cue = pages.travelCue(s);
+    estate.classList.toggle('can-travel', !!cue);
+    if (cue) estate.setAttribute('aria-description', cue);
+    else estate.removeAttribute('aria-description');
+  }
   const tab = placement ? 'build' : side === 'inspect' ? 'tasks' : side;
   for (const b of world.querySelectorAll<HTMLElement>('.k-dock button'))
     b.classList.toggle('chosen', b.dataset.pc === tab);
@@ -438,14 +446,13 @@ function help() {
 function pause() {
   if (!view || openDesk()) return;
   save();
-  modal(
+  pauseMenu(
     t('Predah', 'Paused'),
     `<div class="k-pause"><p>${town(s)} · ${year(s)}</p>
    ${button('closeDesk', pic('play', t('Nastavi', 'Resume')), 'primary')}
    ${button('settings', pic('sound', t('Podešavanja', 'Settings')))}
    ${button('help', pic('book', t('Vodič', 'Guide')))}
    ${button('home', pic('home', t('Sačuvaj i izađi', 'Save and return to menu')))}${quit()}</div>`,
-    true,
     () => {
       stamp = performance.now();
     },

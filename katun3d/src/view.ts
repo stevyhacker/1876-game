@@ -253,6 +253,7 @@ export class HomesteadView {
     if (!p) return;
     if (this.eyes.walking) this.walk(false);
     this.select = index;
+    if (this.bar && wild(p.k)) this.drawer(false);
     if (wild(p.k) && this.position(p).visible) return;
     this.eyes.x = p.x;
     this.eyes.z = p.z;

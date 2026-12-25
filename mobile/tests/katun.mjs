@@ -23,6 +23,8 @@ await run('katun', async ({ page, tap, snap, rotate, origin }) => {
   await end();
   await act('play');
   await snap('spring');
+  await act('task');
+  assert.match(await page.locator('#app > .notice').innerText(), /pašnjak|pasture/i);
   await act('speed');
   await act('speed');
   await supply('pasture');
@@ -33,6 +35,7 @@ await run('katun', async ({ page, tap, snap, rotate, origin }) => {
   await snap('build');
   await act('build:haystack');
   await snap('place');
+  assert.match(await page.locator('.place-order small').innerText(), /4 .+ 2 /);
   await tap('.lot.build-here');
   await page.waitForFunction(
     () => !document.querySelector('.mission span').textContent.includes('Napasi'),

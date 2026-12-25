@@ -3,6 +3,7 @@ import { label, legend } from '../core/keys.ts';
 import { touchControls } from './input.ts';
 import { el, icon, t, tool, tip } from '../core/desk.ts';
 import { time } from '../../shared/clock.ts';
+import { touchPress } from '../../shared/touch-press.ts';
 import { fit } from '../../src/art/cover.ts';
 import { oval, type Pen } from '../../src/art/land.ts';
 import { ink, stroke } from '../../v2/src/stone.ts';
@@ -94,6 +95,7 @@ function player(p: Gunner) {
 const key = (a: string) => `<kbd>${a}</kbd>`;
 const parryIcon =
   '<svg class="icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 28 8Q28 23 16 29 4 23 4 8ZM16 7V24M9 12L16 9 23 12"/></svg>';
+const weaponAction = (p: Gunner) => (p.weapon ? t('Pucaj', 'Fire') : t('Zamah', 'Sweep'));
 function combatBar(p: Gunner) {
   const pl = p.number;
   const actions = [
@@ -112,7 +114,7 @@ function combatBar(p: Gunner) {
         'Parry when the mark above a foe flashes, then strike to counter.',
       ),
     ],
-    ['unleash', p.weapon ? t('Pucaj', 'Fire') : t('Zamah', 'Sweep'), iron(p.weapon), name(p)],
+    ['unleash', weaponAction(p), iron(p.weapon), name(p)],
   ];
   return (
     '<div class="j-stamina" role="meter" aria-label="' +
@@ -257,6 +259,7 @@ export function display(s: Party) {
   const hud = el('#j-hud');
   const touch = touchControls();
   hud.innerHTML = create(s, touch);
+  if (touch) touchPress(el('.j-pause', hud), 'secondary');
   hud.classList.toggle('touch', touch);
   hud.classList.toggle('duo', !!s.ally);
   const p1 = bind(s, s, touch),
@@ -293,6 +296,7 @@ export function display(s: Party) {
       q?.seal ? '✦ ' + lang.seal : s.combo >= 5 && s.chain > 0 ? s.combo + t(' u nizu', ' combo') : '',
     );
     if (q && here) {
+      const target = here.mission === 'defend' ? lang.wave + ' ' + Math.max(1, q.wave) + '/4' : time(here.par);
       put(
         where,
         roman[q.id] +
@@ -300,7 +304,8 @@ export function display(s: Party) {
           here.place +
           (s.elite ? '  ✦  ' + lang.elite : '') +
           '  ·  ' +
-          (here.mission === 'defend' ? lang.wave + ' ' + Math.max(1, q.wave) + '/4' : time(here.par)),
+          (touch ? time(s.now) + (here.mission === 'defend' ? ' · ' : ' / ') : '') +
+          target,
       );
       put(brief, lang.objective(s));
       if (['defend', 'caravan'].includes(here.mission)) width(bar, q.protect / 100);
@@ -308,7 +313,8 @@ export function display(s: Party) {
     } else {
       put(
         where,
-        lang.modeName(s.mode) + (s.mode === 'endless' ? '' : ' · ' + time(Math.max(0, duration - s.now))),
+        lang.modeName(s.mode) +
+          (s.mode === 'endless' ? (touch ? ' · ' + time(s.now) : '') : ' · ' + time(Math.max(0, duration - s.now))),
       );
       put(
         brief,
@@ -339,12 +345,12 @@ export function display(s: Party) {
         : t('Povuci za kretanje · Dodirni za udarac', 'Drag to move · Tap Strike to attack');
     } else if (manual && !s.ally && s.now < 6.6) {
       msg = pads
-        ? t('RT · Udarac     LT · Pariraj     RB · Oružje', 'RT · Strike     LT · Parry     RB · Weapon')
+        ? t('RT · Udarac     LT · Pariraj     RB · ', 'RT · Strike     LT · Parry     RB · ') + weaponAction(s)
         : legend(
             t(
-              'WASD · Kretanje     J · Udarac     K · Pariraj     L · Oružje',
-              'WASD · Move     J · Strike     K · Parry     L · Weapon',
-            ),
+              'WASD · Kretanje     J · Udarac     K · Pariraj     L · ',
+              'WASD · Move     J · Strike     K · Parry     L · ',
+            ) + weaponAction(s),
           );
     }
     if (manual && s.duel && !s.ally && s.now >= 6.6) {

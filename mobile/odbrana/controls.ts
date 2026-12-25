@@ -74,6 +74,7 @@ export class Controls {
       .join('');
     const point = (e: PointerEvent) => {
       const p = this.art.a.world({ x: e.clientX, y: e.clientY });
+      if (!this.art.a.aimPoint(this.b, this.focus.order, p)) return null;
       return { x: Math.max(0, Math.min(1000, p.x)), y: Math.max(0, Math.min(600, p.y)) };
     };
     // Mobile engines can retarget the synthetic click to a building under the finger
@@ -95,10 +96,10 @@ export class Controls {
       if (!this.focus.order || this.pointer !== -1) return;
       this.pointer = e.pointerId;
       terrain.setPointerCapture(this.pointer);
-      this.focus.aim = this.b.tap(point(e));
+      this.focus.aim = point(e);
     };
     terrain.onpointermove = (e) => {
-      if (this.pointer === e.pointerId) this.focus.aim = this.b.tap(point(e));
+      if (this.pointer === e.pointerId) this.focus.aim = point(e);
     };
     terrain.onpointercancel = () => {
       this.pointer = -1;
@@ -109,6 +110,12 @@ export class Controls {
       this.pointer = -1;
       aimed = true;
       const p = point(e);
+      this.focus.aim = null;
+      if (!p) {
+        // Keep feedback on the targeting control so a successful retry clears it.
+        this.focus.missed = true;
+        return this.info();
+      }
       if (this.b.act(this.focus.order, p.x, p.y, this.focus.site)) {
         this.cancel();
         this.checkpoint();
@@ -327,8 +334,9 @@ export class Controls {
         ? t('Kraj', 'Final')
         : Math.ceil(b.countdown) + 's';
     const showOrder = order && !(order === 'rally' && !this.tray.hidden);
+    const prompt = this.focus.missed ? t('Ciljaj bliže putu', 'Aim closer to the road') : t('Dodirni put', 'Tap a road');
     const hint = showOrder
-      ? setting(order) + ' · ' + t('Dodirni put', 'Tap a road')
+      ? setting(order) + ' · ' + prompt
       : !b.wave && b.vow !== -1
         ? word(vows[b.vow].detail)
         : !b.wave
@@ -337,7 +345,7 @@ export class Controls {
               ? t('Dodirni + kraj puta', 'Tap + by the road')
               : t('Pozovi prvi talas', 'Call the first wave')
             : titleOf(b.field.id, english) + ' · ' + b.field.waves.length + ' ' + t('talasa', 'waves')
-          : b.wave === 1 && this.coach && b.time > 8 && b.time < 15
+          : b.wave === 1 && this.coach && b.time > 8 && b.time < 15 && !b.bases.some((base) => base && base.level > 1)
             ? t('Dodirni kulu za poboljšanje', 'Tap a tower to upgrade')
             : '';
     const coach = hint && this.tray.hidden ? hint : '';

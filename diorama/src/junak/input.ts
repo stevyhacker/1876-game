@@ -149,8 +149,8 @@ export class Controls extends Desktop {
     for (const button of this.presses.values()) button.classList.remove('held');
     this.presses.clear();
   }
-  override clear() {
-    super.clear();
+  override clear(keepMovement = false) {
+    super.clear(keepMovement);
     this.releaseTouches();
   }
   override sample(...args: Parameters<Desktop['sample']>) {

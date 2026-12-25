@@ -149,7 +149,9 @@ try {
   await tap('speed');
   assert.equal(await button('speed').textContent(), '2×');
   await tap('aid');
+  assert.equal(await button('speed').textContent(), '0,32×');
   await p.touchscreen.tap(154, 201);
+  assert.equal(await button('speed').textContent(), '2×');
   assert.equal(await p.locator('.aid.charging').count(), 1);
   const rect = await button('slide').boundingBox();
   await p.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);

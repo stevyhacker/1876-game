@@ -2,7 +2,7 @@ import { manual } from './duel.ts';
 import { logical } from '../core/keys.ts';
 import type { Aim, Party } from './arms.ts';
 import type { Stage } from './scene.ts';
-import { openDesk, closeDesk, t, notify } from '../core/desk.ts';
+import { openDesk, t, notify } from '../core/desk.ts';
 import { send } from '../../v5/src/navigation.ts';
 import { markers } from '../../v5/src/mission.ts';
 import { dist2 } from '../../v5/src/field.ts';
@@ -221,10 +221,20 @@ export class Controls {
         e.preventDefault();
         return;
       }
-      if (logical(code) === 'KeyP' && document.querySelector('[data-pc="giftPause"]')) {
-        e.preventDefault();
-        if (!e.repeat) hooks.pause();
-        return;
+      if (document.querySelector('[data-pc="giftPause"]')) {
+        const action = logical(code);
+        if (action === 'KeyP') {
+          e.preventDefault();
+          if (!e.repeat) hooks.pause();
+          return;
+        }
+        // Arrow keys still navigate cards. Keep movement held across the choice
+        // even on devices that never send a repeating keydown.
+        if (!code.startsWith('Arrow') && ['KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(action)) {
+          this.keys.add(action);
+          e.preventDefault();
+          return;
+        }
       }
       // A remapped redraw may use Enter or an arrow, which would otherwise
       // activate or move focus in the gift chooser before the binding runs.
@@ -260,8 +270,8 @@ export class Controls {
       }
     });
   }
-  clear() {
-    this.keys.clear();
+  clear(keepMovement = false) {
+    if (!keepMovement) this.keys.clear();
     this.manual = false;
     this.tap = [fresh(), fresh()];
   }
@@ -307,8 +317,7 @@ export class Controls {
         continue;
       }
       if (just(1) || just(9)) {
-        if (openDesk()) closeDesk();
-        else this.hooks.back();
+        this.hooks.back();
         continue;
       }
       if (just(0)) {
