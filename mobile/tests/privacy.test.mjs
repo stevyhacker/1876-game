@@ -5,10 +5,17 @@ import { policy, policyBody, policyContact, policyURL } from '../core/privacy.ts
 
 const source = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 test('Both languages have a complete offline notice and the same public copy', () => {
+  const ios = source('ios/project.yml');
+  const android = source('android/app/build.gradle');
+  const version = ios.match(/MARKETING_VERSION: "([\d.]+)"/)?.[1];
+  const build = ios.match(/CURRENT_PROJECT_VERSION: "(\d+)"/)?.[1];
+  assert.ok(version && build);
+  assert.equal(android.match(/versionName = "([\d.]+)"/)?.[1], version);
+  assert.equal(android.match(/versionCode = (\d+)/)?.[1], build);
   for (const [key, p] of Object.entries(policy)) {
     const offline = policyBody(key === 'en');
     const web = policyBody(key === 'en', true);
-    for (const phrase of ['Odbrana', 'Katun 1876', 'Posljednji junak', policyContact, '1.0.1', ...p.sections.map(([heading]) => heading)]) {
+    for (const phrase of ['Odbrana', 'Katun 1876', 'Posljednji junak', policyContact, '1.0.1', version, ...p.sections.map(([heading]) => heading)]) {
       assert.ok(offline.includes(phrase));
       assert.ok(web.includes(phrase));
     }
