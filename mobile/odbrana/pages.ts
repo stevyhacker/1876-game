@@ -12,7 +12,8 @@ import {
   online,
   shop,
 } from '../core/platform.ts';
-import { maps, chapters, leaders, conditions, weekly, weekAt, titleOf, type Stage } from './campaign.ts';
+import { maps, chapters, leaders, conditions, weekly, weekAt, titleOf, waveName, type Stage } from './campaign.ts';
+import type { Troop } from '../../v2/src/field.ts';
 import { designs, heroes, talents, doctrines } from './arsenal.ts';
 import type { Front, Loadout } from './front.ts';
 import {
@@ -187,6 +188,7 @@ export function guide() {
     t('Kako igrati', 'Field guide'),
     `<div class="guidebook"><article><h3>${t('Sačuvaj barjak', 'Defend the flag')}</h3>
  <p>${t('Dodirni + za gradnju. Vrijeme staje dok biraš građevinu. Prije prvog talasa vraća se sva cijena prodate zgrade.', 'Tap + to build. Time stops while you choose. Selling refunds the full cost before the first wave.')}</p>
+ <p>${t('Dodirni broj talasa ili crveni znak na početku puta da vidiš ko dolazi. Vrijeme miruje dok gledaš.', 'Tap the wave counter or a red road marker to see incoming troops. The battle pauses while you look.')}</p>
  <p>${t('Ponovo dodirni zgradu za poboljšanje. Na trećem nivou biraš jednu od dvije grane. Dodirni junaka pa put da ga pomjeriš.', 'Tap a building again to improve it. At tier three, choose one of two paths. Tap the hero and then the road to move.')}</p>
  <p>${t('Dodirni znak moći za pomoć. Pojačanje i odron traže mjesto na putu. Rani poziv sljedećeg talasa donosi zlato.', 'Use the hero power for help. Reinforcements and rockfall need a target on the road. Calling the next wave early pays gold.')}</p>
  <p>${t('Za tri zvjezdice sačuvaj svih 20 srca. Za dvije sačuvaj 14. Poslije pobjede na mapi otvara se beskrajna straža.', 'Keep all 20 hearts for three stars or 14 for two. Victory opens endless watch for that map.')}</p></article>
@@ -201,6 +203,39 @@ export function credits() {
     t('Crna Gora', 'Montenegro'),
     t('Zapisi', 'Chronicles'),
     `<div class="column"><p>${t('Bitke su inspirisane istorijom. Putevi, moći, junaci i pojedinačni okršaji su izmišljeni.', 'Inspired by history. Roads, characters, powers and individual encounters are fictional.')}</p>${chapters.map((c) => `<p><b>${word(c.name)} · ${c.year}</b><br>${word(c.note)}</p>`).join('')}<details><summary>${t('Licence', 'Licences')}</summary><pre id="legal"></pre></details></div>`,
+  );
+}
+const formations: Record<Troop, [SymbolName, string, string]> = {
+  line: ['attack', t('Pješaci', 'Infantry'), t('Napreduju u grupama.', 'Advance in groups.')],
+  scout: ['jump', t('Izviđači', 'Scouts'), t('Brzi, ali slabi.', 'Fast but fragile.')],
+  guard: ['seal', t('Garda', 'Guards'), t('Otporni na vatru kula.', 'Resist tower fire.')],
+  horse: ['dash', t('Konjica', 'Cavalry'), t('Brzi i snažni.', 'Fast and hard-hitting.')],
+  standard: ['flag', t('Barjaktari', 'Banners'), t('Ubrzavaju obližnje jedinice.', 'Speed up nearby troops.')],
+  chief: ['star', t('Zapovjednik', 'Commander'), t('Prolazi kroz obruč.', 'Breaks through a blockade.')],
+};
+export function scout(b: Front) {
+  const next = b.upcoming;
+  const counts = new Map<Troop, number>();
+  const add = (kind: Troop, count: number) => counts.set(kind, (counts.get(kind) ?? 0) + count);
+  if (next) {
+    for (const [, kind, count] of next.groups) add(kind, count);
+  } else {
+    // After the last call, include both the road and troops still waiting to enter.
+    for (const e of b.enemies) if (e.hp > 0) add(e.kind, 1);
+    for (const e of b.future) add(e.kind, 1);
+  }
+  const rows = Array.from(counts, ([kind, count]) => {
+    const [glyph, label, trait] = formations[kind];
+    return `<div class="figures"><span>${icon(glyph)}<span>${label}<small>${trait}</small></span></span><b>× ${count}</b></div>`;
+  }).join('');
+  const name = b.wave < b.field.waves.length ? waveName(b.wave, english) : t('Straža', 'Watch');
+  const active = b.enemies.filter((e) => e.hp > 0).length;
+  const road = next && active ? `<p class="notice">${t('Na putu', 'On the road')} · ${active}</p>` : '';
+  return sheet(
+    next ? t('Sljedeći talas', 'Next wave') + ' ' + (b.wave + 1) : t('Posljednji talas', 'Final wave'),
+    next ? name : t('Preostali neprijatelji', 'Remaining enemies'),
+    `<div class="column scouting">${road}${rows}${counts.has('chief') ? foe(b.field) : ''}
+     ${button('back', icon('prev') + t('Na bojište', 'Back to battle'), 'ruby')}</div>`,
   );
 }
 export function pause(b: Front) {

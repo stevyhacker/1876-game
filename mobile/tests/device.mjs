@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { hud, unsafeControls } from './safe-rectangle.mjs';
+import { battlefieldVisible, hud, unsafeControls } from './safe-rectangle.mjs';
 const id = process.argv[2] || 'odbrana',
   serial = process.env.GAME_SERIAL || 'emulator-5582';
 if (
@@ -103,7 +103,14 @@ const visible = async (selector) => {
   const s = JSON.stringify(selector);
   for (let i = 0; i < 34; i++) {
     const pt = await check(`(()=>{
-   const el=[...document.querySelectorAll(${s})].find(e=>e.offsetWidth>0&&e.offsetHeight>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('[inert]'))
+   // showModal() makes background controls inert without setting the attribute.
+   const modal=document.querySelector('dialog[open]')
+   // WebView can expose the new sheet before its opening transform settles.
+   // Only sample physical tap coordinates once the target has stopped moving.
+   if(modal?.getAnimations().some(a=>a.animationName==='open-sheet'&&(a.pending||a.playState==='running')))return
+   const el=[...document.querySelectorAll(${s})].find(e=>
+     (!modal||modal.contains(e))&&e.offsetWidth>0&&e.offsetHeight>0&&
+     getComputedStyle(e).visibility!=='hidden'&&!e.closest('[inert]'))
    if(!el)return
    let r=el.getBoundingClientRect()
    const onTop=()=>el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
@@ -150,7 +157,7 @@ async function checkHud(edge) {
   assert.deepEqual(errors, [], id + ' HUD outside the safe rectangle ' + safeArea);
   console.log('Safe controls', id, safeArea, 'at', ratio, 'pixels per CSS pixel');
 }
-async function rotateCheck(gameplay = false) {
+async function rotateCheck(gameplay = false, landscape) {
   if (gameplay) await checkHud(0);
   if (process.env.CHECK_ROTATION !== '1') return;
   const rotation = shell('wm', 'user-rotation');
@@ -169,7 +176,8 @@ async function rotateCheck(gameplay = false) {
   try {
     shell('wm', 'user-rotation', 'lock', '1');
     await waitFor(true, 3);
-    await snap(gameplay ? 'game-left' : 'rotated');
+    if (landscape) await landscape();
+    else await snap(gameplay ? 'game-left' : 'rotated');
     if (gameplay) {
       shell('wm', 'user-rotation', 'lock', '3');
       // Landscape to reverse landscape keeps the same viewport size.
@@ -193,7 +201,20 @@ async function odbrana() {
   await act('start:story');
   if (await check('!!document.querySelector(\'[data-action="replace:story"]\')')) await act('replace:story');
   await visible('[data-action="site:0"]');
+  const intact = '(' + battlefieldVisible + ')()';
+  assert.ok(await check(intact), 'Old mill must paint the road and all build sites on entry');
+  await check('document.querySelectorAll("#arena canvas").forEach(layer => { layer.width = layer.width })');
+  for (let i = 0; i < 20 && !(await check(intact)); i++) await wait(250);
+  assert.ok(await check(intact), 'Lost battlefield did not recover');
+  await snap('recovered');
+  console.log('Recovered both drawing layers without a restart');
   await rotateCheck(true);
+  await act('scout:0');
+  await visible('.scouting .ruby');
+  assert.match(await check('document.querySelector(".scouting").innerText'), /Pješaci/);
+  await snap('preview');
+  key('KEYCODE_BACK');
+  await visible('#arena:not([inert]) .wave-info');
   await act('site:0');
   await snap('builder');
   await act('place:0');
@@ -202,6 +223,11 @@ async function odbrana() {
   await act('send');
   await wait(2800);
   await snap('wave');
+  await act('scout');
+  await visible('.scouting .ruby');
+  assert.match(await check('document.querySelector(".scouting").innerText'), /Izviđači/);
+  await snap('next-wave');
+  await tap('.scouting .ruby');
   await background();
   await visible('[data-action=retry]');
   const prior = await state(slot);

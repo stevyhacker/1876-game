@@ -6,12 +6,31 @@
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--cutout-bottom, 0px));
   --safe-left: max(env(safe-area-inset-left, 0px), var(--cutout-left, 0px), var(--camera-side, 0px));
 }
-/* Keep the sheet composited for its whole visible lifetime. On Android,
-   dropping its layer at the end of the entry animation can leave stale
-   tiles over the buttons. No layer is reserved during ordinary gameplay. */
+/* During rotation WebKit can keep a portrait-sized body after it switches
+   to landscape media queries, and vice versa. Anchor the stage directly
+   to the viewport so the old body can neither reposition nor clip taps.
+   Older WebViews retain the shared percentage sizes. */
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+}
+/* Android can leave stale tiles across a victory title when the entry
+   animation ends. Keep both the moving dialog and its scrollable paper
+   composited while open. Neither reserves a layer during gameplay. */
 :root[data-android] #app.handheld dialog[open],
+:root[data-android] #app.handheld dialog[open] > .sheet,
 :root[data-android] #library:not([hidden]) .folio {
   will-change: transform;
+}
+/* The iPad multitasking button stays at the top center even when the
+   full-screen WebView reports no inset. Leave the game art full bleed.
+   Explicit portrait camera clearance below takes precedence. */
+@media (min-width: 600px) and (min-height: 600px) {
+  :root:not([data-android]) {
+    --camera-top: 20px;
+  }
 }
 /* Manual fallback for screens that don't report a camera. Either short edge
    may be on top of the sensor when the phone is held sideways. */

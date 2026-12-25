@@ -48,7 +48,7 @@ export class Controls {
     const h = battle.config.hero;
     area.innerHTML = `<canvas class="terrain"></canvas><canvas class="action"></canvas><div class="ground"></div>
    <div class="defencebar">${small('pause', 'pause', t('Pauza', 'Pause'))}
-   <div>${metric('life', 'heart')}${metric('zlato', null)}${metric('talas', 'flag')}</div>
+   <div>${metric('life', 'heart')}${metric('zlato', null)}${button('scout', metric('talas', 'flag'), 'wave-info')}</div>
    ${button('speed', '1×', 'orb', false, t('Brzina', 'Speed'))}</div>
    <div class="coach"></div><div class="captain" hidden><b></b><progress max="100"></progress></div>
    <div class="arsenal">
@@ -58,7 +58,6 @@ export class Controls {
    ${tool('slide', icon(battle.restricted('slide') ? 'lock' : 'dash'), setting('slide'))}
    ${button('send', icon('play') + '<b></b>', 'power march')}
    </div><div class="builder" hidden></div>`;
-    area.querySelector<HTMLCanvasElement>('.terrain')!.getContext('2d', { willReadFrequently: true });
     this.art = new FieldArt(area, matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.tray = one('.builder');
     this.coins = one('#zlato');
@@ -69,9 +68,15 @@ export class Controls {
     this.send = one('.march') as HTMLButtonElement;
     this.powers = Array.from(area.querySelectorAll<HTMLButtonElement>('.arsenal .power'));
     const terrain = one('.ground');
-    terrain.innerHTML = battle.bases
-      .map((_, i) => button('site:' + i, '', 'buildpad', false, t('Gradilište', 'Build site') + ' ' + (i + 1)))
-      .join('');
+    terrain.innerHTML =
+      battle.field.roads
+        .map((_, i) =>
+          button('scout:' + i, '', 'road-scout', false, t('Pregled neprijatelja', 'Enemy preview')),
+        )
+        .join('') +
+      battle.bases
+        .map((_, i) => button('site:' + i, '', 'buildpad', false, t('Gradilište', 'Build site') + ' ' + (i + 1)))
+        .join('');
     const point = (e: PointerEvent) => {
       const p = this.art.a.world({ x: e.clientX, y: e.clientY });
       if (!this.art.a.aimPoint(this.b, this.focus.order, p)) return null;
@@ -135,11 +140,20 @@ export class Controls {
       w = a.clientWidth;
     const insets = {
       top: t.bottom + 3,
+      // Keep the 44px scout target below the coaching pill. Reserve the
+      // space through the whole battle so the road never jumps under a tap.
+      portraitGap: 66,
       bottom: height - one('.arsenal').getBoundingClientRect().top + 2,
       left: t.left - 7,
       right: w - t.right - 7,
     };
     this.art.resize(w, height, insets, this.b, this.b.field.terrain, 1876 + this.b.field.id);
+    // Match the painted entry badges in Board.march. Keep tower pads on top.
+    for (const [i, p] of this.area.querySelectorAll<HTMLElement>('.road-scout').entries()) {
+      const pos = this.art.a.screen(this.b.field.roads[i].at(1));
+      p.style.left = pos.x + 'px';
+      p.style.top = pos.y + 'px';
+    }
     for (const [i, p] of this.area.querySelectorAll<HTMLElement>('.buildpad').entries()) {
       const pos = this.art.a.screen(this.b.field.sites[i]);
       const size = Math.max(44, Math.min(82, 80 * this.art.a.u));
@@ -312,7 +326,14 @@ export class Controls {
       order = this.focus.order;
     this.hp.textContent = String(b.hp);
     this.coins.textContent = String(b.cash);
-    this.wave.textContent = b.wave + (b.endless ? '' : '/' + b.field.waves.length);
+    const count = b.wave + (b.endless ? '' : '/' + b.field.waves.length);
+    if (this.wave.textContent !== count) {
+      this.wave.textContent = count;
+      this.wave.closest('button')!.setAttribute(
+        'aria-label',
+        t('Talas', 'Wave') + ' ' + count + ' · ' + t('Pregled neprijatelja', 'Enemy preview'),
+      );
+    }
     const h = this.b.hero.hp <= 0;
     for (const [i, cool] of [h ? b.hero.ready - b.time : 0, b.skill, b.powers.aid, b.powers.slide].entries()) {
       const button = this.powers[i];
@@ -325,14 +346,20 @@ export class Controls {
       button.classList.toggle('active', !!order && order === ['hero', null, 'aid', 'slide'][i]);
       button.querySelector('i')!.textContent = cool > 0.01 ? Math.ceil(cool).toString() : '';
     }
+    const call = this.send.querySelector('b')!;
     this.send.disabled = !b.available;
-    this.send.querySelector('b')!.textContent = b.available
+    const caption = b.available
       ? b.wave
-        ? '+' + b.reward
+        ? t('Pozovi', 'Call') + ' +' + b.reward
         : t('Pozovi', 'Start')
       : b.last
         ? t('Kraj', 'Final')
         : Math.ceil(b.countdown) + 's';
+    if (call.textContent !== caption) call.textContent = caption;
+    if (b.available && b.wave) {
+      const label = t('Pozovi talas', 'Call wave') + ' ' + (b.wave + 1) + t(' · Zlato +', ' · Gold +') + b.reward;
+      if (this.send.getAttribute('aria-label') !== label) this.send.setAttribute('aria-label', label);
+    } else if (this.send.hasAttribute('aria-label')) this.send.removeAttribute('aria-label');
     const showOrder = order && !(order === 'rally' && !this.tray.hidden);
     const prompt = this.focus.missed ? t('Ciljaj bliže putu', 'Aim closer to the road') : t('Dodirni put', 'Tap a road');
     const hint = showOrder
@@ -370,6 +397,9 @@ export class Controls {
     this.art.paint(b, this.focus);
   }
   advance(dt: number) {
+    // Keep the same battle and orders while the WebView recovers the scene.
+    if (this.art.unavailable) return;
+    if (this.art.needsRepaint()) this.resize();
     if (this.tray.hidden) {
       const minute = Math.floor(this.b.clock / 3600);
       this.b.frame(dt * this.speed * (this.focus.order ? 0.35 : 1));

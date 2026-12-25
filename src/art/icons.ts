@@ -30,6 +30,8 @@ const paths = {
   target:
     '<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7"/><circle cx="16" cy="16" r="2" fill="currentColor"/>',
   clock: '<circle cx="16" cy="16" r="12"/><path d="M16 9v8l5 3"/>',
+  settings:
+    '<path d="M13 3h6l.8 3.6 2.4 1.1 3.2-1.8 3.1 5-2.8 2.6v5l2.8 2.6-3.1 5-3.2-1.8-2.4 1.1L19 29h-6l-.8-3.6-2.4-1.1-3.2 1.8-3.1-5 2.8-2.6v-5l-2.8-2.6 3.1-5 3.2 1.8 2.4-1.1Z"/><circle cx="16" cy="16" r="4.6"/>',
   leaf: '<path fill="currentColor" d="M5 25Q-1 8 27 3q2 24-19 24l13-17Z" stroke="none"/>',
   exit: '<path d="M14 5H5v22h9m-3-11h17m-7-7 7 7-7 7"/>',
 };

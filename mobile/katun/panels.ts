@@ -243,6 +243,13 @@ export function inventory(s: Farm) {
     action('pazar', t('Pazar', 'Market'), 'next')
   );
 }
+// The family roster alternates names by ID, starting with Stana. Keep the
+// local forms in step with the portraits, including children born later.
+function heirLabels(id: number) {
+  return id % 2 === 0
+    ? { role: 'Nasljednica', chosen: 'Izabrana nasljednica', choose: 'Izaberi za nasljednicu' }
+    : { role: 'Nasljednik', chosen: 'Izabrani nasljednik', choose: 'Izaberi za nasljednika' };
+}
 export function family(s: Farm, tab: number) {
   const head = chief(s),
     m = milestones[s.goal];
@@ -326,7 +333,7 @@ export function family(s: Farm, tab: number) {
           'person:' + p.id,
           p.name + ' · ' + age(s, p),
           [
-            p.id === head.id ? t('Starješina', 'Head') : s.heir === p.id ? t('Nasljednik', 'Heir') : '',
+            p.id === head.id ? t('Starješina', 'Head') : s.heir === p.id ? t(heirLabels(p.id).role, 'Heir') : '',
             age(s, p) >= 68
               ? t('Odmor', 'Retired')
               : age(s, p) < 10
@@ -370,8 +377,8 @@ export function relative(s: Farm, id: number) {
       ? button(
           'heir',
           p.id === s.heir
-            ? t('Izabrani nasljednik', 'Chosen heir')
-            : t('Izaberi za nasljednika', 'Choose as heir'),
+            ? t(heirLabels(p.id).chosen, 'Chosen heir')
+            : t(heirLabels(p.id).choose, 'Choose as heir'),
           'ink-action',
           p.id === s.heir,
         )
@@ -391,6 +398,7 @@ export function animals(s: Farm, index: number, ram: number) {
     pair = s.pair;
   const n = s.sheep.length;
   return (
+    '<div class="flock-panel"><div class="flock-care">' +
     tiles([
       [t('Ovce', 'Sheep'), n + '/' + capacity(s)],
       [resource('wool'), s.stock.wool],
@@ -403,16 +411,17 @@ export function animals(s: Farm, index: number, ram: number) {
       'seal',
       s.sheared || s.season > 1,
     ) +
-    `<h3>${t('Priplod', 'Breeding')}</h3>` +
+    (pair ? '' : note(t('Izaberi ovna. Mladunče nasljeđuje osobinu jednog roditelja. Otporni ovan može dati dva jagnjeta.', 'Choose a ram. A lamb inherits a trait from either parent. A hardy ram can bring twins.'))) +
+    `</div><div class="flock-pair"><h3>${t('Priplod', 'Breeding')}</h3>` +
     (pair
-      ? lead(s.breeding[pair[0]].name + ' · ' + t('Jagnjenje na proljeće.', 'Lambs due in spring.'))
+      ? lead(s.breeding[pair[0]].name + ' · ' + t('Jagnjenje na proljeće ', 'Lambs due in spring ') + (s.year + 1) + '.')
       : `<div class="choose-ewe">
  ${button('ewe:-1', icon('prev'), 'dial', false, t('Prethodna ovca', 'Previous ewe'))}<div>${token('sheep')}<b>${current.name}</b> · ${word(breeds[current.trait])} <small>${s.year - current.born} ${t('god.', 'yr')}</small></div>
  ${button('ewe:1', icon('next'), 'dial', false, t('Sljedeća ovca', 'Next ewe'))}</div>
- ${note(t('Izaberi ovna. Mladunče nasljeđuje osobinu jednog roditelja. Otporni ovan može dati dva jagnjeta.', 'Choose a ram. A lamb inherits a trait from either parent. A hardy ram can bring twins.'))}
  <div class="switch">${[t('Mlijeko', 'Milk'), t('Vuna', 'Wool'), t('Otpornost', 'Hardy')].map((q, i) => button('ram:' + i, q, ram === i ? 'on' : '')).join('')}</div>
  ${button('mate', t('Upari', 'Pair') + ' ' + bill({ hay: 2 }, s), 'ink-action', current.born === s.year || n >= capacity(s) || s.season === 3 || !affordable(s, { hay: 2 }))}
- ${note(n >= capacity(s) ? t('Za više ovaca podigni još jedan tor.', 'Build another fold for more sheep.') : s.season === 3 ? t('Priplod nastavljaš na proljeće.', 'Breeding resumes in spring.') : current.born === s.year ? t('Ovo jagnje treba još da poraste.', 'Choose a grown ewe.') : '')}`)
+ ${note(n >= capacity(s) ? t('Za više ovaca podigni još jedan tor.', 'Build another fold for more sheep.') : s.season === 3 ? t('Priplod nastavljaš na proljeće.', 'Breeding resumes in spring.') : current.born === s.year ? t('Ovo jagnje treba još da poraste.', 'Choose a grown ewe.') : '')}`) +
+    '</div></div>'
   );
 }
 
@@ -441,11 +450,21 @@ export function workshop(s: Farm) {
   );
 }
 export function tradePanel(s: Farm, tab: number) {
-  const switcher = `<div class="switch">${[t('Susjedi', 'Friends'), t('Trampa', 'Barter'), t('Pijaca', 'Stalls'), t('Putevi', 'Trips')].map((n, i) => button('pazar:' + i, n, tab === i ? 'on' : '')).join('')}</div>`;
+  const balance = (k: 'coins' | 'wool') =>
+    `<span>${sign(k)}${resource(k)} <b data-stock="${k}">${s.stock[k]}</b></span>`;
+  // Barter uses the five staples. Show the actual quantities on both
+  // sides of a trade, even while the dialog covers the farm's pantry.
+  const pantry = (k: (typeof supplies)[number]) =>
+    `<span role="img" aria-label="${resource(k)} ${s.stock[k]}">${sign(k)}<em>${resource(k)}</em><b data-stock="${k}">${s.stock[k]}</b></span>`;
+  const tabs = [t('Susjedi', 'Friends'), t('Trampa', 'Barter'), t('Pijaca', 'Stalls'), t('Putevi', 'Trips')];
+  return `<div class="switch">${tabs.map((n, i) => button('pazar:' + i, n, tab === i ? 'on' : '')).join('')}</div>
+    <div class="market-stock${tab === 1 ? ' barter-stock' : ''}" role="status">${tab === 1 ? supplies.map(pantry).join('') : balance('coins') + balance('wool')}</div>
+    <div class="market-list">${marketOffers(s, tab)}</div>`;
+}
+function marketOffers(s: Farm, tab: number) {
   if (tab === 3) {
     const person = s.trip ? s.kin.find((p) => p.id === s.trip?.member) : traveller(s);
     return (
-      switcher +
       lead(
         (person?.name ?? '') +
           ' · ' +
@@ -476,7 +495,6 @@ export function tradePanel(s: Farm, tab: number) {
   }
   if (tab === 0)
     return (
-      switcher +
       note(
         t('Tri usluge istom susjedu otvaraju novi vez.', 'Three favours for one neighbour unlock a banner.'),
       ) +
@@ -489,15 +507,8 @@ export function tradePanel(s: Farm, tab: number) {
         })
         .join('')
     );
-  if (tab === 1)
-    return (
-      switcher + trades.map((q, i) => exchangeButton(s, 'exchange:' + i, q.cost, q.get, i === 5)).join('')
-    );
-  return (
-    switcher +
-    note(resource('coins') + ' · ' + s.stock.coins) +
-    offers.map(({ lose, get }, i) => exchangeButton(s, 'sell:' + i, lose, get)).join('')
-  );
+  if (tab === 1) return trades.map((q, i) => exchangeButton(s, 'exchange:' + i, q.cost, q.get, i === 5)).join('');
+  return offers.map(({ lose, get }, i) => exchangeButton(s, 'sell:' + i, lose, get)).join('');
 }
 export function plansPanel(s: Farm, page: number) {
   const tabs = [t('Gradnja', 'Buildings'), t('Njive i ukrasi', 'Fields & decor')];

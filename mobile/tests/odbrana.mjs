@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { run } from './harness.mjs';
+import { reachable, run } from './harness.mjs';
+import { battlefieldVisible } from './safe-rectangle.mjs';
 await run('odbrana', async ({ page, origin, tap, snap, rotate }) => {
   const act = (action) => tap('section:not([inert]) button[data-action="' + action + '"]:visible');
   const click = async (action) => {
@@ -24,6 +25,20 @@ await run('odbrana', async ({ page, origin, tap, snap, rotate }) => {
   await snap('brief');
   await click('start:story');
   await snap('plan');
+  const coach = await page.locator('#arena .coach').boundingBox();
+  const entry = await page.locator('.road-scout').first().boundingBox();
+  assert.ok(coach.y + coach.height <= entry.y, 'the hint must leave the wave marker visible');
+  await reachable(page.locator('#arena .wave-info'));
+  await click('scout');
+  const preview = page.locator('.scouting .figures');
+  assert.deepEqual(await preview.locator('b').allTextContents(), ['× 4']);
+  assert.match(await preview.innerText(), /Pješaci|Infantry/);
+  await snap('preview');
+  await click('back');
+  await click('scout:0');
+  assert.deepEqual(await preview.locator('b').allTextContents(), ['× 4']);
+  await click('back');
+  assert.equal(await load(), null, 'scouting alone must not start a new save');
   await click('site:0');
   await snap('place');
   await click('place:0');
@@ -39,13 +54,32 @@ await run('odbrana', async ({ page, origin, tap, snap, rotate }) => {
   await click('speed');
   await page.waitForTimeout(1600);
   await snap('wave');
+  await click('scout');
+  assert.deepEqual(await preview.locator('b').allTextContents(), ['× 4', '× 4']);
+  assert.match(await preview.first().innerText(), /Izviđači|Scouts/);
+  const paused = await load();
+  await snap('next-wave');
+  await click('back');
+  assert.deepEqual((await load()).moves, paused.moves);
+  const call = page.locator('.march[aria-label^="Pozovi talas 2"]');
+  await call.waitFor({ timeout: 12000 });
+  const reward = await call.evaluate((b) => [b.textContent, b.getAttribute('aria-label'), b.scrollWidth <= b.clientWidth]);
+  assert.match(reward[0], /^Pozovi \+\d+$/);
+  assert.equal(reward[1], 'Pozovi talas 2 · Zlato ' + reward[0].split(' ')[1]);
+  assert.ok(reward[2], 'the wave action and bonus must fit in the button');
   await click('slide');
+  assert.equal(await page.locator('.road-scout').first().evaluate((b) => getComputedStyle(b).pointerEvents), 'none');
   await page.touchscreen.tap(30, 520);
   assert.equal(await page.locator('#arena.aiming').count(), 1, 'a miss must keep Rockfall ready');
   await page.locator('.coach').filter({ hasText: /bliže putu|closer to the road/ }).waitFor();
+  const hint = await page.locator('.coach button').boundingBox();
+  const bar = await page.locator('.defencebar').boundingBox();
+  assert.ok(hint.y + hint.height <= bar.y + bar.height + 1, 'cancel must stay off the road');
+  await snap('aim-correction');
   assert.ok(!(await load()).moves.some((m) => m[1] === 'slide'));
   await page.touchscreen.tap(90, 245);
   assert.equal(await page.locator('#arena.aiming').count(), 0);
+  await reachable(page.locator('.wave-info'));
   await page.locator('.coach').filter({ hasText: /bliže putu|closer to the road/ }).waitFor({ state: 'hidden' });
   assert.equal((await load()).moves.filter((m) => m[1] === 'slide').length, 1);
   await click('move');
@@ -86,3 +120,43 @@ await run('odbrana', async ({ page, origin, tap, snap, rotate }) => {
   await click('help');
   await snap('help');
 });
+
+// A brown battlefield can still pass button taps. Reproduce a WebView
+// discarding its 2D backing stores, including the cached "+" sprite.
+await run('odbrana', async ({ page, origin, tap, snap, rotate }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    const layers = new Set();
+    HTMLCanvasElement.prototype.getContext = function (...args) {
+      if (args[0] === '2d') layers.add(this);
+      return get.apply(this, args);
+    };
+    window.discardBattlefield = () => {
+      for (const layer of layers) {
+        if (layer.closest('#arena') || !layer.isConnected) layer.width = layer.width;
+      }
+    };
+  });
+  const act = (id) => tap('#app section:not([inert]) [data-action="' + id + '"]:visible');
+  await page.goto(origin);
+  await act('play');
+  await act('start:story');
+  await page.waitForFunction(battlefieldVisible);
+  await snap('tablet-plan');
+  await page.evaluate(() => window.discardBattlefield());
+  await page.waitForFunction(battlefieldVisible);
+  await snap('tablet-recovered');
+  await page.evaluate(() => {
+    const layer = document.querySelector('#arena .terrain');
+    layer.getContext('2d').clearRect(0, 0, layer.width, layer.height);
+    layer.dispatchEvent(new Event('contextrestored'));
+  });
+  await page.waitForFunction(battlefieldVisible);
+  await act('site:0');
+  await act('place:0');
+  await act('send');
+  await page.waitForFunction(() => document.querySelector('#talas').textContent.startsWith('1/'));
+  await rotate(1180, 820);
+  await page.waitForFunction(battlefieldVisible);
+  await snap('tablet-wide');
+}, { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2 });

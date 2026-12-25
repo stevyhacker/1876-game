@@ -8,6 +8,7 @@ export interface Insets {
   bottom: number;
   left: number;
   right: number;
+  portraitGap?: number;
   world?: { width: number; height: number };
 }
 // Only the ground is reprojected. Faces, trees, flags and towers remain
@@ -27,7 +28,8 @@ export class Atlas {
     const portrait = (this.portrait = w / h < 0.91);
     const pad = portrait ? clamp(w * 0.025, 7, 24) : clamp(w * 0.036, 18, 86);
     this.left = inset.left + pad;
-    this.top = inset.top + (portrait ? clamp(h * 0.04, 22, 46) : -Math.min(12, h * 0.022));
+    const portraitGap = inset.portraitGap ?? clamp(h * 0.04, 22, 46);
+    this.top = inset.top + (portrait ? portraitGap : -Math.min(12, h * 0.022));
     const bottom = inset.bottom + (portrait ? clamp(h * 0.029, 14, 36) : 0);
     const { width, height } = inset.world ?? { width: WIDTH, height: HEIGHT };
     this.sx = Math.max(0.1, (w - inset.left - inset.right - 2 * pad) / (portrait ? height : width));

@@ -73,7 +73,7 @@ coverMenu.innerHTML = (
   [
     ['routes', 'map', t('Krajevi', 'Regions')],
     ['creative', 'leaf', t('Po volji', 'Creative')],
-    ['options', 'book', t('Opcije', 'Settings')],
+    ['options', 'settings', t('Opcije', 'Settings')],
   ] as const
 )
   .map(([id, s, name]) => button(id, icon(s) + '<span>' + name + '</span>'))
@@ -184,6 +184,8 @@ function labelCells() {
   }
 }
 function refresh() {
+  // Several four-character totals can push Pause outside the safe area.
+  top.classList.toggle('large-stocks', supplies.some((k) => s.stock[k] >= 1000));
   for (const [i, node] of pantry.entries()) {
     const x = s.stock[supplies[i]];
     text(node, x >= 1000 ? Math.floor(x / 100) / 10 + 'k' : x);
@@ -491,10 +493,11 @@ ui.entitlementChanged = () => {
 
 function panel(id: string, n = 0, keep = false) {
   const where = ui.running ? p.place(s) + ' · ' + s.year : 'Katun · 1876';
-  const old = keep ? ui.dialog.querySelector('.sheet')?.scrollTop : 0;
+  const scrollArea = id === 'pazar' ? '.market-list' : '.sheet';
+  const old = keep ? ui.dialog.querySelector(scrollArea)?.scrollTop : 0;
   function sheet(name: string, body: string, back?: () => void) {
-    ui.sheet(where, name, body, back, 'fold');
-    get('.sheet', ui.dialog).scrollTop = old ?? 0;
+    ui.sheet(where, name, body, back, id === 'pazar' ? 'fold market' : 'fold');
+    get(scrollArea, ui.dialog).scrollTop = old ?? 0;
   }
   switch (id) {
     case 'routes':
@@ -517,6 +520,9 @@ function panel(id: string, n = 0, keep = false) {
       sheet(label.flock, p.animals(s, ewe, ram));
       break;
     case 'pazar':
+      // Opening the market stops the simulation and its periodic save.
+      // Keep any produce collected since the last tick if the app is closed.
+      if (!ui.dialog.open) ui.save();
       sheet(label.pazar, p.tradePanel(s, n));
       break;
     case 'make':
