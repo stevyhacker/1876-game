@@ -77,7 +77,7 @@ nav.innerHTML = (
 )
   .map(([id, g, label]) => button(id, icon(g) + '<span>' + label + '</span>'))
   .join('<i></i>');
-get('.tools', ui.cover.el).insertAdjacentHTML('beforeend', tool('options', lang.settings, 'book'));
+get('.tools', ui.cover.el).insertAdjacentHTML('beforeend', tool('options', lang.settings, 'settings'));
 let s: Journey,
   b: Basin,
   minute = 0,
@@ -160,6 +160,11 @@ function offer() {
   );
   ui.save();
 }
+// A level-up can interrupt a thumb moving towards Dash or Rally. Keep
+// the choice open for taps on the backdrop. Close and Back still pause.
+ui.dialog.addEventListener('click', (event) => {
+  if (event.target === ui.dialog && ui.dialog.classList.contains('j-draft')) event.stopPropagation();
+});
 function select(k: Gift) {
   if (!pick(s, k)) return;
   bar.tokens(s);
@@ -287,6 +292,36 @@ function play() {
   if (!l.stars[0]) return create('campaign', 0);
   brief(nextChapter());
 }
+// The first terrain is drawn synchronously. Give WebKit a paint between the
+// touch and that work, and ignore a second Play tap while the map is prepared.
+function playFromCover() {
+  const start = get<HTMLButtonElement>('.start button', ui.cover.el);
+  if (start.disabled || ui.running) return;
+  const label = get('span', start);
+  const previous = label.innerHTML;
+  start.disabled = true;
+  start.setAttribute('aria-busy', 'true');
+  label.innerHTML = icon('clock') + t('Učitavanje…', 'Loading…');
+  // A system interruption can pause animation frames until the app is
+  // visible again. The stage cannot pause a fight that hasn't started yet.
+  let interrupted = false;
+  const interrupt = () => {
+    interrupted = true;
+  };
+  window.addEventListener('mountain-suspend', interrupt);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      window.removeEventListener('mountain-suspend', interrupt);
+      try {
+        if (!interrupted && !ui.running && !ui.dialog.open && !document.hidden) play();
+      } finally {
+        label.innerHTML = previous;
+        start.removeAttribute('aria-busy');
+        start.disabled = false;
+      }
+    });
+  });
+}
 function retry() {
   const mode = s.mode,
     id = s.quest?.id ?? 0,
@@ -333,6 +368,13 @@ function result() {
 ui.layout = () => {
   pilot.clear();
   b = new Basin(get<HTMLCanvasElement>('canvas.world'), ui.w, ui.h, s);
+  // On short phones extra camera clearance can push the health bar over
+  // the approach to a seal. Adjust the shared draw and tap projection only
+  // when the HUD uses more than the top 15% of the portrait field.
+  if (ui.h > ui.w) {
+    const bottom = get('.status', ui.game).getBoundingClientRect().bottom;
+    b.focus += Math.min(ui.h * 0.06, Math.max(0, bottom - ui.h * 0.15));
+  }
 };
 ui.step = (dt) => {
   const travel = s.hero.travel;
@@ -363,7 +405,7 @@ ui.action = (actionId) => {
     n = Number(key);
   switch (id) {
     case 'play':
-      play();
+      playFromCover();
       return;
     case 'campaign':
       campaign();

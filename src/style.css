@@ -122,7 +122,7 @@ button:disabled {
 #cover,
 #playfield,
 .panorama,
-.wind,
+canvas.wind,
 .motes,
 .footshade,
 .grain {

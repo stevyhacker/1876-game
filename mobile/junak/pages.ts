@@ -49,6 +49,7 @@ const row = (
     disabled,
   );
 const again = t('Ispočetka', 'Restart');
+const timeGoal = (seconds: number) => t('Cilj', 'Target') + ' ' + time(seconds);
 const chapterName = (i: number) => roman[i] + ' · ' + chapters[i].place;
 export const teamName = (index: number) => [lang.roster, lang.gear, lang.learn, t('Zavjeti', 'Vows')][index];
 const face = (i: number) => cameo(i, people[i].trim);
@@ -85,7 +86,7 @@ export function brief(l: Legend, id: number, s: Journey | null) {
     lead(word(info.story)) +
     note(word(info.hint)) +
     (id === 6 || id === 12 ? note(lang.zones) : '') +
-    `<div class="targets">${icon(l.seals[id] ? 'check' : 'seal')} ${lang.seal + prize} ${icon(l.swift[id] ? 'check' : 'clock')} ${time(a.par)}</div>` +
+    `<div class="targets">${icon(l.seals[id] ? 'check' : 'seal')} ${lang.seal + prize} ${icon(l.swift[id] ? 'check' : 'clock')} ${timeGoal(a.par)}</div>` +
     previous +
     primary(same ? 'resume:campaign' : 'begin:' + id, same ? lang.resume : t('Kreni', 'Start')) +
     line(
@@ -104,7 +105,7 @@ export function goals(s: Journey) {
   return (
     note(word(captions[q.id].hint)) +
     overview(s, lang.locations) +
-    `<div class="targets">${icon(q.seal ? 'check' : 'seal')} ${lang.seal} ${icon('clock')} ${time(s.now)} / ${time(a.par)}</div>` +
+    `<div class="targets">${icon(q.seal ? 'check' : 'seal')} ${lang.seal} ${icon('clock')} ${time(s.now)} · ${timeGoal(a.par)}</div>` +
     line(
       pin ? action('walk-' + pin.index, t('Idi do cilja', 'Go to goal'), 'target') : '',
       action('close', t('Nazad', 'Back'), 'prev'),
@@ -299,6 +300,7 @@ function pathTo(s: Journey, k: Gift) {
 }
 export function options(s: Journey) {
   return (
+    '<div class="j-gifts">' +
     s.draft
       .map((k) => {
         const n = rank(s.rank, k);
@@ -311,11 +313,12 @@ export function options(s: Journey) {
         );
       })
       .join('') +
+    '</div>' +
     line(
       s.offers ? action('shuffle', t('Zamijeni', 'Redraw') + ' · ' + s.offers, 'restart') : '',
       action('bonds', lang.links, 'book'),
-    ) +
-    note(t('Vrijeme miruje dok biraš.', 'Time is paused while you choose.'))
+      note(t('Vrijeme miruje dok biraš.', 'Time is paused while you choose.')),
+    )
   );
 }
 export function stats(s: Journey) {
@@ -354,7 +357,15 @@ export function result(s: Journey, l: Legend, newItems: string[]) {
     );
   const a = chapters[q.id],
     fast = withinPar(s.now, a.par);
-  const marks = rating(ok ? 1 + Number(q.seal) + Number(fast) : 0);
+  // Stars can be earned in any order. Mark each goal for this run independently.
+  const mark = (label: string, earned: boolean) =>
+    `<span><i class="${earned ? 'earned' : ''}" aria-label="${earned ? t('Osvojeno', 'Earned') : t('Neosvojeno', 'Not earned')}" role="img">${icon('star')}</i>${label}</span>`;
+  const marks =
+    '<div class="chapter-stars j-awards">' +
+    mark(t('Pobjeda', 'Victory'), ok) +
+    mark(lang.seal, ok && q.seal) +
+    mark(timeGoal(a.par), ok && fast) +
+    '</div>';
   const last = q.id === chapters.length - 1;
   const message = !ok
     ? note(
@@ -368,15 +379,17 @@ export function result(s: Journey, l: Legend, newItems: string[]) {
     : newItems.map((x) => `<div class="j-discovery">✦ ${x}</div>`).join('') +
       note(lang.best + ' · ' + time(l.times[q.id]) + ' · ' + l.scores[q.id]);
   return (
+    '<div class="j-outcome"><div>' +
     marks +
     stats(s) +
-    `<div class="targets">${icon(q.seal ? 'check' : 'seal')} ${lang.seal} ${icon(fast ? 'check' : 'clock')} ${time(s.now)} / ${time(a.par)}</div>` +
+    '</div><div class="j-rewards">' +
     message +
     (ok && !last
       ? primary('forward', lang.next)
       : ok
         ? primary('campaign', lang.camp, 'map')
         : primary('repeat', lang.again, 'restart')) +
+    '</div></div>' +
     line(
       ok ? action('repeat', lang.again, 'restart') : '',
       action('campaign', t('Karta', 'Map'), 'map'),

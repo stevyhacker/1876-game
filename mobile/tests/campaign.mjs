@@ -57,7 +57,7 @@ await run(
       await advance();
       return true;
     }
-    async function layout() {
+    async function layout(field) {
       const box = await page.evaluate(() => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
         const header = r('.defencebar'),
@@ -79,6 +79,7 @@ await run(
           w,
           h,
           covered,
+          sites: Array.from(document.querySelectorAll('.buildpad'), (site) => [site.offsetLeft, site.offsetTop]),
           top: header.bottom + 3,
           bottom: h - footer.top + 2,
           left: header.left - 7,
@@ -86,10 +87,19 @@ await run(
         };
       });
       assert.deepEqual(box.covered, [], `Obstructed controls at ${box.w}×${box.h}`);
-      return new Atlas(box.w, box.h, box);
+      // The mobile battlefield reserves the scout marker's full touch area
+      // beneath the tutorial. Check our aim coordinates against every site
+      // so layout changes can't silently redirect a power to the wrong road.
+      const atlas = new Atlas(box.w, box.h, { ...box, portraitGap: 66 });
+      assert.equal(box.sites.length, field.sites.length);
+      for (const [i, [left, top]] of box.sites.entries()) {
+        const p = atlas.screen(field.sites[i]);
+        assert.ok(Math.abs(left - p.x) < 1 && Math.abs(top - p.y) < 1, 'Map alignment at site ' + i);
+      }
+      return atlas;
     }
     async function play(b) {
-      const atlas = await layout();
+      const atlas = await layout(b.field);
       await tap('speed');
       let previous = 0,
         blocked = 0;
@@ -126,7 +136,7 @@ await run(
             const before = page.viewportSize();
             await rotate(390, 844);
             await advance();
-            await layout();
+            await layout(b.field);
             await snap('final-portrait');
             await rotate(before.width, before.height);
             await advance();

@@ -1,5 +1,5 @@
 import { Board, type Focus } from '../../v2/src/board.ts';
-import { foundation, logo } from '../../v2/src/fort.ts';
+import { clearFortArt, foundation, logo } from '../../v2/src/fort.ts';
 import type { Base, Enemy, Friend } from '../../v2/src/battle.ts';
 import type { Atlas } from '../../v2/src/map.ts';
 import { halo, ink, path, stroke } from '../../v2/src/stone.ts';
@@ -140,6 +140,38 @@ export function postcard(canvas: HTMLCanvasElement, m: Stage) {
   c.restore();
 }
 export class FieldArt extends Board {
+  private ground = this.backdrop.getContext('2d', { willReadFrequently: true })!;
+  private restored = false;
+  private nextCheck = 0;
+  constructor(container: HTMLElement, reduced: boolean) {
+    super(container, reduced);
+    for (const layer of [this.live, this.backdrop]) {
+      layer.addEventListener('contextrestored', () => {
+        this.restored = true;
+        this.nextCheck = 0;
+      });
+    }
+  }
+
+  get unavailable() {
+    return this.ctx.isContextLost?.() || this.ground.isContextLost?.();
+  }
+
+  // On a Retina screen a reset drops the drawing scale to 1 while leaving
+  // the canvas size and all the touch targets intact. Some WebViews do this
+  // without a restore event. Check the transform, without reading pixels.
+  needsRepaint() {
+    const now = performance.now();
+    if (now < this.nextCheck) return false;
+    this.nextCheck = now + 500;
+    const reset = (c: Pen) => Math.abs(c.getTransform().a * this.a.width - c.canvas.width) > 1.01;
+    if (!this.restored && !reset(this.ctx) && !reset(this.ground)) return false;
+    this.restored = false;
+    clearFortArt();
+    cache.clear();
+    return true;
+  }
+
   protected drawUnit(c: Pen, a: Atlas, unit: Enemy | Friend, t: number, b: Front) {
     const h = b.config.hero;
     if (unit === b.hero && h !== 0) {

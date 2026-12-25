@@ -25,6 +25,16 @@ await run('katun', async ({ origin, page, tap, snap }) => {
   const market = page.locator('dialog[open]');
   const offer = (name) => market.getByRole('button', { name, exact: true });
   const stock = () => page.evaluate(() => JSON.parse(localStorage.getItem('katun:mobile:1:0')).stock);
+  const checkPantry = async () => {
+    const saved = await stock();
+    for (const item of ['wood', 'stone', 'hay', 'milk', 'cheese']) {
+      const value = market.locator('[data-stock=' + item + ']');
+      assert.equal(await value.innerText(), String(saved[item]));
+      const name = await value.locator('..').getAttribute('aria-label');
+      assert.ok(name.endsWith(' ' + saved[item]), name);
+    }
+    return saved;
+  };
   const check = async (count, language) => {
     const controls = market.locator('button.contract');
     await controls.first().waitFor();
@@ -62,13 +72,14 @@ await run('katun', async ({ origin, page, tap, snap }) => {
     await check(12, language);
     await tap(button('pazar:1'));
     assert.deepEqual(await check(6, language), expected);
+    await checkPantry();
     await snap('barter-' + language);
     // Both wood and hay cost one cheese and pay seven. Choose solely by the
     // accessible name, then verify which resource actually reached the farm.
     await offer(expected[3]).tap();
-    const before = await stock();
+    const before = await checkPantry();
     await offer(expected[2]).tap();
-    const after = await stock();
+    const after = await checkPantry();
     assert.equal(after.cheese, before.cheese - 1);
     assert.equal(after.wood, before.wood);
     assert.equal(after.hay, before.hay + 7);

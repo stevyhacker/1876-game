@@ -14,6 +14,20 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
+#app.handheld .mix button {
+  min-height: 44px;
+}
+#app.handheld .mix .tool[data-action='sound'] {
+  width: 44px;
+  height: 44px;
+}
+#app.handheld .mix [data-action='score'] {
+  min-width: 0;
+  padding: 0.3em 0.6em;
+  border: 1px solid #835a3b6b;
+  border-radius: 10px;
+  font: 750 0.92em var(--sans);
+}
 #app.handheld .mix.device-options {
   flex-wrap: wrap;
   margin-top: 0.6em;

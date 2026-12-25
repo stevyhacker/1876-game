@@ -29,6 +29,7 @@ Use the included [development server](server/private.mjs) for local feature test
 Start with **Pohod**. Defend 30 maps from Grahovo to Vučji do. The Grahovac and Nikšić chronicles have three maps each and separate starting points. In total there are 229 authored waves, seven weather conditions and six types of boss.
 
 - Tap a **+** to build. Time stops while choosing. Each of eight buildings has two exclusive final upgrades. Tap the hero and then the road to move. Calling the next wave early earns extra gold.
+- Tap the wave count or a red road marker to pause and see who is coming. During the last wave the preview lists the remaining attackers. If you aim Rockfall or Recruits too far from the road, tap again closer to it or cancel with **×**.
 - A win earns one star. Keep 14 hearts for two or all 20 for three. Every two stars give a talent point, up to eight. Refund points freely. Try four heroes and three guilds.
 - After a win, replay that map under a **Zavjet** rule or try endless **Straža**. Keeping every vow in a region earns one of seven wearable seals. The **Izazov** challenge rotates on Monday at 00:00 UTC and has a fixed hero, guild, talents and unavailable building.
 - The campaign, vows, weekly challenge and endless watch each have a save slot. **Nastavi** opens a picker when several runs are active. Starting a new run in the same slot asks before replacing it. A weekly save expires with its challenge.
@@ -39,12 +40,14 @@ Start in Kuči, on Durmitor or on Bjelasica. Each region has a home village, a s
 
 - Tap the next task at the bottom. Graze the flock in spring, move up to the katun and make cheese, trade for winter stores, then feed the animals and light the hearth. The calendar lists each season’s requirements.
 - Grow crops, queue up to three craft orders, choose breeding traits and trade with neighbours. Sending a relative on a journey takes that person away from work until they return. Choose a reply to each of eight letters and fill the family album.
+- Open **Pazar** (Market) to compare prices with your coins and wool. **Trampa** (Barter) shows how much wood, stone, hay, milk and cheese you have. **Stado** (Flock) shows the year the lambs are due once you have paired the sheep.
 - Select an heir under **Porodica**. An adult heir can take over after 12 years. In the ordinary course of play, the next generation takes over after 20 years if an heir is eligible. The property, flock and family history stay with the household.
 
 ### Posljednji junak
 
 Play three books of six chapters. Drag to steer or tap the route. The hero attacks automatically. Open the objective to see the map and choose a destination.
 
+- Tap the hero portrait to pause and inspect your powers. At level-up, check **Spojevi** (Fusions) before choosing a gift. Tapping outside the choices keeps them open.
 - Each chapter has a completion star, a time target and a hidden seal. The last two can be earned on different runs. Replay cleared chapters on heroic difficulty.
 - Unlock four heroes, find twelve relics, equip three at once and spend or refund stars across nine talents. Six pairs of gifts produce special combinations.
 - Campaign, the three-minute **Do zore** mode, daily challenge and endless play each have their own save. The daily run uses the date in Podgorica and a shared starting kit.
@@ -103,7 +106,7 @@ npm run mobile:browser -- firefox
 
 To select a subset, append the suite names. `MOBILE_LANGUAGE=en npm run mobile:browser -- webkit campaign settlement journey` plays all three campaigns in English through the visible language toggle. Use `npm run mobile:browser -- webkit language file-host` for the bilingual pause and resume checks and an isolated run from a file URL with Web Storage disabled. These three walkthroughs drive visible controls with an external animation clock. The focused save, store, audio and API suites use isolated fixtures, fake entitlement events and a private loopback server. Browser screenshots go under `proof/` and `.artifacts/preview/`.
 
-The `display` and `barter` suites exercise the camera setting, simulated cutouts, touch alignment after an inset change and bilingual market offers. The barter check selects one of two equal-price offers by accessible name and verifies the change to the farm's stores.
+The `display` suite checks simulated cutouts, touch alignment after an inset change and space for the iPad multitasking control. It verifies that the opening seal stays visible on a short phone and that a tap on Flock still lands there when the tablet turns. The `barter` suite selects one of two equal-price offers by accessible name in each language and verifies the change to the farm's stores.
 
 On a Linux runner with KVM, Xvfb, xauth and Mesa llvmpipe, install the Android command-line tools, platform tools, emulator and `system-images;android-36;google_apis;x86_64`. Set `ANDROID_HOME` and prepare the three debug APKs under `.artifacts/mobile/packages`. To launch a temporary Android 16 Pixel 7 and run all three games, use either command below.
 
@@ -112,11 +115,15 @@ npm run mobile:emulator
 GAME_SIZE=1440x3168 GAME_DENSITY=560 npm run mobile:emulator
 ```
 
-The second example changes the Android display metrics. It retains the emulator's camera profile and system image. Set `GAME_SERIAL` to choose a free even port, for example `emulator-5586`. The runner refuses an occupied serial, checks the renderer and tears down its own AVD. The Ubuntu runner showed stale frames with ANGLE and emulator exits with standalone SwiftShader. This script uses Mesa OpenGL through a virtual display. Android builds keep device hardware acceleration. The suite checks cutout geometry, the saved clearance setting and Android’s accessible barter names. It also compares four screenshots of the same Heroes sheet to catch stale pixels even when the controls are correct in the WebView. Inspect `device/` for screenshots, renderer information and the event log.
+The second example changes the Android display metrics. It retains the emulator's camera profile and system image. Set `GAME_SERIAL` to choose a free even port, for example `emulator-5586`. The runner refuses an occupied serial, checks the renderer and tears down its own AVD. The Ubuntu runner showed stale frames with ANGLE and emulator exits with standalone SwiftShader. This script uses Mesa OpenGL through a virtual display. Android builds keep device hardware acceleration.
+
+The suite checks cutout geometry, saved clearance settings, both wave preview controls, accessible barter names and the landscape flock panel. It taps the lower edge of the pasture badge to catch input going to the plot underneath. It compares four openings of the Heroes sheet on the Android display. On the disposable emulator it also loads two checkpoints generated by the Junak campaign simulation, lets the installed game finish each chapter and checks the pixels across the victory title and the hit targets in the action row. It restores the earlier test save afterwards. Inspect `device/` for screenshots, renderer information and the event log.
 
 For a manual Android UI run, install the debug APK on an isolated portrait emulator first. Use `GAME_SERIAL=emulator-5582 CHECK_ROTATION=1 node mobile/tests/device.mjs odbrana` on its runner, changing the serial and game as appropriate. The test uses real input taps, reads the debuggable WebView, backgrounds and force-stops the selected test app, then checks its restored progress. Rotation checks temporarily lock the emulator and restore its original setting. Keep these tests off personal devices.
 
 ### iOS UI tests
+
+The [iOS playtests workflow](../.github/workflows/ios-playtests.yml) runs each game on a fresh iPhone and iPad simulator for pull requests that touch the games. You can also start it manually from Actions. Each job compares the installed bundle's game document with the build output, runs one XCUITest and keeps the named game screenshots for three days. No signing credentials or store services are required.
 
 Use a fresh iOS 17 or newer Simulator on a Mac runner. With the Simulator booted, set `SIMULATOR_ID` to its UDID. The test project drives the installed applications by bundle ID, so these checks exercise the binaries from the archive.
 
@@ -131,7 +138,7 @@ xcodebuild test -project mobile/ios/Tests/Check1876.xcodeproj -scheme Playtests 
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 ```
 
-The tests switch languages, terminate and relaunch, play by touch, return from the background, restore a save and rotate in both directions. Each test keeps a set of screenshots in the Xcode result bundle. Run them on a clean simulator because the playthroughs create real local progress.
+The tests switch languages, retain extra camera clearance across a cold launch, play by touch, return from the background, restore a save and rotate the screen. They open the wave preview from both the road and the counter, graze and pair the flock, complete a barter, inspect the hero's powers and map, and dash in combat. Each test keeps screenshots in the Xcode result bundle. Run them on a clean simulator because the playthroughs create real local progress.
 
 ## Historical setting
 

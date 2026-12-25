@@ -11,7 +11,17 @@ await trial('junak', async ({ p, btn, el, tap, check, advance, resize, shot, loa
   await tap('heroes:3');
   await tap('vow:2');
   await tap('close');
-  await tap('play');
+  const play = async () => {
+    // The test clock advances one frame per tap. The cover acknowledges Play
+    // on that frame and enters the mission or briefing on the next one.
+    await tap('play');
+    const starting = btn('play');
+    assert.equal(await starting.getAttribute('aria-busy'), 'true');
+    assert.ok(await starting.isDisabled());
+    assert.match(await starting.textContent(), english ? /Loading…/ : /Učitavanje…/);
+    await advance();
+  };
+  await play();
   let wins = 0;
   const places = [];
   for (const [i, chapter] of chapters.entries()) {
@@ -34,7 +44,7 @@ await trial('junak', async ({ p, btn, el, tap, check, advance, resize, shot, loa
         await tap('pause');
         await tap('home');
         await load();
-        await tap('play');
+        await play();
       }
     }
     const defend = chapter.mission === 'defend';
@@ -75,7 +85,23 @@ await trial('junak', async ({ p, btn, el, tap, check, advance, resize, shot, loa
     );
     if (english) assert.match(title, /Victory!|Campaign complete!/);
     await shot('result-' + i);
+    assert.equal(await p.locator('dialog .j-awards [role=img]').count(), 3);
+    assert.match(await el('dialog .j-awards').textContent(), /Cilj|Target/);
     assert.ok(await p.locator('dialog .chapter-stars .earned').count(), chapter.place);
+    if (i === 0) {
+      for (const [w, h] of [[844, 390], [568, 320]]) {
+        await resize(w, h);
+        await shot('wide-victory-' + w);
+        await check('dialog.j-result button');
+        assert.ok(
+          await el('dialog.j-result .sheet').evaluate((sheet) =>
+            sheet.scrollHeight <= sheet.clientHeight + 1 && sheet.scrollWidth <= sheet.clientWidth + 1,
+          ),
+          'Grahovo rewards and the whole action row should be visible together',
+        );
+      }
+      await resize(390, 844);
+    }
     wins++;
     places.push(chapter.place);
     if (i === 0 || i === 3 || i === 7) {
@@ -87,7 +113,7 @@ await trial('junak', async ({ p, btn, el, tap, check, advance, resize, shot, loa
       await tap('heroes:2');
       for (const k of [1, 2, 0, 6]) if (await btn('learn:' + k).isEnabled()) await tap('learn:' + k);
       await tap('close');
-      await tap('play');
+      await play();
     } else if (i < chapters.length - 1) await tap('forward');
     if (i < chapters.length - 1) await tap('begin:' + (i + 1));
   }

@@ -20,10 +20,10 @@ const skill = (key: 'call' | 'dash', title: string, letter: string) =>
     title,
   );
 export const arena = `<canvas class="world"></canvas><div id="arena"></div><div class="veil"></div>
- <div class="status"><div class="portrait-inset"><img alt=""></div><div class="gauges"><b><span></span><strong></strong></b>
+ <div class="status">${button('stats', '<img alt="">', 'portrait-inset', false, t('Moći junaka', 'Hero powers'))}<div class="gauges"><b><span></span><strong></strong></b>
  <span class="health"><i></i><small></small></span><span class="experience"><i></i></span></div></div>
  ${button('goals', '<b></b><span></span>', 'run-watch')}
- <div class="right-tools">${button('stats', icon('star') + '<b></b>', 'tally', false, lang.points)}${tool('pause', t('Pauza', 'Pause'), 'pause')}</div>
+ <div class="right-tools">${button('stats', icon('attack') + '<b></b>', 'tally', false, t('Poraženi', 'Defeated'))}${tool('pause', t('Pauza', 'Pause'), 'pause')}</div>
  <div class="combo"></div><div class="perks"></div><div class="run-tip"></div><div class="stick"><i></i></div>
  ${button('objective', icon('map') + '<span></span>', 'task')}
  <div class="skills">${skill('call', t('Poklič', 'Rally'), 'E')}${skill('dash', t('Juriš', 'Dash'), '␣')}</div>`;
@@ -79,7 +79,10 @@ export function hud(root: HTMLElement) {
     status.classList.toggle('hurt', s.hp < s.spec.health * 0.31);
     text(level, lang.level + ' ' + s.level);
     text(hp, Math.ceil(s.hp) + ' / ' + s.spec.health);
-    text(total, s.kills);
+    if (total.textContent !== String(s.kills)) {
+      text(total, s.kills);
+      total.parentElement!.setAttribute('aria-label', t('Poraženi', 'Defeated') + ' · ' + s.kills);
+    }
     const q = s.quest,
       now = s.now;
     let msg = now < 8 && !used ? lang.hint(s) : abilityHint(s, used, english);
@@ -90,7 +93,7 @@ export function hud(root: HTMLElement) {
         stage,
         l.mission === 'defend'
           ? lang.wave + ' ' + Math.max(1, q.wave) + '/4'
-          : roman[q.id] + (s.elite ? ' ✦' : '') + ' · ' + time(l.par),
+          : roman[q.id] + (s.elite ? ' ✦' : '') + ' · ★ ' + time(l.par),
       );
       text(instruction, lang.objective(s));
       if (q.until > now) msg = lang.translate(q.flash);

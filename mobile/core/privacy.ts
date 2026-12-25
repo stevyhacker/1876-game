@@ -6,7 +6,7 @@ export const policy = {
   en: {
     title: 'Privacy policy',
     date: 'Effective December 17, 2026',
-    intro: 'This policy covers the offline iOS and Android editions of Odbrana, Katun 1876 and Posljednji junak by Stevan Bogosavljević (DotEnv), version 1.0.1.',
+    intro: 'This policy covers the offline iOS and Android editions of Odbrana, Katun 1876 and Posljednji junak by Stevan Bogosavljević (DotEnv), versions 1.0.1 and 1.0.2.',
     sections: [
       ['What stays on your device', 'The games work without an account. Each game saves its own progress, achievements, choices and preferences such as language and sound on your device. The games use the device clock for timed challenges and the screen layout to keep controls visible.'],
       ['What we collect', 'The games do not send us your personal information, gameplay or device identifiers. There are no ads, tracking tools, analytics, in-app purchases or online leaderboards in these editions. We do not sell or share player data. This applies to players of all ages.'],
@@ -18,7 +18,7 @@ export const policy = {
   cnr: {
     title: 'Politika privatnosti',
     date: 'Važi od 17. decembra 2026.',
-    intro: 'Ova pravila se odnose na verziju 1.0.1 igara Odbrana, Katun 1876 i Posljednji junak za iOS i Android koje rade bez interneta. Autor igara je Stevan Bogosavljević (DotEnv).',
+    intro: 'Ova pravila se odnose na verzije 1.0.1 i 1.0.2 igara Odbrana, Katun 1876 i Posljednji junak za iOS i Android koje rade bez interneta. Autor igara je Stevan Bogosavljević (DotEnv).',
     sections: [
       ['Šta ostaje na uređaju', 'Nalog nije potreban. Svaka igra zasebno čuva napredak, dostignuća, odluke i podešavanja poput jezika i zvuka na tvom uređaju. Igre koriste sat uređaja za vremenske izazove i podatke o rasporedu ekrana kako bi komande ostale vidljive.'],
       ['Koje podatke prikupljamo', 'Igre nam ne šalju lične podatke, podatke o igri ni oznake uređaja. U ovim izdanjima nema reklama, praćenja, analitike, kupovina u igri ni rang-lista na internetu. Podatke igrača ne prodajemo i ne dijelimo sa drugima. Ovo važi za igrače svih uzrasta.'],

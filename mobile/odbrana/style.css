@@ -548,7 +548,15 @@
   transform: translate(-50%, -56%);
   border-radius: 50%;
 }
-#arena.aiming .buildpad {
+#arena .road-scout {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+#arena.aiming .buildpad,
+#arena.aiming .road-scout {
   pointer-events: none;
 }
 #arena .defencebar,
@@ -563,7 +571,7 @@
   justify-content: center;
 }
 #arena .defencebar {
-  top: calc(var(--safe-top) + 6px);
+  top: calc(var(--safe-top) + var(--bar-offset, 6px));
   justify-content: space-between;
   gap: 5px;
 }
@@ -594,6 +602,43 @@
   color: #ef4831;
   width: 1.12em;
   height: 1.12em;
+}
+#arena .wave-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  font: inherit;
+  color: var(--gold);
+}
+#arena .wave-info::after {
+  content: '';
+  width: 0.36em;
+  height: 0.36em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.1em) rotate(45deg);
+}
+.scouting .figures > span {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  color: var(--cream);
+  text-align: start;
+}
+.scouting .figures small {
+  display: block;
+  font: 400 0.9em/1.3 var(--sans);
+  color: var(--cream);
+  opacity: 0.85;
+}
+.scouting .figures b {
+  white-space: nowrap;
+}
+.scouting .icon {
+  color: var(--gold);
 }
 #arena .defencebar span:last-child .icon,
 .cash {
@@ -630,13 +675,23 @@
 #arena .coach:empty {
   display: none;
 }
+/* Use the counters' space only while aiming. A cancel button over the
+   road would intercept the very tap the hint asks the player to make. */
+#arena.aiming .defencebar > div {
+  visibility: hidden;
+}
 #arena.aiming .coach {
+  top: calc(var(--safe-top) + var(--bar-offset, 6px));
+  max-width: calc(100% - var(--safe-left) - var(--safe-right) - 2 * var(--pad) - 98px);
+  height: 44px;
   padding: 0;
   pointer-events: auto;
 }
 #arena .coach button {
   min-height: 44px;
-  padding: 5px 12px;
+  padding: 3px 10px;
+  line-height: 1.1;
+  text-wrap: balance;
   gap: 0.5em;
 }
 #arena .captain progress {
@@ -697,6 +752,7 @@
   flex: 1.14;
   background: linear-gradient(#d93b19, #922010);
   color: var(--cream);
+  white-space: nowrap;
 }
 #arena .march:disabled {
   background: var(--deep);
@@ -830,8 +886,8 @@
   animation: appear 0.18s ease-out;
 }
 @media (max-height: 520px) {
-  #arena .defencebar {
-    top: calc(var(--safe-top) + 3px);
+  #arena {
+    --bar-offset: 3px;
   }
   #arena .arsenal {
     max-width: 560px;

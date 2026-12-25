@@ -205,6 +205,11 @@ export function buildSite(c: Pen) {
   c.drawImage(pad, -46, -35, 92, 68);
 }
 const cache = new Map<string, HTMLCanvasElement>();
+// A WebView can discard the offscreen sprites together with the visible board.
+export function clearFortArt() {
+  pad = undefined;
+  cache.clear();
+}
 // All resolutions and all four menus use the same set of 12 hand-drawn buildings.
 export function logo(kind: Post, n: number) {
   const id = kind + n;

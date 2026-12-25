@@ -90,6 +90,7 @@ type Page =
   | 'credits'
   | 'privacy'
   | 'pause'
+  | 'scout'
   | 'results'
   | 'replace';
 const stack: { page: Page; y: number }[] = [];
@@ -128,7 +129,7 @@ function sync() {
   home.querySelector('nav')!.innerHTML = [
     ['map', icon('map'), t('Pohod', 'Campaign')],
     ['week', icon('clock'), t('Izazov', 'Challenge')],
-    ['settings', icon('book'), t('Opcije', 'Settings')],
+    ['settings', icon('settings'), t('Opcije', 'Settings')],
   ]
     .map(([id, glyph, text]) => pages.button(id, glyph + '<span>' + text + '</span>'))
     .join('<i></i>');
@@ -191,6 +192,9 @@ function paint(y = 0) {
       break;
     case 'pause':
       html = pages.pause(controls!.b);
+      break;
+    case 'scout':
+      html = pages.scout(controls!.b);
       break;
     case 'results':
       html = pages.results(controls!.b, rewards);
@@ -296,6 +300,9 @@ function begin(m: Mode, how: 'new' | 'retry' | 'resume' | 'replace' = 'new', res
   if (how !== 'resume') write(card(m), null);
   stack.length = 0;
   home.hidden = true;
+  // Release both full-screen title bitmaps before allocating the map. The
+  // cover is drawn at the current display size again when we leave battle.
+  for (const layer of home.querySelectorAll('canvas')) layer.width = 0;
   arena.hidden = false;
   controls = new Controls(arena, b, notify);
   paint();
@@ -370,6 +377,12 @@ function execute(id: string, arg: string) {
       break;
     case 'pause':
       pause();
+      break;
+    case 'scout':
+      if (controls && !controls.b.over && !top()) {
+        controls.checkpoint();
+        open('scout');
+      }
       break;
     case 'play': {
       const list = sessions();
