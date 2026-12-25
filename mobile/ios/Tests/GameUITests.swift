@@ -46,14 +46,49 @@ final class GameUITests: XCTestCase {
 
     // Combat can level the hero during a gesture. Only choose a reward if the
     // game actually opened the draft and the next control belongs to combat.
+    private var giftCard: XCUIElement {
+        // WebKit may expose the title as a heading instead of static text.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label MATCHES %@",
+                                         " → ", ".* (New|Novo|[+][0-9]+)$")).firstMatch
+    }
+
     private func chooseGift() {
-        let prompt = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Choose a gift", "Izaberi moć"]))
-        guard prompt.firstMatch.exists else { return }
-        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label ENDSWITH %@ OR label ENDSWITH %@",
-                                                    " → ", " New", " Novo")).firstMatch
+        let card = giftCard
         guard card.exists && card.isHittable else { return }
         capture("gift")
         card.tap()
+    }
+
+    // A level-up can replace the entire HUD between XCTest's hit test and
+    // its automatic scroll-to-visible. Tap the visible point on the game
+    // instead, then verify the cooldown or the destination sheet.
+    private func combatTap(_ label: String, opens target: String? = nil) throws {
+        for _ in 0..<3 {
+            let button = try ready(label)
+            guard let frame = try? button.snapshot().frame else { continue }
+            let bounds = app.frame
+            guard bounds.insetBy(dx: -1, dy: -1).contains(frame), !frame.isEmpty else { continue }
+            let point = CGVector(dx: (frame.midX - bounds.minX) / bounds.width,
+                                 dy: (frame.midY - bounds.minY) / bounds.height)
+            app.coordinate(withNormalizedOffset: point).tap()
+            let deadline = ProcessInfo.processInfo.systemUptime + 2
+            repeat {
+                if let target {
+                    if control(target).exists { return }
+                } else if button.exists, let state = try? button.snapshot(), !state.isEnabled {
+                    capture("dash-cooldown")
+                    return
+                }
+                if giftCard.exists {
+                    chooseGift()
+                    break
+                }
+                Thread.sleep(forTimeInterval: 0.1)
+            } while ProcessInfo.processInfo.systemUptime < deadline
+        }
+        capture("missed-action")
+        XCTFail("Could not verify \(label) during combat")
+        throw NSError(domain: "GameUITests", code: 5)
     }
 
     // A rotation can finish in UIKit while WebKit still exposes the previous
@@ -207,7 +242,7 @@ final class GameUITests: XCTestCase {
         XCTAssertTrue(backgrounded, "Expected a backgrounded game, got \(app.state.rawValue)")
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
-        if game == "junak" && app.staticTexts["Choose a gift"].exists {
+        if game == "junak" && giftCard.exists {
             capture("gift-on-return")
             try ready("Close").tap()
         }
@@ -238,8 +273,8 @@ final class GameUITests: XCTestCase {
         if game == "odbrana" { try ready("Odron") }
         try battlefield("rotated")
         if game == "junak" {
-            try ready("Juriš").tap()
-            try ready("Pauza").tap()
+            try combatTap("Juriš")
+            try combatTap("Pauza", opens: "Nastavi")
             try ready("Nastavi")
             try battlefield("wide-pause", paused: true)
             try find("Nastavi").tap()
@@ -386,7 +421,7 @@ final class GameUITests: XCTestCase {
     func testJunak() throws {
         defer { device.orientation = .portrait; app?.terminate() }
         try play("junak")
-        try ready("Hero powers").tap()
+        try combatTap("Hero powers", opens: "Fusions")
         try ready("Fusions").tap()
         let fusion = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Ring of fire")).firstMatch
         XCTAssertTrue(fusion.waitForExistence(timeout: 15))
@@ -394,7 +429,7 @@ final class GameUITests: XCTestCase {
         capture("fusions")
         try find("Close").tap()
         try ready("Resume").tap()
-        try ready("Gather the letters").tap()
+        try combatTap("Gather the letters", opens: "Go to goal")
         try ready("Go to goal")
         capture("objective")
         try find("Back").tap()
@@ -402,9 +437,9 @@ final class GameUITests: XCTestCase {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.80))
         let finish = app.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.69))
         start.press(forDuration: 0.08, thenDragTo: finish, withVelocity: .slow, thenHoldForDuration: 0.35)
-        try ready("Dash").tap()
+        try combatTap("Dash")
         try restore()
-        try find("Pauza").tap()
+        try combatTap("Pauza", opens: "Nastavi")
         try find("Nastavi")
     }
 }
