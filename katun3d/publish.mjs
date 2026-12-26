@@ -14,7 +14,7 @@ const files = readdirSync('dist').sort();
 for (const f of expected) assert.ok(files.includes(f), 'Missing game asset ' + f);
 for (const f of files) {
   assert.ok(
-    expected.includes(f) || /^media-[A-Z0-9]{8}\.(mp3|woff2)$/.test(f),
+    expected.includes(f) || /^media-[A-Z0-9]{8}\.(mp3|wav|woff2)$/.test(f),
     'Unexpected file in public assets: ' + f,
   );
   assert.ok(lstatSync('dist/' + f).isFile(), 'Refusing non-file ' + f);
@@ -25,6 +25,8 @@ assert.equal(config.worker.name, 'katun-1876-3d');
 assert.deepEqual(config.worker.domains, [target]);
 assert.equal(config.worker.workersDev, false);
 const index = readFileSync('dist/index.html', 'utf8');
+assert.ok(index.includes('data-game="katun-3d"'), 'Run npm run build:web before deployment');
+assert.ok(files.some((name) => name.endsWith('.wav')), 'Expected separate gameplay audio');
 assert.ok(index.includes('https://' + target + '/katun-3d.jpg'));
 assert.ok(index.includes('id="three-license"') && index.includes('id="font-licenses"'));
 const folder = '.cloudflare/output/v1/workers/default/';

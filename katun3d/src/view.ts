@@ -7,6 +7,9 @@ import { field } from '../../mobile/katun/household.ts';
 import { board, wild, wilds, spot, type Kind, type Point, type Harvest } from '../../v6/src/year.ts';
 import { fits, suggest, type Estate } from '../../pc/katun/estate.ts';
 import type { Ink } from './ink.ts';
+import { Guidance, firstSpring } from './guidance.ts';
+import { register, type HighlandEstate } from './search.ts';
+import { gameFrame, readyGame, milestone } from './metrics.ts';
 import { mount, wantsWalk } from './stage.ts';
 import { estateLand, landscape, point, X, Z } from './land.ts';
 import { Brush, clamp, disposeTree, group } from './geometry.ts';
@@ -67,6 +70,7 @@ export class HomesteadView {
   private fields: Fields;
   private players: Flock;
   private bells: Bells;
+  private guide: Guidance;
   private weather: Weather;
   private birds: (time: number) => void;
   private hooks: Hooks;
@@ -100,7 +104,13 @@ export class HomesteadView {
   private resetInputs?: () => void;
   private resetStick?: () => void;
   private manual = false;
-  constructor(parent: HTMLElement, s: Estate, hooks: Hooks) {
+  constructor(parent: HTMLElement, s: HighlandEstate, hooks: Hooks) {
+    const resuming = !!s.strays;
+    // Continue unfinished rescues. Creative and finished searches still
+    // return to the farm overview unless Walk is explicitly selected.
+    const saved = register(s);
+    const walking = wantsWalk() || (!s.creative && saved.onFoot === true && !saved.returned);
+    milestone('start_selected', { mode: s.creative ? 'creative' : walking ? 'rescue' : 'farm', resuming });
     this.s = s;
     this.main = parent;
     this.hooks = hooks;
@@ -120,13 +130,24 @@ export class HomesteadView {
     this.players = new Flock(ink, this.eyes, s);
     this.birds = birds(ink);
     this.weather = new Weather(ink);
+    this.guide = new Guidance(
+      parent,
+      s,
+      () => {
+        if (this.eyes.walking) this.walk(false);
+        this.endGuide();
+      },
+      signal,
+    );
     this.bells = new Bells(ink, this.eyes, s, el('.k-bells', parent));
     this.bind();
     if (touchMode()) this.bar = new TouchBar(parent.parentElement!, () => this.drawer(false), signal);
     this.sync();
     this.resize();
-    this.walk(wantsWalk());
+    this.walk(walking);
     this.paint();
+    readyGame(this.eyes.walking, resuming, s.creative);
+    if (!this.eyes.walking) milestone('farm_view');
   }
   private sync() {
     const s = this.s;
@@ -193,22 +214,25 @@ export class HomesteadView {
       tipBox = el('.k-tour', this.main);
     const id = 'katun.3d.intro.' + Number(walk);
     const seen = read(id, false);
-    tipBox.hidden = seen || this.clean || !!this.placing;
+    tipBox.hidden = seen || this.clean || !!this.placing || (!walk && firstSpring(this.s) && this.mobile);
     this.tutorial = seen ? 0 : 8.9;
     if (seen) return;
     const text = walk
-      ? touchMode()
-        ? t('Povuci za pogled · Palica do ivice za trk', 'Drag to look · Push stick to rim to run')
-        : t(
-            'WASD za šetnju · Povuci za pogled · Shift za trčanje',
-            'WASD to walk · Drag to look · Shift to run',
-          )
-      : touchMode()
-        ? t(
-            'Dodirni šumu · Povuci za okret · Primakni prste za zum',
-            'Tap a forest · Drag to orbit · Pinch to zoom',
-          )
-        : t('Povuci za okret · Točkić za zum · V za šetnju', 'Drag to orbit · Scroll to zoom · V to walk');
+      ? !register(this.s).returned
+        ? touchMode()
+          ? t('Dodirni kompas da pratiš zvona', 'Tap the compass to follow the bells')
+          : t(
+              'G za praćenje · WASD za šetnju · Povuci za pogled',
+              'G to follow · WASD to walk · Drag to look',
+            )
+        : touchMode()
+          ? t('Povuci za pogled · Palica do ivice za trk', 'Drag to look · Push stick to rim to run')
+          : t('WASD za šetnju · Shift za trčanje', 'WASD to walk · Shift to run')
+      : firstSpring(this.s)
+        ? t('Odaberi istaknuti cilj na imanju', 'Select the highlighted farm goal')
+        : touchMode()
+          ? t('Dodirni Imanje za ciljeve · Povuci za okret', 'Tap Estate for goals · Drag to orbit')
+          : t('Povuci za okret · Točkić za zum · V za šetnju', 'Drag to orbit · Scroll to zoom · V to walk');
     el('span', tipBox).textContent = legend(text);
     el('button', tipBox).onclick = () => {
       tipBox.hidden = true;
@@ -221,12 +245,17 @@ export class HomesteadView {
     this.eyes.toggle(value);
     this.hover = -1;
     this.near = -1;
+    const search = register(this.s);
+    if (this.main.dataset.mode === 'walk' && !value) milestone('farm_view');
+    search.onFoot = value;
+    this.main.parentElement!.classList.toggle('k-guiding', value && firstSpring(this.s) && !search.returned);
     this.main.classList.toggle('walking', value);
     this.main.dataset.mode = value ? 'walk' : 'farm';
     const toggle = el('.k-switch', this.main.parentElement!);
     toggle.innerHTML = walkLabel(value);
     toggle.setAttribute('aria-pressed', String(value));
     this.bar?.walk(value);
+    this.guide.update(value, this.mobile);
     this.drawer(false);
     this.distance = '';
     this.tour();
@@ -529,6 +558,7 @@ export class HomesteadView {
     const pointers = new Map<number, Touch>();
     const zoom = el('.k-zoom', main);
     el('.k-switch', zoom).onclick = () => this.walk(!e.walking);
+    el('.k-bells', main).addEventListener('click', () => this.endGuide(), { signal });
     el('.k-help3', zoom).onclick = () => {
       e.release();
       help();
@@ -552,6 +582,36 @@ export class HomesteadView {
     window.addEventListener('blur', stop, { signal });
     document.addEventListener('visibilitychange', stop, { signal });
     const world = main.parentElement!;
+    world.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (openDesk()) return;
+        const target = event.target as Element;
+        const action = target.closest('.k-bells')
+          ? 'follow'
+          : target.closest('.k-stick')
+            ? 'walk'
+            : target.closest('.k-plane')
+              ? 'world'
+              : target.closest('.k-switch')
+                ? 'switch'
+                : target.closest('.k-onward, [data-pc=tasks], .k-goal')
+                  ? 'goals'
+                  : target.closest('button')
+                    ? 'control'
+                    : '';
+        if (action) milestone('first_action', { action });
+      },
+      { capture: true, signal },
+    );
+    world.addEventListener(
+      'click',
+      (event) => {
+        if ((event.target as Element).closest('.k-dock [data-pc], .k-fold'))
+          world.classList.remove('k-guiding');
+      },
+      { capture: true, signal },
+    );
     const onPanel = new MutationObserver(() => {
       if (openDesk()) stop();
     });
@@ -585,12 +645,21 @@ export class HomesteadView {
         if (openDesk() || ev.metaKey || ev.ctrlKey || ev.altKey || ev.target instanceof HTMLInputElement)
           return;
         const k = logical(ev.code);
+        if (/^Digit[1-7]$/.test(k)) world.classList.remove('k-guiding');
         if (movement.has(k)) {
+          milestone('first_action', { action: e.walking ? 'walk' : 'world' });
           e.keys.add(k);
           this.keyboard.set(ev.code, k);
+        } else if (k === 'KeyG' && e.walking && !register(this.s).returned) {
+          if (!ev.repeat) {
+            this.endGuide();
+            this.bells.track();
+          }
         } else if (k === 'KeyV') {
+          milestone('first_action', { action: 'switch' });
           if (!ev.repeat) this.walk(!e.walking);
         } else if (k === 'KeyJ' && e.walking) {
+          milestone('first_action', { action: 'jump' });
           if (!ev.repeat) e.person.jump();
         } else if (k === 'KeyR' && e.walking && !this.clean && this.near >= 0) {
           if (!ev.repeat) this.selectPlot(this.near);
@@ -739,12 +808,14 @@ export class HomesteadView {
   }
   paint() {
     const now = performance.now();
+    gameFrame(now);
     const dt = this.stamp ? Math.min(0.097, (now - this.stamp) / 1e3) : 1 / 60;
     this.stamp = now;
     this.age += dt;
     if (this.tutorial > 0 && (this.tutorial -= dt) <= 0) this.endGuide();
     if (this.age >= this.refresh) {
       this.refresh = this.age + 0.22;
+      this.guide.update(this.eyes.walking, this.mobile);
       if (this.fields.reconcile()) this.sync();
     }
     const calm = reduced(),
@@ -761,7 +832,10 @@ export class HomesteadView {
     );
     const before = s.events.length;
     this.bells.update(this.age, dt);
-    if (s.events.length > before) HomesteadView.afterRescue?.(s);
+    if (s.events.length > before) {
+      HomesteadView.afterRescue?.(s);
+      this.guide.update(this.eyes.walking, this.mobile);
+    }
     this.birds(tick);
     this.weather.update(this.eyes, tick, s.climate);
     this.ink.climate(s.climate);

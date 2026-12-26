@@ -1,3 +1,4 @@
+import { milestone } from './metrics.ts';
 import { t, notify } from '../../pc/core/desk.ts';
 import { register, rescue, deliver, headcount, type Search, type HighlandEstate } from './search.ts';
 import { X, Z, bridgeZ, river } from './land.ts';
@@ -81,6 +82,7 @@ export class Bells {
   }
   track() {
     if (this.state.returned) return;
+    milestone('first_action', { action: 'follow' });
     const e = this.eyes,
       p = e.person,
       { i, at } = this.waypoint();
@@ -113,6 +115,7 @@ export class Bells {
     for (const [i, a] of this.lambs.entries()) {
       const m = a.model.root;
       if (!(state.found & (1 << i)) && gap(p, a.at) < 1.82 && rescue(s, i)) {
+        if (headcount(state.found) === 1) milestone('first_lamb');
         notify(
           state.found === 7
             ? t('Sva tri su tu! Vrati ih u stado.', 'All three found! Lead them to your flock.')
@@ -153,6 +156,7 @@ export class Bells {
       p.stop();
       this.tracking = -1;
       this.button.hidden = true;
+      milestone('rescue_complete');
       notify(
         t('Jagnjad su na sigurnom!', 'The lambs are safe!') +
           (s.creative ? '' : t('  +3 sijena · +2 vune', '  +3 hay · +2 wool')),
@@ -180,7 +184,9 @@ export class Bells {
       this.text.textContent =
         i === 3
           ? t('Vrati se do stada', 'Return to the flock')
-          : t('Nađi jagnjad', 'Find the lambs') + '  ' + headcount(state.found) + '/3';
+          : state.found
+            ? t('Sljedeće jagnje', 'Next lamb') + ' · ' + headcount(state.found) + '/3'
+            : t('Nađi jagnjad', 'Find the lambs') + '  0/3';
       this.distance.textContent =
         (this.tracking >= 0 ? t('Stani', 'Stop') : t('Pođi', 'Follow')) + ' · ' + dist + ' m';
       this.button.classList.toggle('following', this.tracking >= 0);

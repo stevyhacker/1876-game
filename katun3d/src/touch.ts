@@ -64,8 +64,11 @@ export class TouchBar {
       out: t('Udalji', 'Zoom out'),
       fit: t('Cijelo imanje', 'Fit farm'),
       in: t('Približi', 'Zoom in'),
-    }))
-      get(name).setAttribute('aria-label', label);
+    })) {
+      const control = get(name);
+      control.setAttribute('aria-label', label);
+      cameraTap(control);
+    }
 
     const side = el('.k-side', world);
     this.fold = el<HTMLButtonElement>('.k-fold', world);
@@ -185,6 +188,34 @@ export class TouchBar {
   }
 }
 
+function suppressClick(event: TouchEvent) {
+  if (event.cancelable) event.preventDefault();
+}
+
+// Chromium can suppress a compatibility click just after an orbit drag.
+// A tap that starts and ends on the same control commits once on release.
+// Keep the normal command dispatcher for audio, keyboard and mouse users.
+function cameraTap(control: HTMLButtonElement) {
+  let pressed: PointerEvent | undefined;
+  control.onpointerdown = (event) => {
+    if (event.pointerType === 'touch') pressed = event;
+  };
+  control.onpointercancel = () => {
+    pressed = undefined;
+  };
+  control.onpointerup = (event) => {
+    if (pressed?.pointerId !== event.pointerId) return;
+    const start = pressed;
+    pressed = undefined;
+    if (
+      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 10 &&
+      control.contains(document.elementFromPoint(event.clientX, event.clientY))
+    )
+      control.click();
+  };
+  control.addEventListener('touchend', suppressClick, { passive: false });
+}
+
 // A second finger may never generate a click. Trigger jump on contact,
 // and interact on release so sliding off the button cancels the action.
 export function actionButton(button: HTMLElement, action: () => void, onPress = false) {
@@ -202,7 +233,7 @@ export function actionButton(button: HTMLElement, action: () => void, onPress = 
     )
       action();
   };
-  button.addEventListener('touchend', (ev) => ev.preventDefault(), { passive: false });
+  button.addEventListener('touchend', suppressClick, { passive: false });
 }
 
 // One finger owns the stick. Looking around and jumping are independent.

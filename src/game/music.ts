@@ -59,7 +59,7 @@ export class Music {
       /* An unsupported or blocked audio context must not prevent play. */
     }
   }
-  private bed() {
+  protected bed() {
     if (!this.score || this.scene === 'quiet' || this.scene === 'end') return 0;
     return this.musicVolume * (this.scene === 'menu' ? 0.39 : 0.275);
   }

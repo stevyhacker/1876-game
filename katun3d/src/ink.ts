@@ -25,6 +25,7 @@ import {
 import { finishes, reliefTexture, GroundWash, groundTint, atmosphere } from './surfaces.ts';
 import { pathDistance, river, bridgeZ } from './land.ts';
 import { Raster } from './raster.ts';
+import { quality, rendering } from './quality.ts';
 import { clamp, Finish, seed, disposeTree } from './geometry.ts';
 
 // The long farm lens puts the camera well behind the playable ground.
@@ -440,6 +441,7 @@ export class Ink {
   private height = 0;
   private cap = 1.6;
   private queuedFit = false;
+  private scatterScale = 0;
   private frames = 0;
   private last = 0;
   private budget = 0;
@@ -496,6 +498,11 @@ export class Ink {
       this.gpu.autoClear = false;
     } else this.software = new Raster(this.canvas, this.ground);
     this.canvas.dataset.renderer = this.software ? 'software' : 'webgl2';
+    // All scenes share this engine for the lifetime of the document.
+    window.patch?.addEventListener?.('qualitychange', () => {
+      this.queuedFit = true;
+      this.budget = this.frames = 0;
+    });
     for (const key of media)
       this.mat[key] = new ShaderMaterial({
         side: DoubleSide,
@@ -574,12 +581,20 @@ export class Ink {
   }
   fit(w: number, h: number) {
     if (!(w > 0 && h > 0)) return;
+    const level = quality();
+    const budget = rendering(level, devicePixelRatio, this.cap, matchMedia('(pointer: coarse)').matches);
     const ratio = Math.min(
-      this.software ? devicePixelRatio : Math.max(1.12, devicePixelRatio),
-      this.cap,
+      this.software ? Math.min(devicePixelRatio, budget.ratio) : budget.ratio,
       Math.sqrt((this.software ? (this.wasCover ? 585000 : 307200) : 2560000) / (w * h)),
     );
-    if (w === this.width && h === this.height && ratio === this.ratio) return;
+    this.canvas.dataset.quality = level;
+    if (w === this.width && h === this.height && ratio === this.ratio && this.scatterScale === budget.scatter) return;
+    if (this.gpu && this.cast.width !== budget.shadow) {
+      this.cast.setSize(budget.shadow, budget.shadow);
+      this.moving.setSize(budget.shadow / 2, budget.shadow / 2);
+      this.uniforms.shadowTexel.value = 1 / budget.shadow;
+      this.needsSun = true;
+    }
     this.width = w;
     this.height = h;
     this.ratio = ratio;
@@ -588,7 +603,8 @@ export class Ink {
     if (this.gpu) this.gpu.setSize(x, y, false);
     else this.software!.size(x, y);
     this.picture.setSize(x, y);
-    this.scatter.setSize(Math.ceil(x * 0.25), Math.ceil(y * 0.25));
+    this.scatterScale = budget.scatter;
+    this.scatter.setSize(Math.ceil(x * this.scatterScale), Math.ceil(y * this.scatterScale));
     this.uniforms.stepPixel.value.set(1 / x, 1 / y);
     this.uniforms.lineWidth.value = clamp(y * (this.wasCover ? 0.0019 : 0.00115), 1, 2.1);
     this.camera.aspect = w / h;
@@ -672,13 +688,16 @@ export class Ink {
     const t = performance.now(),
       interval = t - this.last;
     this.last = t;
-    if (interval > 0 && interval < 450 && t - this.lastAdjust > 1200) {
+    if (interval > 0 && interval < 650 && t - this.lastAdjust > 700) {
       this.budget += interval;
-      if (++this.frames >= 40) {
+      // Recover quickly from a very slow start. Require a longer sample
+      // before raising quality or reacting to a single expensive frame.
+      this.frames++;
+      if (this.frames >= 40 || (this.frames >= 10 && this.budget > this.frames * 85)) {
         const mean = this.budget / this.frames;
         const next =
           mean > (this.wasCover ? 56 : 33)
-            ? Math.max(0.62, this.ratio * 0.82)
+            ? Math.max(0.62, this.ratio * (mean > 85 ? 0.66 : 0.82))
             : mean < (this.wasCover ? 35 : 19)
               ? Math.min(1.6, this.cap + 0.09)
               : this.cap;

@@ -18,6 +18,7 @@ export const tray = () => `
 </div>
 <div class="k-tour"><span></span><button type="button" aria-label="${t('Zatvori', 'Dismiss')}">${icon('close')}</button></div>
 <button class="k-bells" type="button" hidden>${svg(plane)}<span><strong></strong><small></small></span></button>
+<button class="k-onward" type="button" hidden>${icon('book')}<span></span>${icon('next')}</button>
 <div class="k-cue" hidden></div>
 <div class="k-actions"><button class="p-btn k-near" hidden></button><button class="p-btn k-leap">${t('Skoči', 'Jump')}</button></div>
 <div class="k-stick"><i></i></div>
@@ -45,7 +46,7 @@ export function help() {
   <p>${t('Izaberi Gradnja i postavi objekat na zelenu čistinu. Za prvu slobodnu lokaciju pritisni', 'Choose Build, then place the building on a green clearing. For the nearest free spot, press')} ${key('Enter')}.</p>
   <h3>${walkLabel(false)} ${key('V')}</h3>
   <p>${t('Pritisni tlo za šetnju ili koristi kružnu palicu ili', 'Tap the ground to walk, use the thumbstick or')} ${key('WASD')}. ${key('Shift')} ${t('trčanje', 'run')} · ${key('R')} ${t('radnja', 'interact')} · ${key('J')} ${t('skok', 'jump')} · ${key('Q')} ${key('E')} ${t('okret', 'turn')}.</p>
-  <p>${t('Prati zvona, pronađi tri jagnjeta i dovedi ih do stada. Klik na strelicu vodi te do sljedećeg jagnjeta. Nagrada je tri snopa sijena i dvije vune.', 'Find the three missing lambs and lead them back to the flock. Tap the compass to follow the trail. You’ll earn three bundles of hay and two fleeces.')}</p>
+  <p>${t('Prati zvona, pronađi tri jagnjeta i dovedi ih do stada. Klikni na kompas ili pritisni G za praćenje. Nagrada je tri snopa sijena i dvije vune.', 'Find the three missing lambs and lead them back to the flock. Click the compass or press G to follow the trail. You’ll earn three bundles of hay and two fleeces.')}</p>
   <p>${key('H')} ${t('sakrij trake', 'hide interface')} · ${key('Space')} ${t('zaustavi vrijeme', 'pause time')} · ${key('Esc')} ${t('meni', 'menu')}</p>
  </section>`,
   );

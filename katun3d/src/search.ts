@@ -1,9 +1,9 @@
 import { type Estate } from '../../pc/katun/estate.ts';
 import { give } from '../../mobile/katun/household.ts';
-export type Search = { stamp: number; found: number; returned: boolean };
+export type Search = { stamp: number; found: number; returned: boolean; onFoot?: boolean };
 export type HighlandEstate = Estate & { strays?: Search };
 export const headcount = (m: number) => Number(!!(m & 1)) + Number(!!(m & 2)) + Number(!!(m & 4));
-export function register(s: HighlandEstate) {
+export function register(s: HighlandEstate): Search {
   const stamp = s.year * 4 + s.season;
   const old = s.strays;
   if (

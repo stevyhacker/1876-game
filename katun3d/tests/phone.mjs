@@ -58,6 +58,8 @@ try {
             const farm = document.querySelector('.k-view').getBoundingClientRect();
             for (const marker of document.querySelectorAll('.k-plot.wild>span')) {
               const b = marker.getBoundingClientRect();
+            if (document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.k-onward'))
+              issues.push('goal prompt covers a resource');
               if (
                 !b.width ||
                 b.left < side ||

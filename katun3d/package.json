@@ -1,11 +1,13 @@
 {
   "name": "katun-1876-3d",
-  "version": "1.1.2",
+  "version": "1.1.4",
   "private": true,
   "type": "module",
   "scripts": {
     "check": "tsc -p .",
     "build": "node build.mjs",
+    "build:patch": "node build.mjs --patch",
+    "build:web": "node build.mjs --web",
     "verify": "npm run check && npm run build && node --test tests/*.test.ts",
     "deploy": "node publish.mjs --publish"
   },

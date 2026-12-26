@@ -160,6 +160,13 @@ try {
     },
     { home, initial },
   );
+  // A native compatibility click after a handled touch must not zoom twice.
+  await tap('[data-pc=in]');
+  await p.waitForFunction(() => document.querySelector('[data-pc=fit]').innerText === '124%');
+  await swipe(await center('[data-pc=fit]'), [305, 480]);
+  assert.equal(await zoom.innerText(), '124%', 'sliding away cancels reset');
+  await tap('[data-pc=out]');
+  await p.waitForFunction(() => document.querySelector('[data-pc=fit]').innerText === '100%');
   await tap(home);
   await tap('[data-pc=move]');
   await p.locator('.k-cue').waitFor();

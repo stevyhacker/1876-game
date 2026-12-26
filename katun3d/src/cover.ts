@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
-import { t, reduced } from '../../pc/core/desk.ts';
+import { readyMenu } from './metrics.ts';
+import { icon, openDesk, t, reduced } from '../../pc/core/desk.ts';
 import { Brush, clamp, mix, smooth } from './geometry.ts';
 import { birds } from './world.ts';
 import { house, fence } from './buildings.ts';
@@ -25,16 +26,52 @@ export class Pasture {
       if (!brand || brand.querySelector('.dimension')) return;
       brand.querySelector('h1')?.setAttribute('aria-label', 'Katun 1876 3D');
       brand.insertAdjacentHTML('beforeend', '<div class="dimension">3D</div>');
-      const play = document.createElement('button');
-      play.className = 'p-text trail-start';
+      const begin = menu.querySelector<HTMLButtonElement>('[data-pc="begin"]')!;
+      const deck = menu.querySelector('.p-deck')!;
+      const resuming = !!menu.querySelector('.p-byline');
+      const play = begin.cloneNode(true) as HTMLButtonElement;
+      play.removeAttribute('data-pc');
+      play.classList.add('trail-start');
       play.type = 'button';
-      play.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="14" cy="4" r="2"/><path d="M4 13 7 8l5-1 4 4 5 1M12 7 10 14l5 3 1 6M10 14l-2 5-5 3"/></svg>${t('U šetnju', 'Walk')}`;
+      if (resuming) {
+        play.className = 'p-text trail-start';
+        play.innerHTML = icon('play') + t('U šetnju', 'Walk');
+        deck.prepend(play);
+      } else {
+        play.querySelector('span')!.innerHTML = icon('play') + t('Nađi jagnjad', 'Find the lambs');
+        begin.before(play);
+        begin.className = 'p-text farm-start';
+        begin.innerHTML = icon('leaf') + t('Imanje', 'Farm');
+        deck.prepend(begin);
+        const regions = deck.querySelector('[data-pc="regions"]');
+        if (regions) regions.innerHTML = icon('map') + t('Krajevi', 'Valleys');
+      }
       play.onclick = () => {
         walkNext();
-        menu.querySelector<HTMLButtonElement>('[data-pc="begin"]')?.click();
+        begin.click();
       };
-      menu.querySelector('.p-deck')!.prepend(play);
+      readyMenu(resuming);
     }).observe(menu, { childList: true });
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        const primary = menu.querySelector<HTMLButtonElement>('.primary.trail-start');
+        if (
+          event.code !== 'Enter' ||
+          event.metaKey ||
+          event.altKey ||
+          event.ctrlKey ||
+          !primary ||
+          openDesk() ||
+          (event.target as Element)?.closest?.('button')
+        )
+          return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        primary.click();
+      },
+      true,
+    );
     window.addEventListener(
       'pointermove',
       (e) => {

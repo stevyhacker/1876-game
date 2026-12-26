@@ -4,7 +4,7 @@ import { chromium, webkit, firefox } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname, basename } from 'node:path';
 const here = fileURLToPath(new URL('../', import.meta.url));
-const root = resolve(here, 'dist');
+const root = resolve(here, process.env.KATUN_DIST || 'dist');
 export const shots = resolve(here, 'shots');
 // Exclude release checks from the production visitor counts, including framed games.
 export const optOut = () =>
@@ -16,6 +16,7 @@ const mime = {
   '.html': 'text/html',
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.svg': 'image/svg+xml',
   '.jpg': 'image/jpeg',
 };
@@ -41,7 +42,9 @@ export async function start() {
     channel: process.env.CHANNEL || undefined,
     args:
       type === 'chromium' && !process.env.HARDWARE
-        ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+        ? process.env.SOFTWARE
+          ? ['--disable-webgl']
+          : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
         : [],
   });
   const url = process.env.LIVE || 'http://127.0.0.1:' + server.address().port + '/';

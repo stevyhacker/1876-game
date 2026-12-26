@@ -792,6 +792,30 @@
       gap: 6px;
       font-size: 16px;
     }
+    /* On short screens use the wide rail slot for the spring goal.
+       Keeping it outside the map leaves every resource tappable. */
+    &.k-spring {
+      .k-onward {
+        display: none;
+      }
+      .k-primary .k-switch {
+        grid-area: auto;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 14px;
+      }
+      .k-primary [data-pc='tasks'] {
+        grid-area: 1/1/2/-1;
+      }
+      .k-primary [data-pc='tasks'] .icon {
+        display: none;
+      }
+      .k-step {
+        display: block;
+        font: 700 13px/1.05 var(--sans);
+        color: var(--glow);
+      }
+    }
     .k-cue {
       display: grid;
       padding: 0;

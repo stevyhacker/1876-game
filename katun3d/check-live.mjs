@@ -14,6 +14,7 @@ const mime = {
   '.html': 'text/html',
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
+  '.wav': /^audio\/(?:x-)?wav(?:e)?$/,
   '.svg': 'image/svg+xml',
   '.jpg': 'image/jpeg',
 };
