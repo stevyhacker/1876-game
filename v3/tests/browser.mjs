@@ -137,6 +137,33 @@ try {
   await tap('close');
   await page.waitForTimeout(330);
   assert.notEqual(await value('time'), frozen);
+  if (engine === 'chromium') {
+    // Keep the throttle down while the other thumb operates the HUD or
+    // flicks upwards across both gesture thresholds in a single frame.
+    const input = await page.context().newCDPSession(page);
+    const point = async (button, id) => {
+      const r = await button.boundingBox();
+      return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    };
+    const touch = (type, ...touchPoints) => input.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const sprint = await point(ctl('sprint'), 1);
+    const mute = await point(btn('sound'), 2);
+    await touch('touchStart', sprint);
+    for (const label of ['Uključi zvuk', 'Isključi zvuk']) {
+      await touch('touchStart', sprint, mute);
+      await touch('touchEnd', mute);
+      assert.equal(await btn('sound').getAttribute('aria-label'), label);
+    }
+    await page.locator('[data-control="jump"].waiting').waitFor({ state: 'hidden' });
+    const up = { id: 2, x: 280, y: 135 };
+    await touch('touchStart', sprint, { id: 2, x: 201, y: 240 });
+    await touch('touchMove', sprint, up);
+    await touch('touchEnd', up);
+    await page.locator('[data-control="jump"].waiting').waitFor();
+    assert.match(await ctl('sprint').getAttribute('class'), /down/);
+    await touch('touchEnd', sprint);
+    await input.detach();
+  }
   await tap('pause');
   await tap('again');
   await tap('restart');

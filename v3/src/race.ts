@@ -128,12 +128,36 @@ const dec = (n: number) => Math.max(0, n - STEP);
 const gravity = 9.81;
 const lead = 2.76;
 const shoulder = 1.12;
+const braking = 7.2;
+const draftDrain = 0.64;
+const paceOf = (h: Horse, pushing: boolean, tired: boolean) =>
+  pushing ? h.sprint : h.cruise - (tired ? 1.65 : 0);
+const turnFactor = (track: Route, d: number, x: number) => {
+  const turn = (track.bend(d + 4) - 2 * track.bend(d) + track.bend(d - 4)) / 16;
+  return clamp(1 + x * turn, 0.95, 1.05);
+};
 export const maxLeapTime = (r: Rider) => (2 * r.horse.leap) / gravity;
 export const jumpWindow = (r: Rider, gate: Hurdle) => {
   const peak = maxLeapTime(r) / 2;
   const half = Math.sqrt(Math.max(0, peak * peak - (2 * gate.height) / gravity));
   return [peak - half, peak + half] as const;
 };
+
+export function jumpCue(r: Rider, gate: Hurdle | undefined, track: Route) {
+  if (!gate || r.speed <= 2 || r.height >= 0.1 || r.leapCooldown >= 0.15 || clearsLane(gate, r.x)) return '';
+  const distance = gate.at - r.d;
+  if (distance >= 1.57 * r.speed) return '';
+  const [first, last] = jumpWindow(r, gate);
+  if (distance < first * r.speed) return '';
+  // The current speed can include a fading horseshoe boost or the last
+  // seconds of a sprint. Estimate how far we can travel before landing.
+  const drain = r.horse.drain * (r.draft ? draftDrain : 1);
+  const tired = r.spent || (r.pushing && r.energy < drain * last);
+  const pace = paceOf(r.horse, r.pushing && !tired, tired);
+  const loss = clamp(r.speed - pace, 0, braking * last);
+  const speed = (r.speed - loss / 2) * Math.min(1, turnFactor(track, r.d, r.x));
+  return distance <= speed * (last - 0.026) ? 'ready' : 'soon';
+}
 
 // The simulation always advances in 1/120 s units. Position, animation and
 // the finish clock all come from the same fixed steps, independent of the DOM.
@@ -310,7 +334,7 @@ export class Race {
     if (r.spent && r.energy >= 30) r.spent = false;
     r.pushing = wants && !r.spent && r.rattle < 0.15;
     if (r.pushing) {
-      r.energy = Math.max(0, r.energy - STEP * h.drain * (r.draft ? 0.64 : 1));
+      r.energy = Math.max(0, r.energy - STEP * h.drain * (r.draft ? draftDrain : 1));
       r.recovery = 0.27;
       if (r.energy <= 0) {
         r.spent = true;
@@ -320,16 +344,15 @@ export class Race {
       r.energy = Math.min(100, r.energy + STEP * h.recharge * (r.draft ? 1.36 : 1));
     }
     const slope = (this.track.rise(z0 + 1) - this.track.rise(z0 - 1)) * 0.5;
-    const turn = (this.track.bend(z0 + 4) - 2 * this.track.bend(z0) + this.track.bend(z0 - 4)) / 16;
-    const pace = r.pushing ? h.sprint : h.cruise - (r.spent ? 1.65 : 0);
+    const pace = paceOf(h, r.pushing, r.spent);
     const ability =
       r.id === 1 ? 0.956 + this.index * 0.016 : r.id ? 0.925 + this.index * 0.032 - (1 - ai.skill) * 0.103 : 1;
     const goal = (pace + smooth(r.kick / 0.9) * 2.35) * ability - 6 * slope - Math.abs(r.vx) * 0.144;
     const target = Math.min(limit, goal * (1 - smooth(r.rattle / 0.65) * 0.62));
     const thrust = r.speed < 9 ? 6.6 : r.pushing ? 4.95 : 3.6;
-    const dv = clamp((target - r.speed) * 2.4, -(r.blocked ? 14 : 7.2), thrust);
+    const dv = clamp((target - r.speed) * 2.4, -(r.blocked ? 14 : braking), thrust);
     r.speed = Math.max(0, Math.min(limit, r.speed + STEP * dv));
-    const distance = STEP * r.speed * clamp(1 + r.x * turn, 0.95, 1.05);
+    const distance = STEP * r.speed * turnFactor(this.track, z0, r.x);
     r.d += Math.min(distance, clearance);
     r.stride += STEP * (onGround ? r.speed / (3.9 + 0.18 * r.speed) : 0.52);
     if (!onGround || r.vy > 0) {

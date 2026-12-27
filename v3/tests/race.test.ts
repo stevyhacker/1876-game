@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { random } from '../../src/math.ts';
 import { course, tracks, STEP, COUNTDOWN, stable, LANE, clearsLane, formatTime } from '../src/courses.ts';
-import { Race, hoofbeats, maxLeapTime, jumpWindow } from '../src/race.ts';
+import { Race, hoofbeats, jumpCue, maxLeapTime, jumpWindow } from '../src/race.ts';
 import { Trace, Records, validRun } from '../src/records.ts';
 import type { RecordRun } from '../src/records.ts';
 
@@ -152,6 +152,24 @@ test('Avoiding a partial obstacle, jumping and hitting it have distinct results'
   assert.ok(hit.rattle > 0.4);
 });
 
+test('Jumping on the first lit frame clears Grahovo even when a sprint runs out', () => {
+  for (const [mount, horse] of stable.entries()) {
+    const g = new Race(0, mount);
+    g.boost = true;
+    let last = -1;
+    while (!g.player.finish && g.elapsed < 100) {
+      if (g.player.gate !== last && jumpCue(g.player, g.next, g.track) === 'ready') {
+        last = g.player.gate;
+        g.jump();
+      }
+      g.step();
+    }
+    assert.ok(g.events.includes('tired'));
+    assert.equal(g.player.clean, g.track.obstacles.length, horse.name);
+    assert.equal(g.player.misses, 0);
+    assert.equal(jumpCue(g.player, g.next, g.track), '');
+  }
+});
 test('All three horses can win the four routes. Idle runs lose and a held sprint alone earns no medal', () => {
   for (let t = 0; t < tracks.length; t++) {
     const idle = ride(new Race(t), 'idle');

@@ -28,25 +28,25 @@ p.setDefaultTimeout(5400);
 const errors = [];
 p.on('pageerror', (e) => errors.push(String(e)));
 const points = new Map();
+let controls;
 async function finger(k, pressed) {
   if (pressed === points.has(k)) return;
   if (pressed) {
-    const { x, y, width, height } = await p.locator('[data-control="' + k + '"]').boundingBox();
-    points.set(k, { id: k === 'sprint' ? 1 : 2, x: x + width / 2, y: y + height / 2 });
+    points.set(k, controls[k]);
     await events.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [...points.values()] });
   } else {
     // CDP takes the point being lifted on touchEnd.
     await events.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [points.get(k)] });
     points.delete(k);
   }
-  const down = await p
-    .locator('[data-control].down')
-    .evaluateAll((els) => els.map((el) => el.dataset.control).sort());
-  if (
-    (await p.locator('.route-bar').getAttribute('aria-valuenow')) !==
-    (await p.locator('.route-bar').getAttribute('aria-valuemax'))
-  )
-    assert.deepEqual(down, [...points.keys()].sort());
+  const { down, finished } = await p.evaluate(() => {
+    const road = document.querySelector('.route-bar');
+    return {
+      down: [...document.querySelectorAll('[data-control].down')].map((el) => el.dataset.control).sort(),
+      finished: road.getAttribute('aria-valuenow') === road.getAttribute('aria-valuemax'),
+    };
+  });
+  if (!finished) assert.deepEqual(down, [...points.keys()].sort());
 }
 async function button(k) {
   await finger(k, true);
@@ -65,6 +65,17 @@ async function ride(idx, trial = false) {
     shot = false;
   await p.waitForTimeout(345);
   await snap(label + '-start');
+  // The viewport stays fixed during each race. Measure once per starting
+  // grid so layout round trips cannot delay jumps on slower runners.
+  controls = await p.locator('[data-control]').evaluateAll((els) =>
+    Object.fromEntries(
+      els.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const key = el.dataset.control;
+        return [key, { id: key === 'sprint' ? 1 : 2, x: x + width / 2, y: y + height / 2 }];
+      }),
+    ),
+  );
   await finger('sprint', true);
   assert.match(await p.locator('[data-control="sprint"]').getAttribute('class'), /down/);
   const cadence = p.evaluate(

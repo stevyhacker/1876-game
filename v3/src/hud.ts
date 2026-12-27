@@ -2,8 +2,8 @@ import { clamp } from '../../src/math.ts';
 import { touchPress } from '../../shared/touch-press.ts';
 import { icon, tool } from '../../src/art/icons.ts';
 import { shoeIcon } from './cover.ts';
-import { clearsLane, formatTime } from './courses.ts';
-import { jumpWindow } from './race.ts';
+import { formatTime } from './courses.ts';
+import { jumpCue } from './race.ts';
 import type { Race, Cue } from './race.ts';
 
 export type Control = 'left' | 'right' | 'sprint' | 'jump';
@@ -42,7 +42,7 @@ export class Hud {
   until = 0;
   nextRepeat = 0;
   held = new Map<number | string, Control>();
-  swipe = new Map<number, { x: number; y: number; at: number; done: boolean }>();
+  swipe = new Map<number, { x: number; y: number; at: number; action?: 'jump' | 'steer' }>();
   lastMessage = '';
   constructor(root: HTMLElement, game: Race) {
     this.root = root;
@@ -72,6 +72,7 @@ export class Hud {
       </div>
       ${controls()}`;
     touchPress(root.querySelector<HTMLButtonElement>('[data-action="pause"]')!, 'secondary');
+    touchPress(root.querySelector<HTMLButtonElement>('[data-action="sound"]')!, 'secondary');
     for (const el of root.querySelectorAll<HTMLElement>('[data-ui]')) this.node[el.dataset.ui!] = el;
     for (const el of root.querySelectorAll<HTMLButtonElement>('[data-control]'))
       this.buttons[el.dataset.control!] = el;
@@ -116,27 +117,30 @@ export class Hud {
     e.preventDefault();
     target.setPointerCapture(e.pointerId);
     if (button) this.press(e.pointerId, button.dataset.control as Control);
-    else this.swipe.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, done: false });
+    else this.swipe.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp });
   }
   move(e: PointerEvent) {
     const swipe = this.swipe.get(e.pointerId);
-    if (!swipe) return;
+    if (!swipe || swipe.action === 'jump') return;
     const dx = e.clientX - swipe.x,
       dy = e.clientY - swipe.y;
-    if (Math.abs(dx) > Math.max(24, Math.min(68, this.root.clientWidth * 0.086))) {
-      this.race.steer(dx);
-      swipe.done = true;
-      swipe.x = e.clientX;
-    } else if (!swipe.done && dy < -32) {
+    // A fast diagonal flick can cross both thresholds in one frame.
+    // Commit to its dominant direction and never steer on the tail of a jump.
+    if (!swipe.action && -dy > Math.max(32, Math.abs(dx))) {
       this.race.jump();
-      swipe.done = true;
+      swipe.action = 'jump';
+    } else if (Math.abs(dx) > Math.max(24, Math.min(68, this.root.clientWidth * 0.086))) {
+      this.race.steer(dx);
+      swipe.action = 'steer';
+      swipe.x = e.clientX;
     }
   }
   up(e: PointerEvent) {
     const swipe = this.swipe.get(e.pointerId);
+    if (swipe && !swipe.action) this.move(e);
     if (
       swipe &&
-      !swipe.done &&
+      !swipe.action &&
       e.timeStamp - swipe.at < 360 &&
       Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) < 26
     )
@@ -202,17 +206,10 @@ export class Hud {
               : 'Snaga',
     );
     const jump = this.buttons.jump;
-    const gate = g.next;
-    let warn = false,
-      now = false;
-    if (gate && p.speed > 2 && !clearsLane(gate, p.x) && p.height < 0.1 && p.leapCooldown < 0.15) {
-      const ahead = (gate.at - p.d) / p.speed;
-      const [minTime, maxTime] = jumpWindow(p, gate);
-      warn = ahead < 1.57 && ahead >= minTime;
-      now = warn && ahead <= maxTime - 0.026;
-    }
+    const cue = jumpCue(p, g.next, g.track);
+    const now = cue === 'ready';
     jump.classList.toggle('ready', now);
-    jump.classList.toggle('soon', warn && !now);
+    jump.classList.toggle('soon', cue === 'soon');
     jump.classList.toggle('waiting', p.leapCooldown > 0.15);
     this.buttons.sprint.classList.toggle('waiting', p.spent);
     const big =
@@ -234,7 +231,7 @@ export class Hud {
     if (g.phase === 'countdown')
       caption = g.trial ? 'Obori rekord  ·  ' + formatTime(g.trial.time) : 'Uđi među prva tri';
     else if (g.phase === 'race') {
-      if (warn) caption = now ? 'Skoči!' : 'Pripremi skok';
+      if (cue) caption = now ? 'Skoči!' : 'Pripremi skok';
       else if (p.blocked) caption = 'Obiđi jahača';
       else if (t > 0.85 && t < 3.2 && !g.boost && g.index === 0) caption = 'Drži GALOP za ubrzanje';
       else if (t < this.until) caption = this.notice;
