@@ -103,25 +103,29 @@ export class Hud {
     this.route.style.setProperty('--progress', (run.progress * 100).toFixed(2) + '%');
     const e = run.target;
     const timing = e ? run.approach(e) : Infinity;
+    const first = !run.heroic && e && !run.seen.has(e.kind) && e.kind !== 'duel';
+    const cue = e && run.cue(e, timing);
     // Resuming a later chapter can introduce a tutorial on a shorter approach.
     if (!this.mission.hidden) {
-      const remaining = Math.min(2.52 - run.clock, timing - 0.61);
+      const remaining = Math.min(2.52 - run.clock, timing - (first ? 1.05 : 0.61));
       this.mission.style.opacity = clamp(remaining * 2.8).toString();
       this.mission.hidden = remaining <= 0;
     }
     const d = run.duel;
-    const canAct = !d && e && run.ready(e, timing);
-    let ready: Move | null = canAct ? symbols[e.kind] : null;
-    const first = !run.heroic && e && !run.seen.has(e.kind) && e.kind !== 'duel';
-    const hint = canAct && first && inPlay;
+    const canAct = cue === 'ready';
+    let ready: Move | null = canAct && e ? symbols[e.kind] : null;
+    const hint = first && cue && timing <= 1.04;
     this.clue.hidden = !hint;
-    if (hint) {
+    if (e && hint) {
       const move = symbols[e.kind];
-      if (this.lastTip !== move) {
-        this.lastTip = move;
-        this.clue.innerHTML = `${icon(move)}<span>${prompts[e.kind]}</span><kbd>${keyNames[move]}</kbd>`;
+      const tip = canAct ? prompts[e.kind] : 'Sačekaj zlatni znak';
+      if (this.lastTip !== tip) {
+        this.lastTip = tip;
+        this.clue.innerHTML = canAct
+          ? `${icon(move)}<span>${tip}</span><kbd>${keyNames[move]}</kbd>`
+          : `<span>${tip}</span>`;
+        this.clue.classList.toggle('ready', canAct);
       }
-      this.clue.classList.toggle('ready', !!canAct);
     }
     this.duel.hidden = !d || !inPlay;
     if (d && inPlay) {

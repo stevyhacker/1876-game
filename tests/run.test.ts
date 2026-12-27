@@ -118,6 +118,47 @@ test('a missed obstacle costs one heart and can never pin the runner at a wall',
   assert.equal(run.x, end);
 });
 
+test('every gold cue leaves enough time for a tap, even uphill and at full chain speed', () => {
+  for (const stage of chapters.keys())
+    for (const seed of [undefined, 49])
+      for (const chain of [0, 10]) {
+        const create = () => new Run(stage, undefined, new Set(['wall', 'guard', 'volley']), seed);
+        for (const [index, mark] of create().enemies.entries()) {
+          if (mark.kind === 'duel') continue;
+          let opportunities = 0;
+          // Isolate each encounter and sample its entire approach at simulation resolution.
+          for (let frames = 1; frames * STEP <= 0.55; frames++) {
+            const run = create();
+            const e = run.enemies[index];
+            run.enemies = [e];
+            run.chain = chain;
+            run.velocity = run.chapter.speed * (1 + chain * 0.006);
+            run.x = run.oldX = (run.approach(e) - frames * STEP) * run.chapter.speed;
+            run.y = run.oldY = ground(run.x, stage);
+            if (!run.ready(e, run.approach(e))) continue;
+            opportunities++;
+            const move = symbols[e.kind];
+            run.press(move);
+            run.release(move);
+            advanceTo(run, () => e.done, 1);
+            assert.ok(!e.missed, `${run.chapter.name} ${move} with ${frames} frames left`);
+          }
+          assert.ok(opportunities * STEP >= 0.28, 'retain a playable reaction window');
+        }
+      }
+});
+
+test('a cooling down dodge never asks for another tap', () => {
+  const run = new Run();
+  const volley = run.enemies.find((e) => e.kind === 'volley')!;
+  assert.equal(run.cue(volley, 0.9), 'wait');
+  assert.ok(run.ready(volley, 0.25));
+  run.perform('dash');
+  advanceTo(run, () => !run.dodge);
+  assert.ok(run.recovery > 0);
+  assert.equal(run.cue(volley, 0.25), '');
+});
+
 test('touch cues allow immediate taps and delayed reactions on a 30 Hz screen', () => {
   for (const stage of [0, 1, 2, 3])
     for (const heroic of [false, true])

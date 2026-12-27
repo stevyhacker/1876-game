@@ -209,10 +209,15 @@ try {
     await action('play');
     assert.ok((await page.locator('#location').textContent()).includes(title));
     assert.ok(await page.locator('#mission').isVisible());
+    await page.locator('#prompt:not(.ready):visible').waitFor({ timeout: 8000 });
+    assert.match(await page.locator('#prompt').innerText(), /Sačekaj zlatni znak/i);
+    assert.ok(await page.locator('#mission').isHidden());
+    assert.equal(await page.locator('.move.primed').count(), 0);
     await page.locator('.move.primed').waitFor({ timeout: 8000 });
-    assert.ok(await page.locator('#prompt').isVisible());
+    assert.ok(await page.locator('#prompt.ready').isVisible());
     assert.ok(await page.locator('#mission').isHidden());
     await page.locator('.move.primed').tap();
+    await page.locator('#prompt').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.getElementById('score').textContent !== '0');
     assert.equal(await page.locator('.hearts .empty').count(), 0);
     await action('pause');
@@ -258,6 +263,26 @@ try {
   await action('menu');
   assert.deepEqual(errors, []);
   console.log(name, 'Unavailable audio, denied storage, reduced frame rate and visibility events OK');
+  if (engine === chromium) {
+    // A tap lands before 800 ms. A held jump should still be airborne, even if
+    // another input mapped to the same action has already been released.
+    const p = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } });
+    await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await p.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
+    await p.goto(url);
+    await p.locator('[data-action="play"]:visible').first().evaluate((button) => button.click());
+    await p.clock.runFor(160);
+    await p.keyboard.down('w');
+    await p.keyboard.press('ArrowUp');
+    await p.touchscreen.tap(60, 410);
+    await p.clock.runFor(800);
+    assert.ok(await p.locator('.jump.pressed').isVisible());
+    await p.keyboard.up('w');
+    await p.clock.runFor(180);
+    assert.ok(await p.locator('.jump.pressed').isHidden());
+    await p.close();
+    console.log(name, 'Mixed touch and keyboard jump holds OK');
+  }
 } catch (err) {
   console.error(name, err, errors);
   await shot('failure').catch(() => {});

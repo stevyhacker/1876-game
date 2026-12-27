@@ -36,7 +36,8 @@ const sound = el<HTMLButtonElement>('.tools [data-action="sound"]');
 const full = el<HTMLButtonElement>('.tools [data-action="fullscreen"]');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const seen = new Set<Hazard>();
-const activeTouches = new Map<number, Move>();
+// Numeric pointer IDs and keyboard codes can hold the same move simultaneously.
+const heldInputs = new Map<number | string, Move>();
 const stepper = new Stepper();
 
 let run: Run | null = null;
@@ -79,7 +80,14 @@ function resize() {
 
 function stopInput() {
   run?.releaseAll();
-  activeTouches.clear();
+  heldInputs.clear();
+}
+
+function liftInput(id: number | string) {
+  const move = heldInputs.get(id);
+  if (!move) return;
+  heldInputs.delete(id);
+  if (![...heldInputs.values()].includes(move)) run?.release(move);
 }
 function closeSheet() {
   if (panel.open) panel.close();
@@ -258,8 +266,10 @@ app.addEventListener('click', (e) => {
   if (!button || button.disabled) return;
   if (button.dataset.action) activate(button.dataset.action);
   if (button.dataset.move && e.detail === 0 && !screen) {
-    run?.press(button.dataset.move as Move);
-    run?.release(button.dataset.move as Move);
+    const move = button.dataset.move as Move;
+    heldInputs.set('click', move);
+    run?.press(move);
+    liftInput('click');
   }
 });
 panel.addEventListener('cancel', (e) => {
@@ -281,15 +291,12 @@ game.addEventListener('pointerdown', (e) => {
   music.unlock();
   const pad = target.closest<HTMLElement>('[data-move]');
   const move = (pad?.dataset.move ?? (e.clientX < app.clientWidth * 0.5 ? 'jump' : 'attack')) as Move;
-  activeTouches.set(e.pointerId, move);
+  heldInputs.set(e.pointerId, move);
   game.setPointerCapture(e.pointerId);
   run.press(move);
 });
 function liftFinger(e: PointerEvent) {
-  const move = activeTouches.get(e.pointerId);
-  if (!move) return;
-  activeTouches.delete(e.pointerId);
-  if (![...activeTouches.values()].includes(move)) run?.release(move);
+  liftInput(e.pointerId);
 }
 game.addEventListener('lostpointercapture', liftFinger);
 game.addEventListener('pointerup', liftFinger);
@@ -323,11 +330,10 @@ window.addEventListener('keydown', (e) => {
   if (!move) return;
   e.preventDefault();
   music.unlock();
+  heldInputs.set(e.code, move);
   run.press(move);
 });
-window.addEventListener('keyup', (e) => {
-  if (actionKeys[e.code]) run?.release(actionKeys[e.code]);
-});
+window.addEventListener('keyup', (e) => liftInput(e.code));
 function visibility() {
   const away = document.hidden || !document.hasFocus();
   music.suspended = away;

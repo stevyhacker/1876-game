@@ -467,13 +467,14 @@ export class World {
         (target.kind === 'wall' && !run.grounded) ||
         (target.kind === 'volley' && run.dodge > 0) ||
         (target.kind === 'guard' && run.strike > 0);
-      if (approach < 1.45 && !(taken && approach < 0.56)) {
+      const signal = run.cue(target, approach);
+      if (signal && approach < 1.45 && !(taken && approach < 0.56)) {
         const dx = target.kind === 'guard' ? opponentX(target, x) : target.x;
         const cx = Math.min(offset + w - 34, dx);
         const a = target.kind === 'wall' ? (target.seal ? 'high' : 'low') : 'above';
         const cy = -ground(cx, this.stage) - (a === 'high' ? 205 : a === 'low' ? 105 : 170);
         const level = clamp(1 - approach / 0.93);
-        const ready = run.ready(target, approach);
+        const ready = signal === 'ready';
         c.globalAlpha = clamp((1.45 - approach) * 3.2) * (ready ? 1 : 0.86);
         cue(c, cx, cy - 4 * Math.sin(t * 5), symbols[target.kind], level, (portrait ? 22 : 17) + level * 3, ready);
         c.globalAlpha = 1;

@@ -19,6 +19,13 @@ const METRE = 72;
 const GRAVITY = METRE * 9.81;
 const LIFT = METRE * 4.3;
 const TOUCH = 46;
+// Seconds before contact at cruising speed. End the gold cue in time for
+// the move to take effect, including uphill jumps and a full chain bonus.
+const cueTimes = {
+  wall: { open: 0.5, close: 0.12 },
+  guard: { open: 0.46, close: 0.06 },
+  volley: { open: 0.435, close: 0.033 },
+};
 export type Encounter = Mark & {
   done: boolean;
   fired: boolean;
@@ -200,10 +207,17 @@ export class Run {
     return (e.x - this.x - edge) / this.chapter.speed;
   }
 
-  // Both the cue over the obstacle and the touch control light together.
+  // The obstacle, tutorial and controls all use the same timing and move locks.
+  cue(e: Encounter, timing: number) {
+    if (e.kind === 'duel' || e.done || this.state !== 'playing' || this.duel) return '';
+    const { open, close } = cueTimes[e.kind];
+    if (timing < close) return '';
+    if (timing > open - (this.heroic ? 0.075 : 0)) return 'wait';
+    return this.canPerform(symbols[e.kind]) ? 'ready' : '';
+  }
+
   ready(e: Encounter, timing: number) {
-    const window = (e.kind === 'wall' ? 0.5 : e.kind === 'guard' ? 0.46 : 0.435) - (this.heroic ? 0.075 : 0);
-    return e.kind !== 'duel' && timing <= window && timing > -0.02;
+    return this.cue(e, timing) === 'ready';
   }
 
   press(action: Move) {
@@ -240,14 +254,16 @@ export class Run {
     this.emit(action, this.x, this.y, this.slashSide);
   }
 
+  private canPerform(action: Move) {
+    if (this.recoil > 0.18) return false;
+    if (action === 'jump') return (this.grounded || this.#leftGround < 0.082) && this.dodge < 0.18;
+    if (action === 'dash') return this.recovery <= 0 && this.dodge <= 0 && this.grounded && this.strike < 0.18;
+    return this.strike <= 0 && this.dodge < 0.16;
+  }
+
   processInput(dt: number) {
-    if (this.recoil <= 0.18) {
-      if (this.#buffer.jump && (this.grounded || this.#leftGround < 0.082) && this.dodge < 0.18)
-        this.perform('jump');
-      if (this.#buffer.dash && this.recovery <= 0 && this.dodge <= 0 && this.grounded && this.strike < 0.18)
-        this.perform('dash');
-      if (this.#buffer.attack && this.strike <= 0 && this.dodge < 0.16) this.perform('attack');
-    }
+    for (const a of ['jump', 'dash', 'attack'] as const)
+      if (this.#buffer[a] && this.canPerform(a)) this.perform(a);
     for (const a of ['attack', 'jump', 'dash'] as const) this.#buffer[a] = Math.max(0, this.#buffer[a] - dt);
   }
 
