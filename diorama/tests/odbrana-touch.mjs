@@ -8,7 +8,11 @@ const safari = process.argv.includes('--webkit');
 const three = process.argv.includes('--3d');
 const browser = safari
   ? await webkit.launch()
-  : await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  : await chromium.launch(
+      process.platform === 'win32'
+        ? { channel: 'chrome', args: ['--enable-gpu'] }
+        : { args: ['--enable-unsafe-swiftshader'] },
+    );
 const sizes = [
   [320, 540],
   [360, 640],
@@ -154,7 +158,7 @@ async function layout(p) {
   }
   await resize(p, sizes[2]);
 }
-async function play(sku, locale) {
+async function open(sku, locale, setup) {
   const p = await browser.newPage({
     viewport: { width: 400, height: 780 },
     locale,
@@ -170,10 +174,47 @@ async function play(sku, locale) {
         return k.startsWith('webgl') ? null : get.call(this, k, ...args);
       };
     });
-  const tap = (id) => at(p, id).tap();
+  if (setup) await p.addInitScript(setup);
   await p.goto(pathToFileURL(`diorama/dist/${sku}/index.html`).href);
   if (!three) await p.locator('#classic').tap();
   else if (await p.locator('#enable-3d').isVisible()) await p.locator('#enable-3d').tap();
+  return p;
+}
+async function unavailableStorage() {
+  const p = await open('odbrana', 'en-US', () => {
+    for (const key of ['localStorage', 'sessionStorage'])
+      Object.defineProperty(window, key, {
+        get() {
+          throw new DOMException('Storage denied', 'SecurityError');
+        },
+      });
+  });
+  for (const id of ['campaign', 'launch:story', 'pad:0', 'build:0', 'send']) await at(p, id).tap();
+  assert.match(await p.locator('#p-notice').textContent(), /only while this game is open/);
+  // Buttons worked even when a startup exception prevented the first animation frame.
+  await p.waitForFunction(() => /0:0[1-9]/.test(document.querySelector('.o-counter').textContent));
+  for (const id of ['pause', 'home', 'resume:story']) await at(p, id).tap();
+  assert.match(await p.locator('#o-wave').innerText(), /^1/);
+  await at(p, 'pad:0').tap();
+  await p.locator('.o-fort').first().waitFor();
+  await p.close();
+}
+async function invalidSave() {
+  const p = await open('odbrana', 'en-US', () => {
+    const save = { version: 1, config: { mode: 'story', id: 0 }, at: -1, moves: [] };
+    localStorage.setItem('pc1876.3d.odbrana.full.odbrana.pc.1.story', JSON.stringify({ when: 1, save }));
+  });
+  await at(p, 'resume:story').tap();
+  assert.match(await p.locator('#p-notice').textContent(), /could not be restored/);
+  assert.equal(await p.locator('.o-play .primary').getAttribute('data-pc'), 'campaign');
+  await at(p, 'campaign').tap();
+  await at(p, 'launch:story').tap();
+  await p.locator('.o-stage').waitFor();
+  await p.close();
+}
+async function play(sku, locale) {
+  const p = await open(sku, locale);
+  const tap = (id) => at(p, id).tap();
   await tap('campaign');
   await tap('launch:story');
   await p.locator('.o-theatre.touch').waitFor();
@@ -296,6 +337,9 @@ async function play(sku, locale) {
   );
 }
 try {
+  await unavailableStorage();
+  await invalidSave();
+  console.log('Storage denied, in-memory resume and damaged save recovery passed');
   await play('odbrana', 'en-US');
   await play('odbrana-demo', 'sr-Latn-ME');
   assert.deepEqual(errors, []);

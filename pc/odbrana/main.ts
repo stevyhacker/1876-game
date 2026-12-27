@@ -156,6 +156,8 @@ function launch(mode: Mode, old?: Tape | Position, special?: Stage) {
   } catch {
     if (old) mark(mode, null);
     closeDesk();
+    // Rebuild Resume now that its unreadable slot has been retired.
+    if (old && view === 'home') show('home');
     return notify(t('Snimak se ne može otvoriti.', 'That save could not be restored.'));
   }
   if (!special) {
@@ -370,6 +372,20 @@ function suspend() {
   battle?.save();
   if (view === 'editor') maker?.save();
 }
+// The return address is optional. Embedded browsers can deny access to
+// sessionStorage itself, even when the game can keep a save in memory.
+function takeReturnAddress() {
+  try {
+    const target = sessionStorage.getItem(resumeKey);
+    sessionStorage.removeItem(resumeKey);
+    return target;
+  } catch {
+    return null;
+  }
+}
+window.addEventListener('mountain-storage-error', () => {
+  notify(t('Napredak važi dok je igra otvorena.', 'Progress lasts only while this game is open.'));
+});
 setup(music, {
   suspend,
   command,
@@ -382,7 +398,11 @@ setup(music, {
         : view === 'campaign'
           ? String(chosen)
           : 'menu';
-    sessionStorage.setItem(resumeKey, target);
+    try {
+      sessionStorage.setItem(resumeKey, target);
+    } catch {
+      // Language can still persist when only session storage is unavailable.
+    }
     switchLanguage('menu');
   },
 });
@@ -450,8 +470,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 show('home');
-const restore = sessionStorage.getItem(resumeKey);
-sessionStorage.removeItem(resumeKey);
+const restore = takeReturnAddress();
 if (restore && modes.includes(restore as Mode)) {
   resume(restore as Mode);
   pause();
