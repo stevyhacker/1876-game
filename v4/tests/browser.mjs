@@ -35,6 +35,47 @@ await trial('v4', async ({ p, el, btn, tap, advance, check, resize, load, shot, 
   await advance(5000);
   assert.equal(await status(), 'Grahovo · 0:00');
   assert.equal(await stock(), 7);
+  // Missing a top button must not issue the first order on the road below.
+  const top = await btn('speed').boundingBox();
+  await p.touchscreen.tap(top.x + top.width + 6, top.y + top.height / 2);
+  await advance(1200);
+  assert.equal(await stock(), 7);
+  assert.equal(await status(), 'Grahovo · 0:00');
+  await btn('send-0').click();
+  await p.keyboard.press('Space');
+  await advance();
+  assert.match(await el('.order').innerText(), /Poklič se puni/);
+  assert.equal(await stock(), 4, 'Space must not repeat the clicked order');
+  await tap('pause');
+  await tap('restart');
+  await tap('again');
+  if (engine === 'chromium') {
+    const input = await p.context().newCDPSession(p);
+    const finger = async (k, id) => {
+      const r = await btn('card-' + k).boundingBox();
+      return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    };
+    const touch = (type, ...touchPoints) => input.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const road = { id: 1, x: 80, y: 400 };
+    const other = await finger('horse', 2);
+    await touch('touchStart', await finger('guard', 1));
+    await touch('touchMove', road);
+    await touch('touchStart', road, other);
+    await touch('touchEnd', other);
+    await advance();
+    assert.ok(await visible('#game.dragging .lane-0.hot'), 'The second finger cannot cancel the drag');
+    await p.keyboard.press('3');
+    await p.keyboard.press('ArrowRight');
+    assert.equal(await stock(), 7);
+    await touch('touchEnd', road);
+    await advance();
+    assert.equal(await stock(), 3, 'Only the guard shown under the finger should deploy');
+    assert.equal(await btn('card-guard').getAttribute('aria-pressed'), 'true');
+    await input.detach();
+    await tap('pause');
+    await tap('restart');
+    await tap('again');
+  }
   const drag = async (k, x, y) => {
     const r = await btn('card-' + k).boundingBox();
     await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);

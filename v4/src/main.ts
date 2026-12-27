@@ -11,7 +11,6 @@ import {
   roads,
   units,
   valleys,
-  journal,
   unlocked,
   plan,
   roman,
@@ -19,6 +18,7 @@ import {
   type UnitCard,
   type Mode,
 } from './valleys.ts';
+import { restoreBattle, restoreJournal } from './saves.ts';
 import {
   dispatch,
   canSend,
@@ -42,11 +42,8 @@ import { draw } from './paint.ts';
 import { card, printUnit } from './cards.ts';
 
 const key = 'vojvoda-1876:fronts';
-const book = read(key, journal());
-let saved = read<Battle | null>(key + ':battle', null);
-if (saved && (saved.end || !valleys[saved.level] || !Array.isArray(saved.units) || saved.posts?.length !== 2))
-  saved = null;
-if (saved) for (const p of saved.posts) p.support ??= 0;
+const book = restoreJournal(read(key, null));
+let saved = restoreBattle(read(key + ':battle', null));
 let warned = false;
 const field =
   '<canvas class="world" aria-hidden="true"></canvas><div class="field"></div><div class="held" aria-hidden="true"></div>' +
@@ -336,15 +333,36 @@ function resetInput() {
   hot = null;
   ui.game.classList.remove('dragging');
 }
+function roadAt(e: MouseEvent) {
+  // Taps between HUD buttons must not spend supplies. Use the same bounds
+  // for hover, taps and card drops, including after a rotation.
+  if (e.clientY <= board.top || e.clientY >= board.end) return null;
+  return pick(board, e.clientX, e.clientY);
+}
+// Native Space activates the last clicked button in Chromium. Keep focus
+// for keyboard navigation, but return Space to Rally after a pointer order.
+ui.game.addEventListener(
+  'click',
+  (e) => {
+    const button = (e.target as Element).closest('button');
+    if (e.detail && button && button === document.activeElement) button.blur();
+  },
+  true,
+);
 area.addEventListener('pointermove', (e) => {
-  if (!drag && e.pointerType === 'mouse') hot = pick(board, e.clientX, e.clientY);
+  if (!drag && e.pointerType === 'mouse') hot = roadAt(e);
 });
 area.addEventListener('pointerleave', () => {
   if (!drag) hot = null;
 });
 area.addEventListener('click', (e) => {
-  if (!drag && !ui.dialog.open && ui.running) send(pick(board, e.clientX, e.clientY));
+  if (drag || ui.dialog.open || !ui.running) return;
+  const lane = roadAt(e);
+  if (lane !== null) send(lane);
 });
+function cancelCard(e: PointerEvent) {
+  if (drag?.id === e.pointerId) resetInput();
+}
 for (const [i, card] of cards.entries()) {
   card.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0 || drag) return;
@@ -361,7 +379,7 @@ for (const [i, card] of cards.entries()) {
       held.innerHTML = printUnit(drag.kind);
     }
     if (drag.active) {
-      hot = e.clientY < board.end && e.clientY > board.top ? pick(board, e.clientX, e.clientY) : null;
+      hot = roadAt(e);
       held.style.transform =
         'translate3d(' +
         Math.max(1, Math.min(ui.w - 56, e.clientX - 28)) +
@@ -375,15 +393,16 @@ for (const [i, card] of cards.entries()) {
     if (!drag || drag.id !== e.pointerId) return;
     if (drag.active) {
       skipClick = true;
-      if (e.clientY < board.end && e.clientY > board.top) send(pick(board, e.clientX, e.clientY));
+      const lane = roadAt(e);
+      if (lane !== null) send(lane);
       window.setTimeout(() => {
         skipClick = false;
       }, 350);
     }
     resetInput();
   });
-  card.addEventListener('pointercancel', resetInput);
-  card.addEventListener('lostpointercapture', resetInput);
+  card.addEventListener('pointercancel', cancelCard);
+  card.addEventListener('lostpointercapture', cancelCard);
   card.addEventListener(
     'click',
     (e) => {
@@ -398,12 +417,14 @@ for (const [i, card] of cards.entries()) {
 ui.key = (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
-  if (['1', '2', '3', '4'].includes(k)) select(kinds[Number(k) - 1]);
-  else if (['q', 'arrowleft', 'arrowup', 'a'].includes(k)) send(0);
-  else if (['w', 'arrowright', 'arrowdown', 'd'].includes(k)) send(1);
-  else if (k === ' ') shout();
+  if (k === ' ') shout();
   else if (k === 'p') ui.pause();
   else if (k === 'f') ui.action('speed');
+  // A drag owns its card and can issue only one order, on release.
+  else if (drag?.active) return;
+  else if (['1', '2', '3', '4'].includes(k)) select(kinds[Number(k) - 1]);
+  else if (['q', 'arrowleft', 'arrowup', 'a'].includes(k)) send(0);
+  else if (['w', 'arrowright', 'arrowdown', 'd'].includes(k)) send(1);
   else return;
   e.preventDefault();
 };

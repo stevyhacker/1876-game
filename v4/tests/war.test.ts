@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { journal, unlocked, valleys, roads, units, type Lane, type UnitCard } from '../src/valleys.ts';
+import { restoreBattle, restoreJournal } from '../src/saves.ts';
 import {
   battle,
   canSend,
@@ -208,13 +209,30 @@ test('roundtrip saves carry pending reinforcements and Vuk mid-crossing exactly'
   pass(a, 5);
   dispatch(a, 'vuk', 0);
   pass(a, 0.25);
-  const copy: Battle = JSON.parse(JSON.stringify(a));
+  const copy = restoreBattle(JSON.parse(JSON.stringify(a)));
+  assert.ok(copy);
   for (const s of [a, copy]) {
     pass(s, 10);
     dispatch(s, 'horse', 0);
     pass(s, 10);
   }
   assert.deepEqual(copy, a);
+});
+test('A damaged quick save cannot block valid campaign progress or older battles', () => {
+  const b = battle();
+  dispatch(b, 'guard', 1);
+  assert.equal(restoreBattle({ level: 0, units: [], posts: [{}, {}] }), null);
+  assert.equal(restoreBattle({ ...b, posts: [null, null] }), null);
+  assert.equal(restoreBattle({ ...b, orders: [[1, 2, 'band']] }), null);
+  assert.equal(restoreBattle({ ...b, units: [{ ...b.units[0], role: 'missing' }] }), null);
+  const legacy = b.posts.map(({ meter, owner, cart, tower }) => ({ meter, owner, cart, tower }));
+  assert.deepEqual(restoreBattle({ ...b, posts: legacy }), b);
+  assert.deepEqual(restoreBattle({ ...b, fx: null })?.fx, []);
+  const book = restoreJournal({ stars: [3, 2, null], times: [20, 31, -1], record: 87 });
+  assert.equal(unlocked(book), 2);
+  assert.deepEqual(book.stars, [3, 2, 0, 0, 0, 0]);
+  assert.deepEqual(book.times, [20, 31, 0, 0, 0, 0]);
+  assert.equal(book.record, 87);
 });
 test('replays preserve the fastest time and all earned stars, independent of free play', () => {
   const j = journal(),
