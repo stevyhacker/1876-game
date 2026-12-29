@@ -7,3 +7,5 @@ The mesh and baked vertex colours are the close-up version of the Bay Horse
 prepared for Banners of the Balkans. The source mesh was welded, simplified
 and packed with its sampled coat. Galop adds its own racing colours, rig,
 tack, riders, gallop and jumping motion.
+
+The medium-distance mesh of the same CC0 horse supplies the other mounts.

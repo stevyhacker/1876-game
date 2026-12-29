@@ -11,6 +11,7 @@ import {
   type Object3D,
 } from 'three';
 import { clamp, mix, smooth, TAU, type V } from '../../katun3d/src/geometry.ts';
+import { poseSpeed, reaction } from './impact.ts';
 import { hoof, joint } from '../../katun3d/src/stride.ts';
 import { hoofPhases, type Rider } from '../../v3/src/race.ts';
 
@@ -47,16 +48,50 @@ function weights(x: number, y: number, z: number, plume: boolean): [number, numb
   return [i + 1, i, fade(y, 0.755, fore ? 1.015 : 1.042), rigid];
 }
 
+// Taper locks along the crest and switch, following the same binding as the
+// underlying skin. Both are part of the horse draw, even during a replay.
+function locks() {
+  const strands: V[][] = [];
+  for (const side of [-1, 1])
+    for (let i = 0; i < 19; i++) {
+      const u = i / 18,
+        z = 0.58 + u * 0.62,
+        y = 1.86 + 0.64 * u - 0.309 * u * u;
+      const drop = (side > 0 ? 0.172 : 0.128) + 0.031 * Math.cos(i * 2.5),
+        back = 0.13 + 0.027 * Math.cos(i * 4.1);
+      strands.push([
+        [0, y - 0.012, z],
+        [side * 0.028, y + 0.024, z - 0.037],
+        [side * 0.071, y - 0.042, z - back * 0.62],
+        [side * 0.101, y - drop, z - back],
+      ]);
+    }
+  for (let i = 0; i < 16; i++) {
+    const angle = i * 2.4,
+      x = Math.cos(angle) * 0.093,
+      z = Math.sin(angle) * 0.102;
+    strands.push([
+      [x * 0.7, 0.924, -1.022 + z * 0.6],
+      [x, 0.711, -1.025 + z],
+      [x, 0.422, -1.069 + z * 0.94],
+      [x * 1.25, 0.206 + 0.09 * Math.sin(i * 3.7), -1.139 + z * 0.58],
+    ]);
+  }
+  return strands;
+}
+const strands = locks();
+
 // Packed Bay Horse from Banners of the Balkans. Stored RGB is sRGB, not
 // linear light. Keep the darker muzzle, eyes and socks as the coat changes.
-export function racingSkin(data: Uint8Array, coat: number) {
+export function racingSkin(data: Uint8Array, coat: number, groom = false) {
   const src = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const n = src.getUint16(0, true);
-  const positions = new Float32Array(n * 3),
-    normals = new Float32Array(n * 3),
-    colors = new Float32Array(n * 3);
-  const indices = new Uint8Array(n * 4),
-    influence = new Float32Array(n * 4);
+  const total = n + (groom ? strands.length * 12 : 0);
+  const positions = new Float32Array(total * 3),
+    normals = new Float32Array(total * 3),
+    colors = new Float32Array(total * 3);
+  const indices = new Uint8Array(total * 4),
+    influence = new Float32Array(total * 4);
   const fur = new Color(coats[coat]),
     hair = new Color(manes[coat]),
     color = new Color();
@@ -89,7 +124,43 @@ export function racingSkin(data: Uint8Array, coat: number) {
       .multiplyScalar((mane ? 0.38 : 0.15) + 0.86 * light ** 1.67);
     if (!plume && y < 0.41 && (coat + (x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)) % 3 === 0)
       color.lerp(sock, fade(y, 0.088, 0.148) * (1 - fade(y, 0.29, 0.4)) * 0.85);
+    if ((coat === 0 || coat === 3) && y > 1.83 && z > 1.4 && Math.abs(x) < 0.046)
+      color.lerp(sock, 0.83 * fade(y, 1.85, 2.04) * fade(0.046 - Math.abs(x), 0.002, 0.024));
     color.toArray(colors, 3 * i);
+  }
+  const baseIndex = new Uint16Array(data.buffer, data.byteOffset + 2 + n * 12);
+  const faces = groom ? new Uint16Array(baseIndex.length + strands.length * 54) : baseIndex;
+  if (groom) {
+    faces.set(baseIndex);
+    let v = n,
+      element = baseIndex.length;
+    for (const [i, path] of strands.entries()) {
+      const plume = path[0][2] < 0;
+      for (const [k, [x, y, z]] of path.entries()) {
+        const [a, b, t, h] = weights(x, y, z, plume);
+        for (let j = 0; j < 3; j++) {
+          const angle = (j * TAU) / 3 + i * 0.43,
+            dx = Math.cos(angle),
+            dz = Math.sin(angle);
+          const radius = k === 3 ? 0.001 : k === 0 ? 0.012 : 0.02;
+          const normY = plume ? 0 : -0.43 * dz;
+          positions.set([x + dx * radius, y + normY * radius, z + dz * radius], 3 * v);
+          normals.set([dx, normY, dz], 3 * v);
+          indices.set([a, b, back, 0], 4 * v);
+          influence.set([(1 - t) * (1 - h), t * (1 - h), h, 0], 4 * v);
+          color
+            .copy(hair)
+            .multiplyScalar((0.74 + 0.34 * Math.cos(i * 4.1)) * (j === 0 ? 1.21 : 0.8))
+            .toArray(colors, 3 * v);
+          if (k) {
+            const w = j === 2 ? v - 2 : v + 1;
+            faces.set([v - 3, w - 3, v, w - 3, w, v], element);
+            element += 6;
+          }
+          v++;
+        }
+      }
+    }
   }
   const geom = new BufferGeometry();
   geom.setAttribute('position', new BufferAttribute(positions, 3));
@@ -97,7 +168,7 @@ export function racingSkin(data: Uint8Array, coat: number) {
   geom.setAttribute('color', new BufferAttribute(colors, 3));
   geom.setAttribute('skinIndex', new BufferAttribute(indices, 4));
   geom.setAttribute('skinWeight', new BufferAttribute(influence, 4));
-  geom.setIndex(new BufferAttribute(new Uint16Array(data.buffer, data.byteOffset + 2 + n * 12), 1));
+  geom.setIndex(new BufferAttribute(faces, 1));
   return geom;
 }
 
@@ -160,9 +231,9 @@ function stride(i: number, matrices: Matrix4[]) {
     cannon = length(knee, ankle);
   const rest = Math.atan2(hip[2] - elbow[2], hip[1] - elbow[1]);
   const first = leg(i);
-  return (r: Rider, pace: number, air: number) => {
-    const span = 3.9 + 0.18 * r.speed;
-    const duty = mix(0.249, 0.155, fade(r.speed, 5, 20));
+  return (r: Rider, pace: number, air: number, speed: number, hit: ReturnType<typeof reaction>) => {
+    const span = 3.9 + 0.18 * speed;
+    const duty = mix(0.249, 0.155, fade(speed, 5, 20));
     const step = hoof(r.stride - hoofPhases[i], duty, span);
     const limit = duty * span * 0.5;
     const reach =
@@ -174,7 +245,10 @@ function stride(i: number, matrices: Matrix4[]) {
     const arc = step.swing * Math.PI;
     const fold = pace * Math.sin(arc) * (1.23 - 1.77 * step.swing);
     const pitch = mix(fold, front ? mix(1.38, -0.23, landing) : mix(0.96, 0.27, landing), air);
-    const lift = step.lift * pace * (front ? 0.448 : 0.289);
+    // Only gather feet already in the air. Never pull a planted foot
+    // through the dirt while the shoulders check and the hindquarters catch up.
+    const gather = front ? 0.156 * hit.check + 0.089 * hit.rebound : 0.118 * hit.rider;
+    const lift = step.lift * pace * ((front ? 0.448 : 0.289) + gather);
     const toe =
       sole[2] +
       mix((reach + side * 0.043) * pace, front ? mix(-0.314, 0.47, landing) : mix(-0.47, 0.16, landing), air);
@@ -226,8 +300,9 @@ export function thoroughbred(
   mat: Material,
   coat: number,
   data: Uint8Array,
+  groom = false,
 ) {
-  const skin = new SkinnedMesh(racingSkin(data, coat), mat);
+  const skin = new SkinnedMesh(racingSkin(data, coat, groom), mat);
   const bones = Array.from({ length: leg(4) }, () => new Bone());
   const skeleton = new Skeleton(bones);
   // Detached matrices are relative to the horse. The track's slope and
@@ -242,29 +317,52 @@ export function thoroughbred(
   const p = bones.map((b) => b.matrixWorld);
   const gait = hoofPhases.map((_, i) => stride(i, p));
   bridle.matrixAutoUpdate = false;
-  return (r: Rider, t: number, pace: number, air: number, lean: number) => {
+  return (r: Rider, t: number, pace: number, air: number, lean: number, hit = reaction(r)) => {
     const phase = r.stride * TAU;
     const breath = Math.sin(t * 1.81 + r.id * 1.73);
     const run = pace * (1 - air);
-    body.position.y = 1.205 + 0.007 * breath * (1 - pace) + run * 0.068 * Math.sin(phase - 0.14);
+    body.position.y =
+      1.205 +
+      0.007 * breath * (1 - pace) +
+      run * 0.068 * Math.sin(phase - 0.14) -
+      0.091 * hit.check +
+      0.028 * hit.rebound -
+      0.06 * hit.landing;
     body.rotation.set(
-      -0.079 * run * Math.sin(phase + 0.08) - 0.052 * r.vy * air,
+      -0.079 * run * Math.sin(phase + 0.08) -
+        0.052 * r.vy * air +
+        0.11 * hit.check -
+        0.075 * hit.rebound +
+        0.051 * hit.landing,
       0,
       0.023 * run * Math.sin(phase) - lean * 0.093,
     );
     body.updateMatrix();
     p[back].copy(body.matrix).multiply(shift.makeTranslation(0, -1.205, 0));
-    const extend = 0.034 * breath * (1 - pace) + (0.127 + 0.104 * Math.sin(phase - 2.02)) * run + 0.25 * air;
+    const extend =
+      0.034 * breath * (1 - pace) +
+      (0.127 + 0.104 * Math.sin(phase - 2.02)) * run +
+      0.25 * air +
+      0.145 * hit.check -
+      0.192 * hit.rebound +
+      0.071 * hit.landing;
     const look = 0.081 * Math.sin(t * 1.13 + r.id) * (1 - pace) - 0.096 * lean;
     pivot(p[crest], p[back], 1.42, 0.505, extend, look);
-    pivot(p[poll], p[crest], 1.99, 1.207, -0.59 * extend - 0.057 * pace + 0.031 * breath, look * 0.42);
+    pivot(
+      p[poll],
+      p[crest],
+      1.99,
+      1.207,
+      -0.59 * extend - 0.057 * pace + 0.031 * breath - 0.08 * hit.rider,
+      look * 0.42,
+    );
     const flick = 0.32 * Math.max(0, Math.sin(t * 1.39 + r.id)) ** 10 + 0.071 * Math.sin(3 * t + r.id);
     pivot(
       p[dock],
       p[back],
       1.46,
       -0.887,
-      pace * (0.71 + 0.079 * Math.cos(phase - 2)) + 0.05 * breath,
+      pace * (0.71 + 0.079 * Math.cos(phase - 2)) + 0.05 * breath + 0.165 * hit.rider,
       0,
       flick - 0.17 * lean,
     );
@@ -288,6 +386,7 @@ export function thoroughbred(
     );
     bridle.matrix.copy(body.matrix).invert().multiply(p[poll]);
     bridle.matrixWorldNeedsUpdate = true;
-    for (const step of gait) step(r, pace, air);
+    const speed = poseSpeed(r);
+    for (const step of gait) step(r, pace, air, speed, hit);
   };
 }

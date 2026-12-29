@@ -19,7 +19,6 @@ import {
   tint,
   seed,
   rgb,
-  mix,
   group,
   disposeTree,
   type V,
@@ -113,8 +112,10 @@ export function sky(parent: Object3D, index: number) {
       }
     }
   }
+  dome.renderOrder = 4;
   const m = stone.mesh(parent, new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }));
   prepare(m, false);
+  m.renderOrder = 3;
 }
 
 export const slope = (r: Route, d: number) => Math.atan((r.bend(d + 1) - r.bend(d - 1)) * 0.5);
@@ -158,36 +159,82 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
   house(homestead, l, 'home', 1, true);
   const chunks = new Map<number, Object3D>();
   const chunkSize = 32;
-  const crowd = [0x9c2928, 0x224362, 0x4a6652].map((coat, i) => {
-    const b = new Brush();
+  const crowd = [0x9c2928, 0x283951, 0x4b6858, 0x70405c, 0x4c2632, 0x355368].map((coat, i) => {
+    const b = new Brush(),
+      scarf = i % 2,
+      hair = i === 4 ? 0x665042 : 0x331e1b;
+    const skin = i % 3 === 1 ? 0xe8a677 : 0xc78359,
+      linen = i === 5 ? 0xaba8ad : 0xffe6c0;
+    if (scarf)
+      b.lathe(
+        [
+          [0.09, 0.308, 0.24],
+          [0.169, 0.309, 0.24],
+          [0.205, 0.3, 0.229],
+          [0.84, 0.148, 0.13],
+        ],
+        [coat, 0xd89836, linen],
+        8,
+        0.12,
+      );
     b.lathe(
       [
-        [0.21, 0.14, 0.13],
-        [0.81, 0.154, 0.141],
-        [1.19, 0.214, 0.142],
-        [1.24, 0.124, 0.087],
+        [0.654, 0.181, 0.147],
+        [0.752, 0.17, 0.136],
+        [0.832, 0.154, 0.13],
+        [1.12, 0.214, 0.148],
+        [1.173, 0.207, 0.128],
+        [1.222, 0.088, 0.079],
       ],
-      [0x223245, coat, coat],
+      [coat, 0xd59635, coat, coat, linen],
       7,
     );
-    b.oval(0, 1.41, 0, 0.154, 0.178, 0.153, 0xf5b183, 8, 6);
-    b.rod([0, 1.49, 0], [0, 1.58, 0], 0.178, 0.152, 0x251c27, 9, 0xd63126);
-    b.oval(0, 1.39, 0.148, 0.027, 0.034, 0.037, 0xd1825c);
-    b.oval(0, 1.34, 0.132, 0.061, 0.023, 0.021, i ? 0x46261e : 0xaa4533);
-    b.rod([0, 0.77, 0], [0, 0.84, 0], 0.169, 0.171, 0xc8823e);
-    for (const s of [-1, 1]) {
-      b.oval(s * 0.058, 1.43, 0.134, 0.021, 0.023, 0.018, 0x261a20, 6, 4);
-      b.rod([s * 0.076, 0, 0], [s * 0.076, 0.35, 0], 0.062, 0.072, 0x412721);
-      b.finish = Finish.fleece;
-      b.rod([s * 0.18, 1.14, 0], [s * 0.32, 1.12 + 0.16 * s, 0], 0.081, 0.056, 0xffe5bc);
-      b.rod(
-        [s * 0.32, 1.12 + 0.16 * s, 0],
-        [s * 0.24, 1.39 + 0.16 * s + i * 0.049, 0.13],
-        0.057,
-        0.044,
-        0xffe5bc,
+    b.lathe(
+      [
+        [1.19, 0.069, 0.062],
+        [1.247, 0.066, 0.077, 0, 0.034],
+        [1.33, 0.112, 0.12, 0, 0.015],
+        [1.443, 0.122, 0.116],
+        [1.485, 0.099, 0.119],
+      ],
+      [skin, scarf ? skin : hair, skin, skin],
+      7,
+    );
+    b.oval(0, 1.34, 0.135, 0.021, 0.036, 0.032, skin, 5, 3);
+    if (scarf) {
+      b.lathe(
+        [
+          [1.135, 0.163, 0.085, 0, -0.086],
+          [1.36, 0.135, 0.13, 0, -0.034],
+          [1.477, 0.142, 0.144],
+          [1.52, 0.076, 0.1],
+        ],
+        0xb92728,
+        7,
       );
-      b.oval(s * 0.24, 1.39 + 0.16 * s + i * 0.049, 0.13, 0.055, 0.068, 0.06, 0xe7a678);
+    } else {
+      b.rod([0, 1.429, 0], [0, 1.524, 0], 0.136, 0.13, 0x211e25, 8, 0xc01f1f);
+      b.oval(0, 1.308, 0.125, 0.069, 0.02, 0.02, hair, 6, 3);
+    }
+    for (const side of [-1, 1]) {
+      if (!scarf) {
+        b.rod([side * 0.09, 0, 0], [side * 0.102, 0.38, 0], 0.068, 0.08, 0x4f2921, 5);
+        b.rod([side * 0.102, 0.363, 0], [side * 0.081, 0.719, 0], 0.086, 0.113, 0x242b41, 6);
+      }
+      b.oval(side * 0.051, 1.38, 0.119, 0.017, 0.011, 0.016, hair, 5, 3);
+      b.rod([side * 0.155, 1.143, 0.097], [side * 0.08, 0.838, 0.113], 0.015, 0.011, 0xe6a741, 4);
+      const raised = side === (i % 3 ? 1 : -1) || i === 4;
+      const elbow: V = [side * (raised ? 0.316 : 0.246), raised ? 1.223 : 0.932, 0.088];
+      const hand: V = [side * (raised ? 0.38 : 0.189), raised ? 1.453 + 0.048 * (i % 3) : 1.12, 0.246];
+      b.finish = Finish.fleece;
+      b.rod([side * 0.148, 1.117, 0], elbow, 0.086, 0.063, linen, 6);
+      b.rod(elbow, hand, 0.069, 0.042, linen, 6);
+      b.oval(...hand, 0.051, 0.071, 0.055, skin, 5, 3);
+      if (raised && i === 2) {
+        const [x, y, z] = hand;
+        b.rod(hand, [x, y + 0.407, z], 0.014, 0.011, 0x6d3820, 4);
+        b.tri([x, y + 0.396, z], [x, y + 0.2, z], [x + 0.32, y + 0.33, z - 0.045], 0xe91b14);
+      }
       b.finish = Finish.plain;
     }
     return b;
@@ -195,18 +242,23 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
   function build(start: number) {
     const node = group(parent),
       b = new Brush(),
+      trim = new Brush(),
       detail = new Brush();
     const r = seed(7303 + start * 333 + route.index * 912);
     l.rand = r;
     const point = (x: number, d: number, h = 0) => coursePoint(route, x, d, h);
     const ground = (x: number, d: number) => {
       const path = Math.abs(x);
-      if (path > 5.69) return tint(grass, Math.sin(x * 5 + d * 0.27) * 0.074 + (r() - 0.5) * 0.18);
-      return tint(dirt, 0.085 * Math.cos(x * 3) + 0.079 * (r() - 0.5));
+      if (path > 5.69)
+        return tint(grass, Math.sin(x * 5 + d * 0.27) * 0.074 + (r() - 0.5) * 0.18 - (path < 8 ? 0.19 : 0));
+      // Wear follows each racing line. Dark ochre builds up along the verge.
+      const track = Math.cos((x * TAU) / LANE + 0.13 * Math.sin(d * 0.48));
+      const wear = 0.082 * track - 0.23 * Math.max(0, path - 4.5);
+      return tint(dirt, wear + 0.089 * (r() - 0.5));
     };
     const widths = [
-      -82, -43, -30, -18, -12, -8, -6.7, -5.68, -5.34, -4.47, -3.76, -2.45, -1.62, -0.55, 0.55, 1.62, 2.45,
-      3.76, 4.47, 5.34, 5.68, 6.7, 8, 12, 18, 30, 43, 82,
+      -82, -43, -30, -18, -12, -8, -6.7, -5.68, -5.09, -4.38, -3.82, -3.04, -2.39, -1.73, -0.98, -0.29, 0.29,
+      0.98, 1.73, 2.39, 3.04, 3.82, 4.38, 5.09, 5.68, 6.7, 8, 12, 18, 30, 43, 82,
     ];
     // Both neighbouring chunks must generate exactly the same bank profile.
     const row = (d: number) => {
@@ -218,6 +270,10 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
     };
     const onDeck = (d: number) => route.bridges.some(([a, z]) => d + 1 >= a && d + 1 < z);
     let line = row(start);
+    // Keep ambient shade underneath canopies beyond the moving shadow map.
+    // Tint grass vertices once when the chunk is built, with no extra draw.
+    const shade: { x: number; z: number; radius: number }[] = [];
+    const groundStrips: [typeof line, typeof line][] = [];
     for (let d = start; d < start + chunkSize; d += 2) {
       const next = row(d + 2);
       const boards = onDeck(d);
@@ -238,14 +294,14 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
           }
         }
       }
-      for (let j = 1; j < line.length; j++) {
-        const [a, c] = line.slice(j - 1),
-          [u, v] = next.slice(j - 1);
-        if (boards) {
+      if (!boards) groundStrips.push([line, next]);
+      else
+        for (let j = 1; j < line.length; j++) {
+          const [a, c] = line.slice(j - 1),
+            [u, v] = next.slice(j - 1);
           const water = (p: V): V => [p[0], -3.9, p[2]];
           b.quad(water(a.p), water(c.p), water(v.p), water(u.p), 0x337786, 0x408ea1, 0x56a5af, 0x337786);
-        } else b.quad(a.p, c.p, v.p, u.p, a.c, c.c, v.c, u.c);
-      }
+        }
       line = next;
       if (boards) {
         for (let j = 0; j < 5; j++) {
@@ -321,11 +377,12 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
         ) {
           for (let v = 0; v < 2; v++) {
             const [x, y, z] = point(side * (6.74 + r() * 0.36), d + 0.8 * v, -0.11);
-            b.stamp(crowd[Math.floor(r() * crowd.length)], x, y, z, -side * 1.7, 0.91 + r() * 0.25);
+            trim.stamp(crowd[Math.floor(r() * crowd.length)], x, y, z, -side * 1.7, 0.91 + r() * 0.25);
           }
         }
         if (cottage === 0) {
           const [x, y, z] = point(11.87 * side, d, -0.59);
+          shade.push({ x, z, radius: 4.8 });
           b.stamp(homestead, x, y, z, -side * 1.148, 1.37);
         }
         for (let j = 0; j < 2; j++) {
@@ -335,6 +392,7 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
           if (!j && cottage < 6) continue;
           if (j || (r() > 0.78 && Math.abs(d) > 3)) {
             const h = (j ? 5 : 3.4) + r() * (j ? 10 : 4.8);
+            shade.push({ x: a, z, radius: 1.82 + h * 0.44 });
             if (r() > 0.19 || j) pine(b, a, y, z, h, l, j ? 1 : 0, !j);
             else beech(b, a, y, z, h, l, false, 1);
           } else if (r() < 0.39) {
@@ -360,64 +418,8 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
         }
         for (let j = 0; j < 23; j++) {
           const [x, y, z] = point(side * (5.57 + r() ** 2 * 4.8), d + r() * 2, -0.07);
-          if (j < 2) flower(b, x, y, z, 0.91, l, false);
-          else blades(b, x, y, z, 0.17 + r() * 0.38, l, tint(grass, 0.33 * r() - 0.24), 4);
-        }
-      }
-    }
-    for (const gate of route.obstacles) {
-      const d = gate.at;
-      if (d < start || d >= start + chunkSize) continue;
-      const left = (gate.left - 0.54) * LANE,
-        right = (gate.right + 0.54) * LANE;
-      if (gate.kind === 'rail') {
-        for (let i = 0; i <= 6; i++) {
-          const x = mix(left, right, i / 6);
-          b.rod(point(x, d), point(x, d, 0.83), 0.081, 0.086, 0x763a25, 7, 0xffcd63);
-          if (i)
-            for (const h of [0.224, 0.588]) {
-              b.rod(
-                point(x - (right - left) / 6, d, h),
-                point(x, d, h),
-                0.098,
-                0.098,
-                i % 2 ? 0xffedb1 : 0xce3021,
-                8,
-              );
-            }
-        }
-      } else if (gate.kind === 'water') {
-        b.quad(
-          point(left, d - 1, 0.044),
-          point(right, d - 1, 0.044),
-          point(right, d + 1, 0.044),
-          point(left, d + 1, 0.044),
-          0x3897ac,
-          0x46afbc,
-          0x2a6588,
-          0x368eaa,
-        );
-        for (let i = 0; i < 28; i++) {
-          const x = mix(left, right, r()),
-            z = d + r() * 1.96 - 0.98;
-          b.rod(point(x, z, 0.062), point(x + 0.31, z, 0.062), 0.014, 0.014, 0xa7f1fa, 4);
-        }
-      } else {
-        for (let j = gate.left; j <= gate.right; j++) {
-          const x = j * LANE;
-          b.box(...point(x, d, 0.335), 2, 0.67, 1.12, 0xe5a32b, 0, 0xffdb77, 0xb86821);
-          for (const side of pair) b.box(...point(x + side * 0.57, d, 0.344), 0.072, 0.69, 1.14, 0x734324);
-          for (let k = 0; k < 32; k++) {
-            const u = x + r() * 1.94 - 0.97;
-            b.rod(
-              point(u, d + 0.578, 0.046),
-              point(u + 0.081, d + 0.59, 0.624 + r() * 0.17),
-              0.018,
-              0.006,
-              tint(0xe69723, r() * 0.65),
-              3,
-            );
-          }
+          if (j < 2) flower(trim, x, y, z, 0.91, l, false);
+          else blades(trim, x, y, z, 0.17 + r() * 0.38, l, tint(grass, 0.33 * r() - 0.24), 4);
         }
       }
     }
@@ -443,7 +445,31 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
           );
         }
     }
-    prepare(b.mesh(node, mat));
+    for (const row of new Set(groundStrips.flat())) {
+      for (const vert of row) {
+        const [x, , z] = vert.p;
+        const edge = Math.min(1, (-z - start) / 3, (start + chunkSize + z) / 3);
+        if (Math.abs(x - route.bend(-z)) < 6.5 || edge <= 0) continue;
+        let weight = 0;
+        for (const patch of shade) {
+          const d2 = (x - patch.x) ** 2 + (z - patch.z) ** 2;
+          weight = Math.max(weight, 1 - d2 / (patch.radius * patch.radius));
+        }
+        vert.c = tint(vert.c, -0.4 * weight * edge);
+      }
+    }
+    for (const [line, next] of groundStrips)
+      for (let j = 1; j < line.length; j++) {
+        const a = line[j - 1],
+          c = line[j],
+          u = next[j - 1],
+          v = next[j];
+        b.quad(a.p, c.p, v.p, u.p, a.c, c.c, v.c, u.c);
+      }
+    const main = b.mesh(node, mat);
+    prepare(main);
+    main.renderOrder = 1;
+    prepare(trim.mesh(node, mat));
     if (detail.triangles) prepare(detail.mesh(node, firelight));
     chunks.set(start, node);
   }
@@ -475,6 +501,15 @@ export function scenery(parent: Object3D, route: Route, mat: Material) {
         disposeTree(node);
         chunks.delete(k);
       }
+    // Each chunk spans both valley walls. Its bounding sphere otherwise
+    // intersects the shadow frustum long after the road leaves the light.
+    for (const [k, node] of chunks) {
+      node.visible = k + chunkSize > d - 20 && k < d + (route.index === 2 ? 94 : 134);
+      const [main, trim] = node.children;
+      main.castShadow = k < d + 25 && k + chunkSize > d - 20;
+      trim.visible = k < d + 55 && k + chunkSize > d - 10;
+      trim.castShadow = k < d + 21 && k + chunkSize > d - 13;
+    }
     lights.forEach((sprite, i) => {
       const row = 8 * (Math.floor(d / 8) + Math.floor(i / 2));
       sprite.position.set(...coursePoint(route, i % 2 ? 5.81 : -5.81, row, 1.78));

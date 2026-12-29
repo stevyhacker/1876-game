@@ -32,11 +32,15 @@ npm --prefix katun3d ci --ignore-scripts
 npm run galop3d:verify
 ```
 
-Open `galop3d/dist/index.html` in a WebGL 2 browser or serve the file over HTTP. It contains all code, music, effects, fonts and notices. The 3D edition reuses [Galop's](../v3/) 120 Hz race simulation, authored routes, replay format and soundtrack, plus [Katun's](../katun3d/) procedural geometry, faces, traditional clothing and landscape tools.
+Open `galop3d/dist/index.html` in a WebGL 2 browser or serve the file over HTTP. It contains all code, music, effects, fonts and notices. The 3D edition reuses [Galop's](../v3/) 120 Hz race simulation, authored routes, replay format and soundtrack, plus [Katun's](../katun3d/) procedural geometry, traditional clothing and landscape tools.
 
 The six coats use [Grab3D's Bay Horse](https://grab3d.com/models/animals/horse/) under [CC0 1.0](assets/horse.txt). The packed mesh in `assets/bay.bin` is the high-detail model prepared for Banners of the Balkans. It includes the sampled coat colours. Galop builds a 22-joint skeleton at runtime and uses the simulation's hoofbeat clock, speed, height and vertical velocity to animate each gallop, takeoff and landing. No access to another repository or asset server is required.
 
-The binary begins with the little-endian 16-bit vertex count. Each 12-byte vertex has three signed 16-bit coordinates in units of 1/16000, three signed normalized bytes for the normal and three sRGB bytes for colour. Little-endian 16-bit triangle indices follow.
+Other riders use the lighter `assets/bay-mid.bin` from the same source. Both horse files begin with the little-endian 16-bit vertex count. Each 12-byte vertex has three signed 16-bit coordinates in units of 1/16000, three signed normalized bytes for the normal and three sRGB bytes for colour. Little-endian 16-bit triangle indices follow.
+
+The riders use the [CC0 human base mesh by Dan Ulrich and Blender Studio](assets/rider.txt) prepared for Banners of the Balkans. The cropped head in `assets/rider.bin` includes normals and baked occlusion. Galop adds individual faces, hair, caps and animated sashes. The clothing, head and tack share one skinned mesh per rider. The player's mount has extra mane and tail strands bound to the horse skeleton.
+
+The renderer samples the simulation's impact and landing timers to animate the horse, rider and obstacles. Rail sections fold, hay bundles part and water splashes. Crossing times, penalties and saved rides use the original race simulation. Reduced motion disables the dust and impact particles.
 
 On a remote runner with Playwright Chromium installed, use the following commands to exercise the built game and save screenshots under `galop3d/dist/shots/`.
 
@@ -46,7 +50,13 @@ node galop3d/tests/play.mjs phone
 node galop3d/tests/courses.mjs bridge
 node galop3d/tests/poses.mjs
 node galop3d/tests/replay.mjs phone
+node galop3d/tests/visual.mjs comparison
+node galop3d/tests/visual.mjs comparison --bench
+node galop3d/tests/visual.mjs contact --bench --contact
+node galop3d/tests/visual.mjs footage --movie
 ```
+
+The visual test captures the opening scene and three missed jumps under `galop3d/dist/<name>/`. Movie mode exports one frame every three simulation ticks (40 frames per second of racing). Benchmark mode repeats a six-rider start at two viewport sizes and counts submitted geometry including shadows. The timings include a synchronous readback in software WebGL. Use them for comparisons on the same runner, not as a device frame rate.
 
 The pose sheet shows eight side views across one stride followed by four jumping poses. The unit suite checks skin weights, ground contact and continuity through an entire jump. Use `node galop3d/tests/replay.mjs movie` to export the in-game slow-motion camera sequence at 60 fps to `galop3d/dist/frames/`.
 

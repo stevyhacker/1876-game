@@ -1,3 +1,4 @@
+import { hurdles } from './hurdles.ts';
 import {
   Sprite,
   PointLight,
@@ -7,14 +8,13 @@ import {
   Mesh,
   PlaneGeometry,
   MeshBasicMaterial,
-  PCFShadowMap,
+  PCFSoftShadowMap,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
   CanvasTexture,
   InstancedMesh,
   Object3D,
-  IcosahedronGeometry,
   Vector3,
   type Material,
 } from 'three';
@@ -25,17 +25,17 @@ import { mount } from './mount.ts';
 import { paint, terrain } from './paint.ts';
 import { scenery, skies, sky, slope } from './landscape.ts';
 
-function contact() {
+function gradient(dust = false) {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const ctx = c.getContext('2d')!,
     radial = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
-  radial.addColorStop(0, '#241426c0');
-  radial.addColorStop(0.48, '#36182877');
-  radial.addColorStop(1, '#31192200');
+  radial.addColorStop(0, dust ? '#ffffffff' : '#1c120bc0');
+  radial.addColorStop(0.48, dust ? '#ffffff6a' : '#2e160e77');
+  radial.addColorStop(1, dust ? '#ffffff00' : '#31170900');
   ctx.fillStyle = radial;
   ctx.fillRect(0, 0, 64, 64);
-  return new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false });
+  return new CanvasTexture(c);
 }
 export function stage(canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({
@@ -60,13 +60,13 @@ export function stage(canvas: HTMLCanvasElement) {
   const rim = new DirectionalLight(0xffe3b2, 1.11);
   rim.position.set(3, 3, -5);
   key.castShadow = true;
-  key.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
+  key.shadow.mapSize.setScalar(coarse ? 1024 : 1536);
   Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 70 });
   key.shadow.bias = -0.00037;
   key.shadow.normalBias = 0.025;
   key.shadow.radius = 2;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.type = PCFSoftShadowMap;
   scene.add(daylight, key, key.target, rim);
   let scale = 1,
     slow = 0,
@@ -88,7 +88,7 @@ export function stage(canvas: HTMLCanvasElement) {
   const breeze = { value: 0 };
   const stone = terrain(breeze),
     coat = paint(0.52),
-    shadow = contact(),
+    shadow = new MeshBasicMaterial({ map: gradient(), transparent: true, depthWrite: false }),
     ghost = paint();
   ghost.color.set(0x88eaf5);
   ghost.transparent = true;
@@ -98,10 +98,11 @@ export function stage(canvas: HTMLCanvasElement) {
   const dustMat = new MeshBasicMaterial({
     color: 0xffde97,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.41,
+    map: gradient(true),
     depthWrite: false,
   });
-  const dust = new InstancedMesh(new IcosahedronGeometry(1), dustMat, 108);
+  const dust = new InstancedMesh(new PlaneGeometry(1, 1), dustMat, 108);
   dust.frustumCulled = false;
   scene.add(dust);
   const clouds = Array.from({ length: 108 }, () => ({
@@ -113,10 +114,12 @@ export function stage(canvas: HTMLCanvasElement) {
   const location = new Vector3();
   let selected = -1,
     decorate: ReturnType<typeof scenery>,
+    barriers: ReturnType<typeof hurdles>,
     actors: ReturnType<typeof mount>[] = [],
     shades: Mesh[] = [];
   let signature = '',
     drift = 0,
+    lens = 0,
     clock = 0;
   function clear(node: Object3D) {
     let disposed = false;
@@ -146,12 +149,13 @@ export function stage(canvas: HTMLCanvasElement) {
       rim.intensity = night ? 0.66 : 1.08;
       daylight.color.set(night ? 0xadc1ff : 0xfff8ec);
       daylight.intensity = night ? 0.78 : 1.25;
-      dustMat.color.set(night ? 0x7184bf : 0xffd57f);
+      dustMat.color.set(night ? 0x7184bf : 0xffd49b);
       sky(background, selected);
       scene.fog = new Fog(weather[2], night ? 12 : 26, night ? 86 : 128);
       decorate = scenery(world, g.track, stone);
+      barriers = hurdles(world, g.track, stone);
     }
-    const sig = g.pack.map((r) => r.coat).join();
+    const sig = (g.trial ? 'trial:' : 'race:') + g.pack.map((r) => r.coat).join();
     if (sig !== signature) {
       clear(horses);
       signature = sig;
@@ -163,6 +167,7 @@ export function stage(canvas: HTMLCanvasElement) {
       });
     }
     drift = g.player.x;
+    lens = 0;
   }
   function draw(g: Race, menu: boolean, dt: number, replay?: ReturnType<JumpReplay['sample']>) {
     if (lastW !== innerWidth || lastH !== innerHeight) resize();
@@ -183,6 +188,7 @@ export function stage(canvas: HTMLCanvasElement) {
     // The side camera crosses neighbouring lanes. Pickups between it and
     // the horse would cover the rider in a close-up.
     decorate(d, clock, replay ? r.shoes.length : p.shoe);
+    barriers(g, d, !!replay, motion.matches);
     const narrow = camera.aspect < 0.9;
     for (const [i, racer] of g.pack.entries()) {
       const h = i ? racer : p,
@@ -202,7 +208,7 @@ export function stage(canvas: HTMLCanvasElement) {
       const shadow = shades[i];
       shadow.position.set(root.position.x, r.rise(h.d) + 0.06, -h.d);
       shadow.rotation.set(-Math.PI / 2 - grade, yaw, 0, 'YXZ');
-      shadow.scale.setScalar(1 - 0.53 * h.height);
+      shadow.scale.setScalar(Math.max(0.33, 1 - 0.38 * h.height));
     }
     const pull = motion.matches ? 0 : Math.sin(clock * 0.28);
     if (menu) {
@@ -233,7 +239,9 @@ export function stage(canvas: HTMLCanvasElement) {
     } else {
       if (camera.view?.enabled) camera.clearViewOffset();
       const motionScale = motion.matches ? 0 : 1;
-      const boost = clamp((p.speed - 13) / 7) * motionScale;
+      // Ease the lens through a penalty even when forward speed halves in one tick.
+      lens = mix(lens, clamp((p.speed - 13) / 7), 1 - Math.exp(-dt * 7.6));
+      const boost = lens * motionScale;
       drift = mix(drift, p.x, 1 - Math.exp(-dt * 6.8));
       const away = narrow ? 8.25 : 7.11;
       const yaw = slope(r, d + 2);
@@ -267,12 +275,13 @@ export function stage(canvas: HTMLCanvasElement) {
     if (!menu && !motion.matches)
       for (const [i, c] of clouds.entries()) {
         const h = replay ? p : g.pack[i % g.pack.length];
-        if (h.height > 0.24 || h.speed < 4 || !actors[h.id].root.visible || (g.trial && h.id)) continue;
+        if (h.wet > 0.53 || h.height > 0.24 || h.speed < 4 || !actors[h.id].root.visible || (g.trial && h.id))
+          continue;
         const f = (c.t + clock * (1.43 + c.size)) % 1,
           z = h.d - 0.73 - f * h.speed * 0.47;
         puff.position.set(h.x + r.bend(z) + c.side * (0.53 + f * 1.86), r.rise(z) + 0.089 + f * 0.61, -z);
-        puff.rotation.set(c.side, f * 5, 0);
-        puff.scale.setScalar(c.size * (1 - f) * 1.91);
+        puff.quaternion.copy(camera.quaternion);
+        puff.scale.setScalar(c.size * (1 - f * f) * 5.9);
         puff.updateMatrix();
         dust.setMatrixAt(count++, puff.matrix);
       }

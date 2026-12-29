@@ -1,0 +1,10 @@
+Galop 3D · Rider heads
+Human Base Meshes by Blender Studio, male realistic body by Dan Ulrich, CC0 1.0.
+Additional credits: Paul Kotelevets, Tonatiuh de San Julián and Julien Kaspar.
+STL export by PantheraLeo1359531.
+https://commons.wikimedia.org/wiki/File:Body_male_realistic_by_Dan_Ulrich_%28CC0%29.stl
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The head crop and its baked surface normals and occlusion come from the
+medium-resolution model prepared for Banners of the Balkans. Galop fits
+regional caps, hair and facial features to the mesh for each rider.

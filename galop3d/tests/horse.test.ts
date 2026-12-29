@@ -15,6 +15,7 @@ const hooks = registerHooks({
     return next(name, context);
   },
 });
+const { hurdles } = await import('../src/hurdles.ts');
 const { racingSkin, thoroughbred } = await import('../src/horse.ts');
 const { MeshStandardMaterial, Object3D, Vector3 } = await import('three');
 hooks.deregister();
@@ -93,4 +94,84 @@ test('the racing mesh stays continuous through takeoff, suspension and landing',
   }
   assert.ok(minY > -0.04, 'foot below track ' + minY);
   assert.ok(maxMotion < 0.22, 'mesh jumped by ' + maxMotion + ' metres in one simulation step');
+});
+
+test('competition and close-up meshes stay within budget and use valid joint weights', () => {
+  const mid = readFileSync(new URL('../assets/bay-mid.bin', import.meta.url));
+  for (const groom of [true, false]) {
+    const g = racingSkin(groom ? data : mid, groom ? 0 : 2, groom);
+    const { position, skinIndex, skinWeight } = g.attributes;
+    assert.ok(groom ? position.count > 5840 : position.count < 2000);
+    assert.ok(g.index.count / 3 <= (groom ? 13000 : 3200));
+    assert.ok(g.index.array.every((i) => i < position.count));
+    for (const attr of Object.values(g.attributes)) assert.ok(attr.array.every(Number.isFinite));
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) - 1) < 0.00001);
+    }
+    assert.ok(skinIndex.array.every((i) => i < 22));
+    g.dispose();
+  }
+});
+
+test('neither the withers nor the feet snap when the simulation halves speed at the rail', () => {
+  const { animate, skin } = fixture();
+  const v = new Vector3();
+  let largest = 0,
+    below = 0;
+  for (const phase of hoofPhases) {
+    const g = new Race();
+    while (g.elapsed < 0) g.step();
+    g.pack = [g.player];
+    const r = g.player;
+    Object.assign(r, { d: g.next.at - 0.16, speed: 18, stride: phase });
+    const samples = skin.skeleton.bones.map(() => new Vector3());
+    for (let j = 0; j < 94; j++) {
+      g.step();
+      animate(r, j / 120, 1, 0, 0);
+      for (const [i, bone] of skin.skeleton.bones.entries()) {
+        if (i !== 0 && (i < 9 || (i - 9) % 4 !== 0)) continue;
+        if (i === 0) v.set(0, 1.4, 0.47);
+        else v.set(0, 0, i < 17 ? -0.741 : 0.619);
+        v.applyMatrix4(bone.matrixWorld);
+        if (j) largest = Math.max(largest, v.distanceTo(samples[i]));
+        below = Math.min(below, v.y);
+        samples[i].copy(v);
+      }
+    }
+    assert.equal(r.misses, 1);
+  }
+  assert.ok(below > -0.04, 'feet below the track ' + below);
+  assert.ok(largest < 0.205, 'displacement in a single tick ' + largest);
+});
+
+test('a struck panel stays in its lane and clears for replays, fresh races and ghosts', () => {
+  const world = new Object3D();
+  const g = new Race();
+  const p = g.player;
+  const gate = g.next;
+  const draw = hurdles(world, g.track, new MeshStandardMaterial());
+  const panels = world.children.filter((m) => m.position.z === -gate.at);
+  const chunks = world.children.find((m) => m.isInstancedMesh);
+  const bent = () => panels.filter((m) => m.rotation.x < -0.1);
+  assert.equal(panels.length, 5);
+  Object.assign(p, { d: gate.at + 0.7, x: 0, vx: 0, rattle: 0.62, gate: 1 });
+  draw(g, p.d, false, false);
+  const struck = bent();
+  assert.equal(struck.length, 1);
+  assert.ok(chunks.visible && chunks.count > 0);
+  p.x = 1.65;
+  draw(g, p.d, false, true);
+  assert.deepEqual(bent(), struck);
+  assert.ok(!chunks.visible);
+  draw(g, p.d, true, false);
+  assert.equal(bent().length, 0);
+  assert.ok(!chunks.visible);
+  const fresh = new Race();
+  draw(fresh, p.d, false, false);
+  assert.equal(bent().length, 0);
+  const trial = new Race(0, 0, { time: 1, mount: 1, frames: [] });
+  Object.assign(trial.pack[1], { d: gate.at + 0.7, x: 0, vx: 0, rattle: 0.62, gate: 1 });
+  draw(trial, p.d, false, false);
+  assert.equal(bent().length, 0);
+  assert.ok(!chunks.visible);
 });

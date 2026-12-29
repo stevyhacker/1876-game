@@ -25,11 +25,12 @@ const buildAsset = async (entry) => {
   });
   return outputFiles[0].text;
 };
-const [game, css, legal, horse, three] = await Promise.all([
+const [game, css, legal, horse, rider, three] = await Promise.all([
   buildAsset('src/main.ts'),
   buildAsset('src/style.css'),
   notices(),
   readFile(new URL('assets/horse.txt', import.meta.url), 'utf8'),
+  readFile(new URL('assets/rider.txt', import.meta.url), 'utf8'),
   readFile(new URL('../katun3d/node_modules/three/LICENSE', import.meta.url), 'utf8'),
 ]);
 const patch = process.argv.includes('--patch');
@@ -46,7 +47,7 @@ const html = `<!doctype html><html lang="me"><head>
 <title>Galop 3D · Montenegro 1876</title>
 <style>${css}</style></head><body><span id="g-race" hidden></span><canvas></canvas><main></main>
 <script>${script}</script>
-${legal}<script type="text/plain" id="three-license">${three}</script><script type="text/plain" id="horse-credit">${horse}</script></body></html>`;
+${legal}<script type="text/plain" id="three-license">${three}</script><script type="text/plain" id="horse-credit">${horse}</script><script type="text/plain" id="rider-credit">${rider}</script></body></html>`;
 const dir = root + (patch ? '.patch/galop-3d/' : '');
 await mkdir(dir + 'dist', { recursive: true });
 await writeFile(dir + 'dist/index.html', html);

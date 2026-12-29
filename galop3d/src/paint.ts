@@ -1,5 +1,18 @@
-import { Finish } from '../../katun3d/src/geometry.ts';
-import { BufferAttribute, Color, DoubleSide, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { Finish, seed } from '../../katun3d/src/geometry.ts';
+import {
+  BufferAttribute,
+  Color,
+  DataTexture,
+  RedFormat,
+  RepeatWrapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  DoubleSide,
+  Mesh,
+  MeshLambertMaterial,
+  MeshStandardMaterial,
+  type Object3D,
+} from 'three';
 
 // Katun paints its own sRGB pigments and leaves hard normals for the
 // fragment shader. Prepare the same sculptures for Three's lit materials.
@@ -37,31 +50,44 @@ export const paint = (roughness = 0.84) =>
 // World-space grain stays anchored as the camera travels. Fine ochre
 // striations and cool flecks also break up the large distant rock faces.
 export function terrain(time: { value: number }) {
-  const material = paint();
+  const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  // Sample tileable, mip-filtered grain instead of hashing 16 lattice
+  // points per pixel. The finer flecks stop shimmering at race speed.
+  const rng = seed(1876);
+  const noise = new DataTexture(
+    Uint8Array.from({ length: 256 * 256 }, () => rng() * 256),
+    256,
+    256,
+    RedFormat,
+  );
+  noise.magFilter = LinearFilter;
+  noise.minFilter = LinearMipmapLinearFilter;
+  noise.generateMipmaps = true;
+  noise.wrapS = noise.wrapT = RepeatWrapping;
+  noise.needsUpdate = true;
+  material.addEventListener('dispose', () => noise.dispose());
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.grainMap = { value: noise };
     shader.uniforms.breezeTime = time;
     shader.vertexShader =
       'varying vec3 pigmentPos; attribute float finishId; uniform float breezeTime;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
         pigmentPos=position;
         if (finishId == ${Finish.needles}.0) {
           transformed.z += .052*sin(position.x*3.4+position.z+breezeTime*4.);
         } else if (finishId == ${Finish.fleece}.0) {
-          transformed.y += .047*sin(position.x+position.z*2.7+breezeTime*5.);
+          transformed.y += .051*sin(position.x+position.z*2.7+breezeTime*5.);
+          transformed.z += .046*cos(position.z*1.71+breezeTime*4.57);
         }
-      `);
+      `,
+      );
     shader.fragmentShader =
       `
     varying vec3 pigmentPos;
-    float grain(vec2 p){
-      vec3 t=fract(vec3(p.xyx)*.1031);
-      t+=dot(t,t.yzx+33.33);
-      return fract((t.x+t.y)*t.z);
-    }
-    float stain(vec2 p){
-      vec2 i=floor(p); vec2 f=fract(p);f=f*f*(3.-2.*f);
-      return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+1.),f.x),f.y);
-    }
+    uniform sampler2D grainMap;
+    float stain(vec2 p){return texture2D(grainMap,p/256.).r;}
     ` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
