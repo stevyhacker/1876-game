@@ -15,7 +15,7 @@ test('Both languages have a complete offline notice and the same public copy', (
   for (const [key, p] of Object.entries(policy)) {
     const offline = policyBody(key === 'en');
     const web = policyBody(key === 'en', true);
-    for (const phrase of ['Odbrana', 'Katun 1876', 'Posljednji junak', policyContact, '1.0.1', version, ...p.sections.map(([heading]) => heading)]) {
+    for (const phrase of ['Odbrana', 'Katun 1876', 'Posljednji junak', policyContact, '1.0.1', '1.0.2', version, ...p.sections.map(([heading]) => heading)]) {
       assert.ok(offline.includes(phrase));
       assert.ok(web.includes(phrase));
     }

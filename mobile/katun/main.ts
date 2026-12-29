@@ -23,6 +23,7 @@ import {
   type Season,
 } from '../../v6/src/year.ts';
 import { sign, Valley, village } from './graphics.ts';
+import { workTogether } from './moba.ts';
 import * as h from './household.ts';
 import * as p from './panels.ts';
 import type { Farm } from './household.ts';
@@ -671,6 +672,13 @@ function act(id: string, arg: string) {
         ui.sound.sample(clips.flock, 0.34);
         panel('flock', 0, true);
       }
+      break;
+    case 'moba':
+      if (workTogether(s, n)) {
+        ui.sound.flourish();
+        pulse('win');
+      }
+      panel('family', 0, true);
       break;
     case 'job':
       if (h.setJob(s, person, n as h.Work)) panel('person', person, true);

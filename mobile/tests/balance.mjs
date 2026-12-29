@@ -18,7 +18,7 @@ for (const { id, name } of maps) {
     if (heroes[hero].unlock > id) continue;
     for (const school of [1, 2, 0]) {
       for (const style of tries) {
-        const game = defend({ ...basic(id), perks, hero, school }, style);
+        const game = defend({ ...basic(id), signals: true, perks, hero, school }, style);
         if (!best || game.hp > best.hp) {
           best = game;
           profile = [hero, school, style];
@@ -46,7 +46,7 @@ for (const { id, name } of maps) {
   search: for (const hero of [0, 3, 1, 2]) {
     for (const school of [2, 0, 1]) {
       for (const style of tries) {
-        const b = defend({ ...basic(id), mode: 'valor', perks, hero, school }, style);
+        const b = defend({ ...basic(id), signals: true, mode: 'valor', perks, hero, school }, style);
         best = Math.max(best, b.hp);
         if (b.mode === 'won') {
           assert.equal(Front.replay(b.snapshot()).score, b.score);

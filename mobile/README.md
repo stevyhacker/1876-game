@@ -10,6 +10,14 @@ The games leave scenery behind the camera and keep the counters and controls ins
 
 The default packages include every map, character and region. Progression still applies. They work without an account, an internet connection, ads or a store. The games use the existing Canvas and SVG art, [music](../assets/music/) and [sound effects](../assets/foley/). Each native host loads one local document containing the engine, artwork, fonts, audio and licence notices. No game website is opened.
 
+## What’s new in 1.1.0
+
+- **Odbrana** gives captains two orders during new campaign, vow and endless battles. Send the hero close or land a Rockfall on the captain before the countdown ends. Barrages delay towers in the marked area and rallies heal nearby troops. Existing battles and weekly challenges keep their original rules.
+- **Katun** adds **Moba** in the Family panel. Each season, choose one of two tasks with a relative. The panel shows what you will earn. A resting resource must recover first. At five hearts the helper gains six years of experience.
+- **Posljednji junak** adds a timed counter. When Dash glows gold just before a strike, charge or rockfall, dash to hit nearby enemies. Overlapping attacks grant one counter.
+
+All three retain local progress and work offline.
+
 ## Touch editions
 
 Play the same bundled game in a mobile browser or install the Android release.

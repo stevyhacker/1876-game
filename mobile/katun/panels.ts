@@ -1,4 +1,5 @@
 import { icon, primary, link } from '../../shared/stage.ts';
+import { familyWork, proceeds, workSite } from './moba.ts';
 import { action, button } from '../core/shell.ts';
 import { word, t, full, english } from '../core/platform.ts';
 import {
@@ -250,6 +251,20 @@ function heirLabels(id: number) {
     ? { role: 'Nasljednica', chosen: 'Izabrana nasljednica', choose: 'Izaberi za nasljednicu' }
     : { role: 'Nasljednik', chosen: 'Izabrani nasljednik', choose: 'Izaberi za nasljednika' };
 }
+function moba(s: Farm) {
+  const offer = familyWork(s);
+  if (!offer) return '';
+  const { member, bond, request, tasks, done } = offer;
+  const options = tasks.map((task) => {
+    const site = workSite(s, task);
+    const label = site < 0 ? t('Obnavlja se', 'Resting') : tradeGoods(proceeds(task));
+    return button('moba:' + site, word(task.title) + '<small>' + label + '</small>', 'ink-action', site < 0);
+  });
+  return '<section class="moba"><strong>' + t('Moba', 'Family work') + ' · ' + member.name +
+    ' ' + icon('heart') + ' ' + bond + '/5</strong>' + lead(word(done?.thanks ?? request)) +
+    (done ? icon('check') + ' ' + tradeGoods(proceeds(done)) : '<div>' + options.join('') + '</div>') +
+    '</section>';
+}
 export function family(s: Farm, tab: number) {
   const head = chief(s),
     m = milestones[s.goal];
@@ -321,6 +336,7 @@ export function family(s: Farm, tab: number) {
   return (
     controls +
     summary +
+    moba(s) +
     lead(
       t(
         'Djeca uče zanat od desete godine. Izaberi nasljednika koji će preuzeti imanje.',

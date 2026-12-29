@@ -698,3 +698,10 @@
     font-size: 10px;
   }
 }
+
+.e5.handheld .ability.dash.counter span {
+  outline: 3px solid #fff1b0;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px 5px #ffb31b;
+}
+.e5.handheld .ability.dash.counter span::before { background: #c67910; }

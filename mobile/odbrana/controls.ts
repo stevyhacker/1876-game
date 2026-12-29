@@ -381,7 +381,15 @@ export class Controls {
       this.tutorial.innerHTML = order && coach ? button('cancel', coach + icon('close')) : coach;
     }
     this.chief.hidden = !b.boss || !!hint || !this.tray.hidden;
-    if (b.boss) this.chief.querySelector('b')!.textContent = word(leaders[b.field.boss ?? 'ram'][0]);
+    if (b.boss) {
+      const order = b.signal;
+      const name = word(leaders[b.field.boss ?? 'ram'][0]);
+      const tactic = order?.kind === 'barrage' ? t('Paljba', 'Barrage') : t('Zbor', 'Rally');
+      const counter = this.powers[3].disabled ? t('Junak', 'Hero') : t('Junak ili odron', 'Hero or rockfall');
+      this.chief.querySelector('b')!.textContent = order
+        ? tactic + ' ' + Math.ceil(order.until - b.time) + 's · ' + counter
+        : b.interrupted ? t('Naredba prekinuta!', 'Order stopped!') : name;
+    }
   }
   announce() {
     this.notify(t('Talas', 'Wave') + ' ' + this.b.wave + ' · ' + waveName(this.b.wave - 1, english));

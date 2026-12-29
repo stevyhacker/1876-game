@@ -211,3 +211,45 @@ test('vows change legal orders and health without modifying normal matches', () 
   assert.equal(last.hp, 10);
   assert.equal(new Front(basic(5)).hp, 20);
 });
+
+test('captain orders can be stopped by an intercept or a direct rockfall, with legacy rules preserved', () => {
+  for (const op of ['hero', 'slide', 'miss', 'legacy']) {
+    const b = new Front({ ...basic(0), signals: op !== 'legacy' });
+    b.act('send');
+    b.spawn({ time: b.time, road: 0, wave: 1, kind: 'chief' });
+    const e = b.boss;
+    e.hp = e.max * 0.6;
+    b.step();
+    if (op === 'legacy') {
+      assert.equal(b.signal, undefined);
+      continue;
+    }
+    assert.equal(b.signal.kind, 'rally');
+    if (op === 'hero') {
+      Object.assign(b.hero, { x: e.x, y: e.y });
+      b.step();
+    } else {
+      b.impact({ kind: 'slide', to: { x: e.x + (op === 'miss' ? 130 : 0), y: e.y }, radius: 108, damage: 1 });
+    }
+    assert.equal(b.interrupted, op !== 'miss');
+    assert.equal(!!b.signal, op === 'miss');
+  }
+});
+test('a barrage locks the target and survives a checkpoint without firing twice', () => {
+  const b = new Front({ ...basic(0), mode: 'endless', signals: true });
+  b.act('place', 0, 0);
+  b.act('send');
+  b.spawn({ time: b.time, road: 0, wave: 1, kind: 'chief' });
+  b.boss.hp *= 0.6;
+  b.step();
+  assert.equal(b.signal.kind, 'barrage');
+  const copy = Front.resume(JSON.parse(JSON.stringify(b.checkpoint())));
+  assert.deepEqual(copy.signal, b.signal);
+  copy.time = copy.signal.until;
+  copy.step();
+  assert.ok(copy.bases[0].cd > 1.9);
+  assert.equal(copy.signal, undefined);
+  const cd = copy.bases[0].cd;
+  copy.step();
+  assert.ok(copy.bases[0].cd <= cd);
+});

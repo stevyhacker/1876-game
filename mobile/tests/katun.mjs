@@ -81,7 +81,14 @@ await run('katun', async ({ page, tap, snap, rotate, origin }) => {
   const heir = page.locator('dialog[open] [data-action=heir]');
   const role = (id) => page.locator(`dialog[open] [data-action="person:${id}"]`).innerText();
   assert.match(await role(2), /Nasljednica/);
+  const heart = page.locator('dialog[open] .moba strong .icon');
+  assert.equal(await heart.evaluate((node) => getComputedStyle(node).display), 'inline-block');
   await snap('family');
+  const task = page.locator('dialog[open] .moba button:enabled').first();
+  await task.tap();
+  await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('katun:mobile:1:0'))?.moba);
+  assert.equal(await page.locator('dialog[open] .moba button').count(), 0);
+  await snap('family-work');
   await act('person:3');
   assert.equal(await heir.innerText(), 'Izaberi za nasljednika');
   await act('heir');

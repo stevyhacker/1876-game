@@ -54,7 +54,7 @@ export const next = () => {
 export const config = (id: number, mode: Mode): Loadout =>
   mode === 'weekly'
     ? trial(weekAt())
-    : { ...basic(id), mode, hero: progress.hero, perks: progress.perks, school: progress.school };
+    : { ...basic(id), signals: true, mode, hero: progress.hero, perks: progress.perks, school: progress.school };
 export const card = (m: Mode) => key + ':' + m;
 export function saved(mode: Mode) {
   const data = read<Tape | Position | null>(card(mode), null);

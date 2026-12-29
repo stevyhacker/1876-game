@@ -663,3 +663,33 @@
     top: min(calc(13.7% + var(--safe-top) * 0.37), calc(26% - var(--size) * 0.24));
   }
 }
+
+.e6.handheld .moba {
+  margin: 0.65em 0;
+  padding: 0.65em;
+  border: 1px solid #a78a51;
+  border-radius: 12px;
+  background: #c3924021;
+  text-align: center;
+}
+.e6.handheld .moba .farm-intro { margin: 0.35em 0; }
+.e6.handheld .moba > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.e6.handheld .moba .ink-action {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 52px;
+  height: auto;
+  white-space: normal;
+  padding: 6px 3px;
+  width: 100%;
+  margin: 0;
+}
+.e6.handheld .moba small { font: 600 0.83em/1.2 var(--sans); }
+.e6.handheld .moba .icon {
+  display: inline-block;
+  vertical-align: -0.18em;
+  width: 1.2em;
+  height: 1.2em;
+  color: #a23720;
+}

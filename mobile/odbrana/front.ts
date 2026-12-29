@@ -15,7 +15,13 @@ import { vowOf } from './vows.ts';
 import { maps, weekly, type Stage } from './campaign.ts';
 import { designs, heroes } from './arsenal.ts';
 
+type Signal = { kind: 'rally' | 'barrage'; until: number; target: Point };
+type Captain = Enemy & { signal?: Signal; orders?: number; stopped?: number };
+
 export interface Loadout {
+  // Only new touch campaigns opt in. Older tapes and the desktop ruleset
+  // must replay without extra orders changing their outcome.
+  signals?: boolean;
   id: number;
   hero: number;
   school: number;
@@ -464,12 +470,60 @@ export class Front extends Battle {
       });
     }
   }
+  get signal() {
+    return (this.boss as Captain | undefined)?.signal;
+  }
+  get interrupted() {
+    return ((this.boss as Captain | undefined)?.stopped ?? 0) > this.time;
+  }
+  private stopOrder(e: Captain) {
+    delete e.signal;
+    e.stopped = this.time + 1.4;
+    e.stun = Math.max(e.stun, 1.4);
+    this.emit('ring', e, 110);
+  }
+  private issueOrder(e: Captain) {
+    if (e.signal) {
+      if (this.hero.hp > 0 && distance(this.hero, e) < 60) return this.stopOrder(e);
+      const { kind, target, until } = e.signal;
+      if (this.time < until) {
+        e.stun = Math.max(e.stun, 2 * tick);
+        return;
+      }
+      delete e.signal;
+      if (kind === 'barrage') {
+        for (const fort of this.bases) if (fort && distance(fort, target) <= 96) fort.cd += 2;
+        this.emit('boom', target, 96);
+      } else {
+        for (const q of this.enemies) {
+          if (q === e || q.hp <= 0 || distance(q, e) > 146) continue;
+          q.slow = q.strength = 0;
+          q.hp = Math.min(q.max, q.hp + q.max * 0.16);
+        }
+        this.emit('ring', e, 146);
+      }
+      return;
+    }
+    const orders = e.orders ?? 0;
+    if (orders >= 2 || e.hp * 3 > e.max * (2 - orders) || this.interrupted) return;
+    const firstRally = ['banner', 'drummer', 'rider'].includes(this.field.boss ?? '');
+    const fort = this.bases.reduce<Fort | null>((best, b) => b && (!best || b.hits > best.hits) ? b : best, null);
+    const aim = (orders === 0) === firstRally ? null : fort;
+    e.orders = orders + 1;
+    e.signal = { kind: aim ? 'barrage' : 'rally', until: this.time + 2.5, target: clone(aim ?? e) };
+    this.emit('boss', e, 0);
+  }
   protected impact(s: Shot) {
+    if (s.kind === 'slide') {
+      const e = this.boss as Captain | undefined;
+      if (e?.signal && distance(e, s.to) <= s.radius) this.stopOrder(e);
+    }
     super.impact(s);
     if (s.kind === 'keep' && (s.source as Fort)?.fork === 0)
       for (const e of this.enemies) if (distance(e, s.to) < s.radius) e.stun = Math.max(e.stun, 0.93);
   }
   private chief(e: Enemy) {
+    if (this.config.signals && this.config.mode !== 'weekly') this.issueOrder(e);
     const role = this.field.boss ?? 'ram';
     if (role === 'banner' && this.enemies.some((q) => q !== e && q.hp > 0 && distance(e, q) < 140))
       e.hp = Math.min(e.max, e.hp + tick * 28);

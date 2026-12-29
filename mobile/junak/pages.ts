@@ -422,6 +422,13 @@ export function guide() {
       ),
     ],
     [
+      t('Protivudar', 'Counter'),
+      t(
+        'Kad Juriš zasija zlatno, upotrijebi ga prije udarca ili odrona da odbaciš obližnje neprijatelje.',
+        'When Dash glows gold, use it just before a hit or rockfall to strike back at nearby enemies.',
+      ),
+    ],
+    [
       t('Darovi', 'Gifts'),
       t(
         'Zvijezde donose nove moći. Jabuke vraćaju zdravlje, a velika zvijezda privlači sve ostale.',

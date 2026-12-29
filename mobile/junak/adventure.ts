@@ -18,6 +18,7 @@ import { people, evolutions, settle, talents, type Legend, type Kit } from './le
 export type Zone = Point & { kind: 'spring' | 'coal' | 'bog'; r: number; cool: number };
 export type Journey = Run & {
   edition: 1;
+  counterUntil?: number;
   kit: Kit;
   elite: boolean;
   claimed: boolean;
@@ -448,9 +449,25 @@ export function links(s: Journey, dt: number, active = true) {
     s.events.push('call');
   }
 }
+// Sample the danger before moving. A dash can cancel the very attack that
+// opened the window. Several overlapping threats still grant only one counter.
+export function counterWindow(s: Journey) {
+  if (s.dash > 0 || s.nextDash > 0 || s.end || s.draft.length) return false;
+  if (s.danger.some((d) => d.life > 0 && d.life <= 0.32 && dist2(d, s.hero) < d.r ** 2)) return true;
+  return s.enemies.some((m) => {
+    if (m.hp <= 0 || m.stun > 0 || m.wind <= 0 || m.wind > 0.3) return false;
+    const reach = m.type === 'chief' ? 180 : m.type === 'runner' ? 130 : m.r + 32;
+    if (dist2(m, s.hero) >= reach ** 2) return false;
+    if (m.type !== 'chief' && m.type !== 'runner') return true;
+    const x = s.hero.x - m.x, y = s.hero.y - m.y;
+    return x * Math.cos(m.angle) + y * Math.sin(m.angle) >= 0 &&
+      Math.abs(y * Math.cos(m.angle) - x * Math.sin(m.angle)) < m.r + 20;
+  });
+}
 export function step(s: Journey, input: Input, dt: number) {
   if (s.end || s.draft.length) return;
   const { kills, dashId, shoutDelay } = s;
+  const counter = input.dash && counterWindow(s);
   s.blitz = Math.max(0, s.blitz - dt);
   area(s, dt);
   chiefs(s);
@@ -483,6 +500,11 @@ export function step(s: Journey, input: Input, dt: number) {
   if (s.end) return;
   enhance(s);
   if (s.shoutDelay > shoutDelay) rally(s);
+  if (counter && s.dashId !== dashId) {
+    s.counterUntil = s.now + 0.85;
+    pulse(s, 196, 32);
+    s.events.push('cut');
+  }
   if (gear(s, 2) && s.dashId !== dashId) for (const d of s.drops) if (d.kind === 'star') d.drawn = true;
   if (gear(s, 1) && Math.floor(s.kills / 10) > Math.floor(kills / 10))
     heal(s, 6 * (Math.floor(s.kills / 10) - Math.floor(kills / 10)));

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { familyWork, proceeds, workSite, workTogether } from '../katun/moba.ts';
 import { live } from './household.mjs';
 import {
   depart,
@@ -146,4 +147,25 @@ test('trade trips occupy one adult and survive a snowy winter and save reload', 
   assert.equal(s.kin[1].years, 2);
   assert.ok(!valid({ ...s, stock: null }));
   assert.ok(!valid({ ...s, trip: { i: 29, left: 3 } }));
+});
+
+test('family work loads older farms, gives the displayed yield once and follows the seasons', () => {
+  for (const season of [0, 1, 2, 3]) for (const i of [0, 1]) {
+    const s = createFarm();
+    s.season = season;
+    const { member, tasks } = familyWork(s);
+    const before = { ...s.stock }, task = tasks[i], index = workSite(s, task);
+    board(s)[index].wait = 4;
+    assert.equal(workTogether(s, index), undefined);
+    board(s)[index].wait = 0;
+    assert.equal(workTogether(s, index).bond, 1);
+    for (const [k, n] of Object.entries(proceeds(task))) assert.equal(s.stock[k], before[k] + n);
+    const copy = JSON.parse(JSON.stringify(s));
+    assert.ok(valid(copy));
+    assert.equal(familyWork(copy).member.id, member.id);
+    assert.equal(workTogether(copy, workSite(copy, tasks[1 - i])), undefined);
+    copy.season = (season + 1) % 4;
+    assert.ok(!familyWork(copy).done);
+  }
+  assert.equal(familyWork(createFarm(0, true)), undefined);
 });

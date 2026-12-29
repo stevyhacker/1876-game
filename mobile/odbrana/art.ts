@@ -318,6 +318,25 @@ export class FieldArt extends Board {
     if (b.boss) {
       const p = a.screen(b.boss);
       halo(c, p.x, p.y - 16, a.u * 57, b.bossVeil ? '#90f1ff94' : '#ff67284a');
+      const signal = b.signal;
+      if (signal) {
+        const aim = a.screen(signal.target);
+        const radius = (signal.kind === 'barrage' ? 96 : 146) * a.u;
+        c.save();
+        c.beginPath();
+        c.ellipse(aim.x, aim.y, radius, radius * 0.7, 0, 0, Math.PI * 2);
+        c.fillStyle = '#de381f36';
+        c.fill();
+        c.strokeStyle = '#ff8960';
+        c.lineWidth = 2;
+        c.stroke();
+        c.beginPath();
+        c.arc(p.x, p.y - 24 * a.u, 42 * a.u, -Math.PI / 2, Math.PI * (2 * clamp((signal.until - b.time) / 2.5) - 0.5));
+        c.strokeStyle = bright;
+        c.lineWidth = 4;
+        c.stroke();
+        c.restore();
+      }
     }
     for (const v of b.bursts) {
       const progress = clamp((b.time - v.t) / v.life);

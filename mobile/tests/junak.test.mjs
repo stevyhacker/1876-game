@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chapters, books, captions } from '../junak/chronicle.ts';
-import { dist2, terrain } from '../../v5/src/field.ts';
+import { dist2, spawn, terrain } from '../../v5/src/field.ts';
 import { unlocked } from '../../v5/src/chapters.ts';
 import { route } from '../../v5/src/navigation.ts';
 import { withinPar } from '../../shared/clock.ts';
-import { start, finish, pick, step, validJourney } from '../junak/adventure.ts';
+import { counterWindow, start, finish, pick, step, validJourney } from '../junak/adventure.ts';
 import {
   value,
   freePoints,
@@ -132,4 +132,39 @@ test('time and seal rewards can be earned separately, personal records never reg
   assert.equal(l.stars[0], 3);
   assert.equal(l.clears, 1);
   assert.equal(l.times[0], earlier);
+});
+
+test('one timely dash counters overlapping threats, never a blocked or early input', () => {
+  for (const [delay, cooldown, ready] of [[0.2, 0, true], [0.4, 0, false], [0.2, 1, false]]) {
+    const s = start(blank(), 'endless');
+    const x = s.hero.x, y = s.hero.y;
+    s.strike = 1;
+    s.nextDash = cooldown;
+    s.enemies = [];
+    spawn(s, 'guard', { x: x + 112, y });
+    const foe = s.enemies[0], hp = foe.hp;
+    s.danger = Array.from({ length: 2 }, () => ({ x, y, r: 64, life: delay }));
+    assert.equal(counterWindow(s), ready);
+    step(s, { x: 1, y: 0, dash: true, call: false }, 1 / 60);
+    assert.equal(foe.hp, hp - (ready ? Math.ceil(32 * s.spec.power) : 0));
+    assert.equal(!!s.counterUntil, ready);
+    assert.equal(counterWindow(s), false);
+    assert.ok(validJourney(JSON.parse(JSON.stringify(s))));
+  }
+});
+test('the counter cue respects melee reach, charge direction and stun', () => {
+  const s = start(blank(), 'campaign', 0);
+  s.enemies = [];
+  spawn(s, 'runner', s.hero);
+  const m = s.enemies[0];
+  Object.assign(m, { x: s.hero.x + 90, y: s.hero.y, wind: 0.2, angle: 0, stun: 0 });
+  assert.equal(counterWindow(s), false);
+  m.angle = Math.PI;
+  assert.equal(counterWindow(s), true);
+  m.stun = 1;
+  assert.equal(counterWindow(s), false);
+  Object.assign(m, { type: 'line', stun: 0 });
+  assert.equal(counterWindow(s), false);
+  m.x = s.hero.x + 25;
+  assert.equal(counterWindow(s), true);
 });

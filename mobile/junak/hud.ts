@@ -7,7 +7,7 @@ import { need, duration, type Gift } from '../../v5/src/abilities.ts';
 import { abilityHint } from '../../v5/src/controls.ts';
 import { medal } from '../../v5/src/medals.ts';
 import { people, evolutions } from './legacy.ts';
-import { type Journey } from './adventure.ts';
+import { counterWindow, type Journey } from './adventure.ts';
 import { chapters, roman } from './chronicle.ts';
 import * as lang from './language.ts';
 
@@ -113,6 +113,10 @@ export function hud(root: HTMLElement) {
         msg = s.step % 3 === 0 ? t('Stiže paša!', 'A chief approaches!') : lang.wave + ' ' + s.step;
       else if (s.power === 100 && !s.shoutDelay && now < 31) msg = t('Poklič je spreman!', 'Rally is ready!');
     }
+    const ready = counterWindow(s);
+    dash.classList.toggle('counter', ready);
+    if (ready) msg = t('Juriš za protivudar!', 'Dash to counter!');
+    else if ((s.counterUntil ?? 0) > now) msg = t('Protivudar!', 'Counter!');
     text(tip, msg);
     text(
       combo,
