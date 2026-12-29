@@ -53,6 +53,7 @@ export function settings(sku, resolveEdition = edition) {
       __DEMO__: String(demo),
       __BUILD__: JSON.stringify(version),
       __JUNAK_HOSTED__: 'false',
+      __PHONE3D__: 'false',
     },
     plugins: [
       {

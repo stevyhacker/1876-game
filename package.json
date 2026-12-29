@@ -53,6 +53,7 @@
     "play:audio": "node scripts/check-audio.mjs",
     "play:deploy": "npm run play:check-all && node play/deploy.mjs --publish",
     "mobile:build": "node mobile/scripts/build.mjs",
+    "mobile:3d": "tsc -p mobile/three && node diorama/build.mjs --native && node katun3d/build.mjs --native",
     "mobile:check": "tsc -p mobile",
     "mobile:test": "node --test mobile/tests/*.test.mjs",
     "mobile:verify": "npm run mobile:check && npm run mobile:build && npm run mobile:test",

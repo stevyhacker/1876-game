@@ -3,7 +3,12 @@ import '../../pc/katun/main.ts';
 import { notify, t } from '../../pc/core/desk.ts';
 import { canSave } from './session.ts';
 
-let persistent = canSave();
+if (__PHONE3D__) {
+  const game = document.getElementById('game-license');
+  const engine = document.getElementById('three-license');
+  if (game && engine) game.textContent += '\n\nThree.js\n' + engine.textContent;
+}
+let persistent = __PHONE3D__ || canSave();
 const showStatus = () => {
   if (persistent) return;
   const label = document.querySelector('.p-homefoot small');

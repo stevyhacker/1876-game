@@ -12,8 +12,15 @@ for tool in adb emulator avdmanager Xvfb xvfb-run xauth setsid timeout node; do
   command -v "$tool" >/dev/null || die "Missing $tool"
 done
 games=(odbrana katun junak)
+runner=mobile/tests/device.mjs
+apk() { echo ".artifacts/mobile/packages/$1-debug.apk"; }
+if [[ ${1:-} == --3d ]]; then
+  games=(junak3d katun3d odbrana3d)
+  runner=mobile/tests/three-device.mjs
+  apk() { echo "mobile/android/app/build/outputs/apk/$1/debug/app-$1-debug.apk"; }
+fi
 for game in "${games[@]}"; do
-  [[ -s .artifacts/mobile/packages/$game-debug.apk ]] || die "Build $game with npm run mobile:package -- android first."
+  [[ -s $(apk "$game") ]] || die "Missing $(apk "$game"). See mobile/README.md for build commands."
 done
 export GAME_SERIAL=${GAME_SERIAL:-emulator-5582}
 [[ $GAME_SERIAL =~ ^emulator-([0-9]{4})$ ]] || die 'Expected an emulator serial.'
@@ -80,10 +87,12 @@ android shell wm size
 android shell wm density
 for game in "${games[@]}"; do
   ours || die 'Lost the private emulator.'
-  android install ".artifacts/mobile/packages/$game-debug.apk"
-  CHECK_ROTATION=1 CHECK_CUTOUT=1 CHECK_FRAMES=1 timeout 240 node mobile/tests/device.mjs "$game"
+  android install "$(apk "$game")"
+  CHECK_ROTATION=1 CHECK_CUTOUT=1 CHECK_FRAMES=1 timeout 250 node "$runner" "$game" || { echo "FAILED $game"; failed=1; }
   android shell am force-stop "me.bogosavljevic.$game.debug"
+  if [[ $game == *3d ]]; then sleep 5; fi
 done
 android logcat -b events -d >device/events.log
 if grep -E '(am_crash|am_anr).*me\.bogosavljevic\.' device/events.log; then die 'Android reported a crash or ANR.'; fi
+test -z "${failed:-}" || exit 1
 echo 'All three apps passed on the isolated emulator.'

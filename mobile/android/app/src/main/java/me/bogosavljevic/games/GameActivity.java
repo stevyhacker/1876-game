@@ -172,7 +172,7 @@ public final class GameActivity extends Activity {
             if (PAGE.equals(url) && req.isForMainFrame() && "GET".equals(req.getMethod())) {
                 try {
                     Map<String, String> headers = new HashMap<>();
-                    String api = BuildConfig.SERVICE.isEmpty() ? "'none'" : BuildConfig.SERVICE;
+                    String api = BuildConfig.FLAVOR.endsWith("3d") ? "data: blob:" : BuildConfig.SERVICE.isEmpty() ? "'none'" : BuildConfig.SERVICE;
                     headers.put("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
                         + "style-src 'unsafe-inline'; font-src data:; img-src data:; media-src data: blob:; "
                         + "base-uri 'none'; form-action 'none'; connect-src " + api);

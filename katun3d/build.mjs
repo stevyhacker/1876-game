@@ -9,12 +9,13 @@ import config from './cloudflare.config.ts';
 import metadata from './package.json' with { type: 'json' };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const base = settings('katun');
-if (process.argv.length > 3 || (process.argv[2] && !['--web', '--patch'].includes(process.argv[2])))
+const native = process.argv[2] === '--native';
+const base = native ? (await import('../mobile/three/settings.mjs')).nativeSettings(settings('katun')) : settings('katun');
+if (process.argv.length > 3 || (process.argv[2] && !['--web', '--patch', '--native'].includes(process.argv[2])))
   throw Error('Choose --web, --patch or no flag for the portable build.');
-const channel = process.argv[2]?.slice(2) || 'offline';
+const channel = native ? 'offline' : process.argv[2]?.slice(2) || 'offline';
 const patch = channel === 'patch';
-const outdir = join(here, patch ? '.patch/katun' : '', 'dist');
+const outdir = join(here, native ? '../mobile/dist/katun-assets' : patch ? '.patch/katun' : '', 'dist');
 const baseUrl = 'https://' + config.worker.domains[0] + '/';
 const renderer = {
   name: 'katun-three-dimensional',
@@ -65,7 +66,7 @@ const opts = {
   ...base,
   define: {
     ...base.define,
-    __BUILD__: JSON.stringify(metadata.version),
+    __BUILD__: native ? base.define.__BUILD__ : JSON.stringify(metadata.version),
     __KATUN_HOST__: JSON.stringify(channel),
   },
   outdir,
@@ -119,7 +120,7 @@ for (const f of await readdir(outdir))
 const title = 'Katun 1876 · 3D';
 const description =
   'Walk the mountain pastures of Montenegro in 1876. Tend your flock, build a family farm and lead it through the seasons. Play free in your browser.';
-const preview = !patch && (await readdir(here)).includes('katun-3d.jpg');
+const preview = !native && !patch && (await readdir(here)).includes('katun-3d.jpg');
 if (preview) await copyFile(join(here, 'katun-3d.jpg'), join(outdir, 'katun-3d.jpg'));
 const emblem = await readFile(join(root, 'src/art/eagle.svg'), 'utf8');
 await writeFile(join(outdir, 'eagle.svg'), emblem);
@@ -139,6 +140,12 @@ ${preview ? `<meta property="og:image" content="${baseUrl}katun-3d.jpg"><meta pr
 <body><main id="app"><div class="loading" role="status">KATUN<small>1876 &nbsp; ✦ &nbsp; 3D</small><progress aria-label="Loading Katun"></progress><noscript>Please enable JavaScript to play.</noscript></div></main>
 ${licenses}<script type="text/plain" id="three-license">${mit}</script>
 <script src="./game.js?v=${v}"></script></body></html>`;
+if (native) {
+  const { katun } = await import('../play/portable.mjs');
+  const { pack } = await import('../mobile/three/package.mjs');
+  pack('katun', katun(outdir, page).toString());
+  process.exit(0);
+}
 if (channel === 'web') {
   const { webPage } = await import('../play/web-assets.mjs');
   page = webPage(page, 'katun-3d');

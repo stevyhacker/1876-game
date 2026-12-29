@@ -2,21 +2,23 @@
 // including the notices, fonts and a script digest in place of its same-origin rule.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { expandedAssets, games } from './expanded.mjs';
 
 const read = (file, format) => readFileSync(new URL('../katun3d/dist/' + file, import.meta.url), format);
-function katun() {
+export function katun(dir, page) {
+  const assetFile = dir ? (name, format) => readFileSync(join(dir, name), format) : read;
   const asset = (_, name, ext) =>
-    'data:' + (ext === 'mp3' ? 'audio/mpeg' : 'font/woff2') + ';base64,' + read(name, 'base64');
-  const inline = (name) => read(name, 'utf8').replace(/\.\/(media-\w+\.(mp3|woff2))(?:\?inline)?/g, asset);
+    'data:' + (ext === 'mp3' ? 'audio/mpeg' : 'font/woff2') + ';base64,' + assetFile(name, 'base64');
+  const inline = (name) => assetFile(name, 'utf8').replace(/\.\/(media-\w+\.(mp3|woff2))(?:\?inline)?/g, asset);
   const js = inline('game.js'),
     css = inline('game.css');
   const digest = createHash('sha256').update(js).digest('base64');
   assert.doesNotMatch(js, /<\/script/i);
   assert.doesNotMatch(css, /<\/style/i);
-  const html = read('index.html', 'utf8')
-    .replace('href="./eagle.svg"', 'href="data:image/svg+xml;base64,' + read('eagle.svg', 'base64') + '"')
+  const html = (page ?? read('index.html', 'utf8'))
+    .replace('href="./eagle.svg"', 'href="data:image/svg+xml;base64,' + assetFile('eagle.svg', 'base64') + '"')
     .replace("script-src 'self';", "script-src 'sha256-" + digest + "';")
     .replace(/<link rel="stylesheet" href="\.\/game\.css[^"]*">/, () => '<style>' + css + '</style>')
     .replace(/<script src="\.\/game\.js[^"]*"><\/script>/, () => '<script>' + js + '</script>');

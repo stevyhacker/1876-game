@@ -30,3 +30,4 @@ interface Window {
     ): Promise<{ id: string; agreement: boolean; pending?: boolean }>;
   };
 }
+declare const __PHONE3D__: boolean;

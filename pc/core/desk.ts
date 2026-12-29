@@ -1,3 +1,5 @@
+import { policyBody } from '../../mobile/core/privacy.ts';
+import { cameraLabel, cameraValue, toggleCameraSpace, pulse } from '../../mobile/core/platform.ts';
 import { steam } from './entry.ts';
 import { awards } from './medals.ts';
 import { badge } from './engraving.ts';
@@ -34,7 +36,7 @@ export const status = () =>
       ? steam.cloud
         ? 'Steam Cloud'
         : 'Steam'
-      : t('Na računaru', 'Local save');
+      : t(__PHONE3D__ ? 'Na uređaju' : 'Na računaru', 'Local save');
 const catalog = awards[__GAME__];
 const earned = read<Record<string, number>>('pc.medals', {});
 const preferences = {
@@ -180,10 +182,12 @@ function options() {
   modal(
     t('Podešavanja', 'Settings'),
     row(t('Jezik', 'Language'), locale()) +
-      row(t('Tastatura', 'Keyboard'), button('bindings', t('Podesi', 'Remap keys'), 'small')) +
+      (__PHONE3D__ ? row(cameraLabel(), button('camera', cameraValue(), 'small')) :
+        row(t('Tastatura', 'Keyboard'), button('bindings', t('Podesi', 'Remap keys'), 'small'))) +
       volume('music', t('Muzika', 'Music')) +
       volume('effects', t('Zvučni efekti', 'Sound effects')) +
-      row(t('Cijeli ekran', 'Fullscreen'), button('screen', icon('fullscreen') + ' F11', 'small')) +
+      (__PHONE3D__ ? row(t('Privatnost', 'Privacy'), button('privacy', t('Otvori', 'Open'), 'small')) :
+        row(t('Cijeli ekran', 'Fullscreen'), button('screen', icon('fullscreen') + ' F11', 'small'))) +
       row(
         t('Animacije menija', 'Menu animations'),
         button('motion', preferences.motion ? t('Da', 'On') : t('Ne', 'Off'), 'small'),
@@ -202,7 +206,7 @@ function legal() {
     `<p class="p-gold">Crna Gora · Montenegro 1876</p>
     <p>© 2026 Stevan Bogosavljević</p>
     <p>${t('Izmišljene priče i junaci nadahnuti istorijom Crne Gore. Muzika i efekti su nastali uz pomoć alata Google Lyria.', 'Fictional stories and characters inspired by Montenegrin history. Music and sound effects created with Google Lyria.')}</p>
-    <p>${t('Igra radi bez mreže. Sačuvane igre ostaju na računaru. Kada je Steam povezan i sinhronizacija dozvoljena, sačuvane igre koristi i Steam Cloud.', 'Play is available offline. Saves stay on your PC. When Steam is connected and syncing is enabled, Steam Cloud also stores saves.')}</p>
+    <p>${__PHONE3D__ ? t('Igra radi bez mreže. Napredak se čuva na uređaju.', 'Play offline. Your progress stays on this device.') : t('Igra radi bez mreže. Sačuvane igre ostaju na računaru. Kada je Steam povezan i sinhronizacija dozvoljena, sačuvane igre koristi i Steam Cloud.', 'Play is available offline. Saves stay on your PC. When Steam is connected and syncing is enabled, Steam Cloud also stores saves.')}</p>
     <details><summary>${t('Licence', 'Licenses')}</summary><pre>${clean(el('#game-license').textContent + '\n' + el('#font-licenses').textContent)}</pre></details>
     ${button('settings', t('Nazad', 'Back'), 'small')}`,
   );
@@ -223,6 +227,16 @@ export function desktopAction(id: string) {
       break;
     case 'settings':
       options();
+      break;
+    case 'privacy':
+      if (!__PHONE3D__) return false;
+      modal(t('Politika privatnosti', 'Privacy policy'), policyBody(english) + button('settings', t('Nazad', 'Back'), 'small'));
+      break;
+    case 'camera':
+      if (!__PHONE3D__) return false;
+      toggleCameraSpace();
+      options();
+      window.dispatchEvent(new Event('resize'));
       break;
     case 'bindings':
       shortcuts();
@@ -324,6 +338,15 @@ export function setup(
 ) {
   song = music;
   onSuspend = hooks.suspend;
+  if (__PHONE3D__) {
+    window.addEventListener('mountain-suspend', () => {
+      onSuspend();
+      window.dispatchEvent(new Event('blur'));
+      song.suspended = true;
+      song.level();
+    });
+    window.addEventListener('mountain-resume', () => { song.suspended = document.hidden; song.level(); });
+  }
   if (hooks.language) changeLocale = hooks.language;
   if (hooks.help) openHelp = hooks.help;
   document.body.insertAdjacentHTML(
@@ -355,6 +378,7 @@ export function setup(
     const id = b.dataset.pc!;
     song.unlock();
     song.tap();
+    if (__PHONE3D__ && ['send', 'build:0', 'play:0', 'begin', 'camera'].includes(id)) pulse();
     if (!desktopAction(id)) hooks.command(id, b);
   });
   window.addEventListener(

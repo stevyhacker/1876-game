@@ -9,7 +9,8 @@ import { buildHosted } from './hosted.mjs';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const products = ['junak', 'junak-demo', 'odbrana', 'odbrana-demo'];
-const ids = process.argv.slice(2);
+const native = process.argv[2] === '--native';
+const ids = native ? ['junak', 'odbrana'] : process.argv.slice(2);
 const licences =
   (await notices()) +
   '<script type="text/plain" id="three-license">' +
@@ -18,7 +19,8 @@ const licences =
 for (const id of ids.length ? ids : products) {
   if (!products.includes(id)) throw Error('Unknown 3D edition ' + id);
   const info = dioramaEdition(id);
-  const shared = settings(id, dioramaEdition);
+  const base = settings(id, dioramaEdition);
+  const shared = native ? (await import('../mobile/three/settings.mjs')).nativeSettings(base) : base;
   const game = info.game;
   const target = join(dir, 'dist', id);
   // Resolve presentation modules and input adapters for the new camera. The desktop builds keep their own painters.
@@ -105,6 +107,10 @@ for (const id of ids.length ? ids : products) {
     /<script[^>]+src=|url\(["']?https?:/i.test(html)
   )
     throw Error('Offline bundle incomplete');
+  if (native) {
+    (await import('../mobile/three/package.mjs')).pack(game, html);
+    continue;
+  }
   await mkdir(target, { recursive: true });
   await writeFile(join(target, 'index.html'), html);
   await writeFile(

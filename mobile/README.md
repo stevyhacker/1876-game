@@ -60,7 +60,40 @@ Play three books of six chapters. Drag to steer or tap the route. The hero attac
 - Unlock four heroes, find twelve relics, equip three at once and spend or refund stars across nine talents. Six pairs of gifts produce special combinations.
 - Campaign, the three-minute **Do zore** mode, daily challenge and endless play each have their own save. The daily run uses the date in Podgorica and a shared starting kit.
 
-## How to build
+## Standalone 3D apps
+
+Odbrana 3D, Katun 1876 3D and Posljednji junak 3D have their own app identifiers, icons and local saves. Their identifiers end in `odbrana3d`, `katun3d` and `junak3d`. The games use the device language to choose English or Montenegrin on the first launch. You can change the language from the title screen. Each app includes the whole game and works offline.
+
+Use Node 24 from the repository root. The native build bundles audio, fonts, graphics and the save bridge in each game's `mobile/dist/<id>/index.html`. It skips website analytics and network services.
+
+```sh
+npm ci
+npm --prefix pc ci --ignore-scripts
+npm --prefix diorama ci --ignore-scripts
+npm --prefix katun3d ci --ignore-scripts
+npm run mobile:3d
+```
+
+For Android 10 or later, use JDK 21 and Android SDK 36. The Gradle switch selects only the three 3D flavors. Release bundles require signing separately.
+
+```sh
+(cd mobile/android && ./gradlew -PthreeD=true assembleDebug bundleRelease lintRelease)
+```
+
+For iOS 16 or later, generate the dedicated project with `xcodegen generate --spec mobile/ios/three.yml`. Build the `Odbrana3d`, `Katun3d` and `Junak3d` schemes in `mobile/ios/Montenegro1876Three.xcodeproj`. Signing is disabled by default. For archives, provide the team's distribution identity and the matching profile per scheme.
+
+Run the following checks on a remote Linux runner with the Playwright browsers installed. The emulator checks use the debug APKs, a disposable Android 36 image and KVM. They exercise real touch input, the privacy screen, gameplay, rotation, backgrounding and restoring saves.
+
+```sh
+for game in odbrana junak katun; do
+  node mobile/three/playtest.mjs "$game" android chromium
+  node mobile/three/playtest.mjs "$game" iphone webkit
+done
+GAME_SIZE=800x1734 GAME_DENSITY=310 bash mobile/scripts/android-emulator.sh --3d
+GAME_SIZE=1280x1760 GAME_DENSITY=240 bash mobile/scripts/android-emulator.sh --3d
+```
+
+## How to build the 2D games
 
 Use the repository root and Node 22.18 or newer. Node 24 is a good choice for the built-in TypeScript and SQLite support. No credentials are needed for the offline edition.
 

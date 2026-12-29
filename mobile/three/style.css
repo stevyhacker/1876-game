@@ -1,0 +1,20 @@
+html.native3 {
+  --safe-top: max(env(safe-area-inset-top,0px),var(--cutout-top,0px),var(--camera,0px));
+  --safe-bottom: max(env(safe-area-inset-bottom,0px),var(--cutout-bottom,0px));
+  --safe-left: max(env(safe-area-inset-left,0px),var(--cutout-left,0px));
+  --safe-right: max(env(safe-area-inset-right,0px),var(--cutout-right,0px));
+  -webkit-touch-callout: none;
+}
+html.native3[data-camera-space] { --camera: 42px; }
+@media (orientation: landscape) {
+  html.native3[data-camera-space] {
+    --camera: 0px;
+    --safe-left: max(env(safe-area-inset-left,0px),var(--cutout-left,0px),44px);
+    --safe-right: max(env(safe-area-inset-right,0px),var(--cutout-right,0px),44px);
+  }
+}
+.native3 .game-privacy { line-height: 1.42; font-size: max(15px,1em); }
+.native3 .game-privacy a { display: inline-block; padding: 12px 0; color: #ffda8a; }
+.native3 .game-privacy h3 { margin-top: 1.15em; }
+.native3 #p-modal { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 12px); max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 14px); inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+.native3 :is([data-pc="edit-export"], [data-pc="edit-load"], [data-pc="screen"],[data-pc="join"]) { display:none!important; }

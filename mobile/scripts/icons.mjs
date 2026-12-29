@@ -20,7 +20,7 @@ async function profile(c, path, box) {
   const img = await loadImage(Buffer.from(svg));
   c.drawImage(img, 0, 0, 1024, 1024);
 }
-async function art(app) {
+async function art(app, three) {
   const canvas = createCanvas(1024, 1024),
     c = canvas.getContext('2d'),
     r = random(1876);
@@ -30,7 +30,7 @@ async function art(app) {
     c,
     1024,
     1024,
-    app === 'junak' ? ['#c6351e', '#ff9135', '#f15411'] : ['#e9a550', '#ffe9b8', '#ef9452'],
+    three ? (app === 'junak' ? ['#771526','#ea5435','#ffb22e'] : app === 'katun' ? ['#176383','#66c6cc','#ffdf8b'] : ['#203455','#6187ae','#ffb957']) : app === 'junak' ? ['#c6351e', '#ff9135', '#f15411'] : ['#e9a550', '#ffe9b8', '#ef9452'],
     195,
     0.54,
   );
@@ -92,12 +92,34 @@ function rgb(canvas) {
   ]);
 }
 for (const id of ['odbrana', 'katun', 'junak']) {
-  const large = await art(id);
+  const three = process.argv.includes('--3d');
+  const target = three ? id+'3d' : id;
+  const large = await art(id, three);
+  if (three) {
+    const c = large.getContext('2d');
+    c.save();
+    const ribbon = c.createLinearGradient(600,615,890,900);
+    ribbon.addColorStop(0,'#224855');
+    ribbon.addColorStop(1,'#081923');
+    c.translate(724,735);
+    c.rotate(-0.12);
+    c.lineWidth=22;
+    c.fillStyle=ribbon;
+    c.strokeStyle='#321d16';
+    c.beginPath(); c.roundRect(-161,-100,322,200,48); c.fill(); c.stroke();
+    c.lineWidth=11; c.strokeStyle='#ffdb87'; c.stroke();
+    // Bevelled numeral and D, drawn as paths to avoid platform fonts.
+    c.fillStyle='#ffde91';
+    const mark=new Path2D('M-122 -56 Q-82 -82 -47 -63 Q-8 -40 -43 -4 Q-6 17 -28 50 Q-55 86 -126 57 L-115 25 Q-58 48 -62 20 Q-64 10 -98 13 L-98 -13 Q-59 -11 -64 -30 Q-69 -45 -112 -28Z M-6 -66 L50 -66 Q123 -66 123 0 Q123 66 50 66 L-6 66 Z M34 -34 V34 H48 Q82 34 82 0 Q82 -34 48 -34 Z');
+    c.translate(0,7); c.fillStyle='#986038';c.fill(mark,'evenodd');
+    c.translate(0,-7);c.fillStyle='#ffedbc';c.fill(mark,'evenodd');
+    c.restore();
+  }
   const small = createCanvas(512, 512);
   small.getContext('2d').drawImage(large, 0, 0, 512, 512);
-  const catalog = 'ios/' + id + '.xcassets',
+  const catalog = 'ios/' + target + '.xcassets',
     ios = catalog + '/AppIcon.appiconset',
-    android = 'android/app/src/' + id + '/res/drawable-nodpi';
+    android = 'android/app/src/' + target + '/res/drawable-nodpi';
   const info = { author: '1876', version: 1 };
   const contents = async (dir, o) =>
     writeFile(dir + '/Contents.json', JSON.stringify({ ...o, info }, null, 2) + '\n');
