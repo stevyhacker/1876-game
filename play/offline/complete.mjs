@@ -59,6 +59,9 @@ try {
       extraHTTPHeaders: { DNT: '1' },
     });
     p.setDefaultTimeout(win ? 26000 : 60000);
+    if (live) {
+      await p.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }));
+    }
     p.on('pageerror', (e) => issues.push(e.message.slice(0, 150)));
     p.on('console', (e) => {
       if (
@@ -163,7 +166,12 @@ try {
           await p.locator('#o-gold:visible').waitFor();
         } else if (game === 'junak') {
           await pc('begin');
-          await pc('play:0');
+          // The hosted 3D game starts a new solo player directly in Grahovo.
+          // The offline edition and demos still open the campaign first.
+          if (live && slug === 'posljednji-junak-3d') {
+            await p.locator('#j-field:visible, [data-pc="play:0"]:visible').first().waitFor();
+          }
+          if (!(await p.locator('#j-field').isVisible())) await pc('play:0');
           await p.locator('[data-pc=pause]:visible').first().waitFor();
           if (kind === '3d') await p.keyboard.press('j');
         } else {
