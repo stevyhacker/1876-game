@@ -193,7 +193,7 @@ function bind(p: Gunner, field: Party, touch: boolean) {
     root.classList.toggle('fallen', !p.hp);
     put(
       hp,
-      p.hp
+      p.hp || !field.ally
         ? Math.ceil(p.hp) + ' / ' + p.spec.health
         : t('Pomoć', 'Help') + ' ' + Math.floor((100 * p.aid) / aidSeconds) + '%',
     );
@@ -258,6 +258,7 @@ function bind(p: Gunner, field: Party, touch: boolean) {
 export function display(s: Party) {
   const hud = el('#j-hud');
   const touch = touchControls();
+  delete hud.dataset.cue;
   hud.innerHTML = create(s, touch);
   if (touch) touchPress(el('.j-pause', hud), 'secondary');
   hud.classList.toggle('touch', touch);
@@ -278,7 +279,7 @@ export function display(s: Party) {
   const ctx = fit(map, 178, 118, 2);
   let last = -1;
   return (pads: number) => {
-    if (last >= 0 && s.now - last < 0.042) return;
+    if (!s.end && last >= 0 && s.now - last < 0.042) return;
     last = s.now;
     const q = s.quest,
       here = q ? chapters[q.id] : null;
@@ -296,7 +297,10 @@ export function display(s: Party) {
       q?.seal ? '✦ ' + lang.seal : s.combo >= 5 && s.chain > 0 ? s.combo + t(' u nizu', ' combo') : '',
     );
     if (q && here) {
-      const target = here.mission === 'defend' ? lang.wave + ' ' + Math.max(1, q.wave) + '/4' : time(here.par);
+      const target =
+        here.mission === 'defend'
+          ? lang.wave + ' ' + Math.max(1, q.wave) + '/4'
+          : (__JUNAK_HOSTED__ ? '★ ' : '') + time(here.par);
       put(
         where,
         roman[q.id] +
@@ -304,7 +308,7 @@ export function display(s: Party) {
           here.place +
           (s.elite ? '  ✦  ' + lang.elite : '') +
           '  ·  ' +
-          (touch ? time(s.now) + (here.mission === 'defend' ? ' · ' : ' / ') : '') +
+          (touch ? time(s.now) + (here.mission === 'defend' || __JUNAK_HOSTED__ ? ' · ' : ' / ') : '') +
           target,
       );
       put(brief, lang.objective(s));
@@ -314,7 +318,11 @@ export function display(s: Party) {
       put(
         where,
         lang.modeName(s.mode) +
-          (s.mode === 'endless' ? (touch ? ' · ' + time(s.now) : '') : ' · ' + time(Math.max(0, duration - s.now))),
+          (s.mode === 'endless'
+            ? touch
+              ? ' · ' + time(s.now)
+              : ''
+            : ' · ' + time(Math.max(0, duration - s.now))),
       );
       put(
         brief,
@@ -324,7 +332,7 @@ export function display(s: Party) {
       );
       width(bar, s.mode === 'endless' ? (s.now % 30) / 30 : s.now / duration);
     }
-    const hurt = !s.hp || (s.ally && !s.ally.hp);
+    const hurt = s.ally && (!s.hp || !s.ally.hp);
     let msg =
       !s.ally && s.now < 5
         ? pads
@@ -345,7 +353,8 @@ export function display(s: Party) {
         : t('Povuci za kretanje · Dodirni za udarac', 'Drag to move · Tap Strike to attack');
     } else if (manual && !s.ally && s.now < 6.6) {
       msg = pads
-        ? t('RT · Udarac     LT · Pariraj     RB · ', 'RT · Strike     LT · Parry     RB · ') + weaponAction(s)
+        ? t('RT · Udarac     LT · Pariraj     RB · ', 'RT · Strike     LT · Parry     RB · ') +
+          weaponAction(s)
         : legend(
             t(
               'WASD · Kretanje     J · Udarac     K · Pariraj     L · ',
@@ -380,7 +389,6 @@ export function display(s: Party) {
         );
       }
     }
-    if (q && q.until > s.now) msg = lang.translate(q.flash);
     if (manual && q) {
       const goal = current(s);
       if (
@@ -390,7 +398,48 @@ export function display(s: Party) {
         [s, s.ally].some((p) => p && p.hp && dist2(p.hero, goal) < 99 ** 2)
       )
         msg = t('Raščisti krug oko cilja', 'Clear the guards from the objective');
+      if (__JUNAK_HOSTED__ && s.tutorial && q.id === 0 && s.duel) {
+        const d = s.duel;
+        const route = touch
+          ? t('Dodirni strelicu', 'Tap the arrow')
+          : pads
+            ? t('Pomjeri lijevu palicu', 'Move the left stick')
+            : legend(t('WASD ili G', 'WASD or G'));
+        const strike = touch ? t('Udarac', 'Strike') : pads ? 'RT' : label('KeyJ');
+        const parry = touch ? t('Pariraj', 'Parry') : pads ? 'LT' : label('KeyK');
+        const near = s.enemies.some((m) => dist2(m, s.hero) <= (s.spec.radius + 6) ** 2);
+        let cue = '';
+        if (!near) {
+          cue = q.path.length ? '' : 'route';
+          msg = q.path.length
+            ? touch
+              ? t('Dodirni Udarac kad priđu', 'Tap Strike when the guards close in')
+              : strike + t(' · Udari kad priđu', ' · Strike when the guards close in')
+            : route +
+              (q.done === 3
+                ? t(' · Do kule sa barjakom', ' · Deliver to the tower')
+                : q.done
+                  ? t(' · Do sljedećeg pisma', ' · Find the next letter')
+                  : t(' · Priđi pismu', ' · Reach the letter'));
+        } else if (!q.done || !s.kills) {
+          cue = 'strike';
+          msg = strike + t(' · Jedan pritisak, jedan zamah', ' · One tap per swing');
+          if (d.attacks && !d.finishers)
+            msg = strike + t(' · Ponovi na zlatni znak', ' · Swing again on gold');
+          if (s.hp < s.spec.health && !d.parries) {
+            cue = 'guard';
+            msg = parry + t(' · Na zlatni znak, pa ', ' · On gold, then ') + strike;
+          }
+        } else if (!s.weapon && !s.reload) {
+          msg =
+            (touch ? weaponAction(s) : pads ? 'RB' : label('KeyL')) +
+            t(' · Odbij stražu', ' · Push the guards back');
+        }
+        if (d.counter > 0) cue = 'strike';
+        if (hud.dataset.cue !== cue) hud.dataset.cue = cue;
+      }
     }
+    if (q && q.until > s.now) msg = lang.translate(q.flash);
     if (s.slowed) msg = t('Blato usporava korak', 'Slowed by mud');
     if (hurt) msg = t('Pomozi saborcu. Ostani u krugu.', 'Revive your partner. Stay in the circle.');
     if (manual && s.duel && !s.ally) {

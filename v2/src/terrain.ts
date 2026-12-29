@@ -72,6 +72,26 @@ const colors: Palette[] = [
   },
 ];
 
+// Keep the same ink, landmarks and time-of-day effects while giving each side road
+// a distinct palette. Only the static background uses these colours.
+export function ambushStyle(biome: number): TerrainStyle {
+  const palette = { ...colors[biome] };
+  if (biome === 0) {
+    palette.sky = ['#618491', '#f7dfa7', '#e7a46a'];
+    palette.field = ['#446d52', '#739c59', '#96a855', '#8d984c', '#416543'];
+    palette.rock = ['#464040', '#8e7d69', '#f3ce99'];
+  } else if (biome === 2) {
+    palette.sky = ['#101e41', '#2b4d72', '#899db1'];
+    palette.field = ['#223953', '#365367', '#48677a', '#294a64', '#1b324c'];
+    palette.pines = ['#0c1c2b', '#103640', '#1e4951', '#618782'];
+  } else {
+    palette.sky = ['#802747', '#ea6151', '#ffbd78'];
+    palette.field = ['#644245', '#9c5550', '#c37749', '#a55b42', '#583437'];
+    palette.rock = ['#302637', '#7a4a54', '#e69f67'];
+  }
+  return { palette, paint: () => undefined };
+}
+
 export interface Landmark extends Point {
   kind: 'flame' | 'smoke' | 'mist';
   size: number;

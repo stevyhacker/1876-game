@@ -1,3 +1,4 @@
+import type { Veteran, Company } from '../../../pc/odbrana/highlands.ts';
 import type { Front } from '../../../mobile/odbrana/front.ts';
 import type { Enemy, Friend } from '../../../v2/src/battle.ts';
 import { heroes } from '../../../mobile/odbrana/arsenal.ts';
@@ -126,7 +127,9 @@ export function unit(
     stagger: clamp(e.hurt / 0.197),
     low,
     offset: e.id * 0.844,
-    shield: hostile && (e.kind === 'guard' || kind === 'ram'),
+    shield:
+      hostile &&
+      (e.kind === 'guard' || kind === 'ram' || ((e as Veteran).tactic === 'shield' && e.hp > e.max / 2)),
     drum: kind === 'drummer',
     pose: fall ? 'fallen' : undefined,
   };
@@ -172,8 +175,9 @@ export function unit(
     if (e.hurt > 0) v.sparks.add(x, y + top * 0.51, z + 6, 19, 21, 0xffb054, clamp(e.hurt * 4.41));
     if (hostile) {
       if (e.inspired) v.sparks.add(x, y + 9, z, 20, 14, 0xffaa39, 0.47);
-      if (e.slow > 0 || e.stun > 0) a.circle(i, at, size * 21, aqua, 1.49, '#91dfea30');
-      if (e.stun > 0)
+      const windingUp = chief && !!(e as Veteran).cast;
+      if (e.slow > 0 || (e.stun > 0 && !windingUp)) a.circle(i, at, size * 21, aqua, 1.49, '#91dfea30');
+      if (e.stun > 0 && !windingUp)
         for (let j = 0; j < 3; j++) {
           const ang = v.time * 4 + (j * turn) / 3;
           v.sparks.add(x + Math.cos(ang) * 9, y + top + 3, z + Math.sin(ang) * 9, 4, 4, 0x59e4ff, 1.4);
@@ -202,6 +206,11 @@ export function unit(
       c.translate(marker.x, marker.y - (health ? 14 : 8));
       const k = clamp(a.u, 0.62, 1.43);
       c.scale(k, k);
+      const medal = commander ? (b.config as Company).insignia : 0;
+      if (medal && [1, 2, 3].includes(medal)) {
+        const color = ['', '#d7955b', '#d8e8fa', gold][medal];
+        path(c, 'M-13 -8L-6 -5L0 -12L6 -5L13 -8L10 0L0 7L-10 0Z', color, ink, 2);
+      }
       path(c, 'M-8 -5L0 -2L8 -5L0 4Z', chief ? danger : heroes[b.config.hero].color, ink, 4);
       path(
         c,

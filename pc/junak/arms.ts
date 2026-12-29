@@ -6,7 +6,7 @@ import type { Words } from '../../mobile/junak/chronicle.ts';
 import { clamp } from '../../src/math.ts';
 export type Arm = 0 | 1 | 2;
 export type Branch = 0 | 1 | 2;
-export type Aim = Input & { look?: number; action?: Intent };
+export type Aim = Input & { look?: number; action?: Intent; evade?: number };
 type Choice = { name: Words; desc: Words };
 export const weapons: (Choice & {
   color: string;
@@ -98,10 +98,13 @@ export type Raider = Enemy & {
   role?: Role;
   skill?: number;
   prepare?: number;
+  channel?: number;
   direction?: number;
 };
+export const supportRadius = 177;
+export const supportTime = 0.72;
 export type Role = 'marksman' | 'drummer' | 'sapper' | 'shield' | 'doctor' | 'flanker';
-export const classes: Record<Role, { name: Words; desc: Words; color: string }> = {
+export const classes: Record<Role, { name: Words; desc: Words; duel?: Words; color: string }> = {
   marksman: {
     name: ['Strijelac', 'Sharpshooter'],
     desc: [
@@ -115,6 +118,10 @@ export const classes: Record<Role, { name: Words; desc: Words; color: string }> 
     desc: [
       'Bubanj pokreće četu u juriš. Prvo ućutkaj njega.',
       'His drum rushes nearby troops forward. Silence him first.',
+    ],
+    duel: [
+      'Bubanj pokreće četu u juriš. Udari dobošara prije nego što se krug zatvori.',
+      'The drum sends troops rushing forward. Hit the drummer before the ring closes.',
     ],
     color: '#ebb63a',
   },
@@ -139,6 +146,10 @@ export const classes: Record<Role, { name: Words; desc: Words; color: string }> 
     desc: [
       'Liječi ranjene u blizini, čak i zapovjednike.',
       'Heals the wounded within reach, including commanders.',
+    ],
+    duel: [
+      'Liječi ranjene u zelenom krugu. Udarcem prekini liječenje.',
+      'Heals the wounded in the green ring. Strike him to interrupt.',
     ],
     color: '#94edae',
   },
@@ -178,6 +189,7 @@ export type Arsenal = {
 export type Gunner = Journey & Arsenal;
 export type Party = Gunner & {
   pc: 1;
+  tutorial?: boolean;
   ally: Gunner | null;
   rounds: Bolt[];
   powder: Powder[];
@@ -444,6 +456,16 @@ export function enlist(s: Party) {
   }
   s.assigned = s.serial;
 }
+function canSupport(m: Raider, e: Enemy) {
+  return (
+    e.id !== m.id &&
+    e.hp > 0 &&
+    !e.sentry &&
+    e.stun <= 0 &&
+    dist2(e, m) <= supportRadius ** 2 &&
+    (m.role === 'doctor' ? e.hp < e.max : !e.charge && !e.wind)
+  );
+}
 export function special(s: Party, dt: number) {
   for (const m of s.enemies as Raider[]) {
     if (!m.role || m.hp <= 0) continue;
@@ -454,6 +476,14 @@ export function special(s: Party, dt: number) {
       const aim = Math.atan2(h.y - m.y, h.x - m.x),
         a = m.brace ?? aim;
       m.brace = a + clamp(Math.atan2(Math.sin(aim - a), Math.cos(aim - a)), -dt * 3, dt * 3);
+      continue;
+    }
+    // An active support action is committed, even if the hero leaves its
+    // trigger radius. A hit from either player breaks it before the pulse.
+    if (m.channel && (m.hit > 0 || m.sentry || m.stun > 0 || m.charge > 0 || m.wind > 0)) {
+      m.channel = 0;
+      m.skill = s.now + 2.4;
+      effect(s, 'spark', m, 0.23);
       continue;
     }
     if (m.sentry || m.stun > 0 || m.charge > 0 || m.wind > 0) {
@@ -480,7 +510,7 @@ export function special(s: Party, dt: number) {
       m.stun = 0.32;
       continue;
     }
-    if (s.now < (m.skill ?? 0) || d > 441 ** 2) continue;
+    if (!m.channel && (s.now < (m.skill ?? 0) || d > 441 ** 2)) continue;
     if (m.role === 'marksman' && d > 105 ** 2 && s.rounds.length < 42) {
       m.prepare = 1.04;
       m.direction = Math.atan2(h.y - m.y, h.x - m.x);
@@ -490,19 +520,33 @@ export function special(s: Party, dt: number) {
       m.skill = s.now + 6.9;
     } else if (m.role === 'doctor' || m.role === 'drummer') {
       const doc = m.role === 'doctor';
+      if (s.duel && !m.channel) {
+        if (m.hit > 0) continue;
+        if (!s.enemies.some((e) => canSupport(m, e))) {
+          m.skill = s.now + 0.65;
+          continue;
+        }
+        m.channel = supportTime;
+        m.cooldown = Math.max(m.cooldown, supportTime + 0.18);
+      }
+      if (m.channel) {
+        m.vx *= 0.55;
+        m.vy *= 0.55;
+        m.channel = Math.max(0, m.channel - dt);
+        if (m.channel) continue;
+      }
       let any = false;
       for (const e of s.enemies) {
-        if (e.hp <= 0 || e.id === m.id || e.sentry || e.stun > 0 || dist2(e, m) > 177 ** 2) continue;
-        if (doc && e.hp < e.max) {
+        if (!canSupport(m, e)) continue;
+        any = true;
+        if (doc) {
           e.hp = Math.min(e.max, e.hp + Math.min(22, Math.ceil(0.18 * e.max)));
           effect(s, 'heal', e, 0.6);
-          any = true;
-        } else if (!doc && !e.charge && !e.wind) {
+        } else {
           const a = Math.atan2(h.y - e.y, h.x - e.x);
           e.vx += Math.cos(a) * 223;
           e.vy += Math.sin(a) * 223;
           e.cooldown = Math.max(0, e.cooldown - 0.85);
-          any = true;
         }
       }
       if (any) {

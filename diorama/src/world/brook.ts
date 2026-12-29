@@ -35,6 +35,16 @@ export type River = {
 // the screen. A narrow river can continue across the portrait map as well.
 export class Brook {
   private crossings: Crossing[] = [];
+  private decks: { center: V; mesh: NonNullable<ReturnType<World['fixed']>> }[] = [];
+  // Only destructible crossings are moved. The abutments remain on the banks.
+  lowerDeck(x: number, z: number, amount: number) {
+    for (const { center, mesh } of this.decks) {
+      const drop = Math.hypot(center[0] - x, center[2] - z) < 72 ? amount : 0;
+      if (mesh.matrix.elements[13] === -drop * 38) continue;
+      mesh.matrix.makeTranslation(0, -drop * 38, 0);
+      mesh.matrixWorldNeedsUpdate = true;
+    }
+  }
   private line: River['line'];
   private height: River['height'];
   private r: number;
@@ -135,7 +145,7 @@ export class Brook {
     const rough = 4.92 * Math.sin(t * 0.064) + 1.77 * Math.sin(t * 0.217) + 2.31 * Math.cos(u * 0.11);
     return 21 * smooth((this.r + 12 - Math.abs(u - this.line(t)) + rough) / 27);
   };
-  private bridge(g: Carve, c: Crossing, f: Hearths, r: Roll) {
+  private bridge(g: Carve, c: Crossing, f: Hearths, r: Roll, part: 'whole' | 'piers' | 'deck') {
     const [x, y, z] = c.center,
       { length, span: w } = c;
     const angle = Math.atan2(-c.sin, c.cos);
@@ -143,79 +153,82 @@ export class Brook {
       l = length / n;
     g.at(pose(x, y + 1.9, z, angle, 0, Math.atan(c.grade)), () => {
       for (const side of [-1, 1]) {
-        g.block(
-          0,
-          -6.89,
-          side * (w * 0.5 - 5),
-          length,
-          7,
-          5.93,
-          c.stone ? 0x70624e : 0x5e3d29,
-          c.stone ? stone : wood,
-          1.01,
-        );
-        for (const i of [-1, 1]) {
-          const x = i * (length * 0.5 - 16);
-          g.block(x, -14, side * (w * 0.5 - 6), 22, 22, 19, limestone, stone, 1.49);
-          if (c.stone) {
-            g.block(x, -1, side * w * 0.5, 18, 24, 13, 0x8d8272, stone, 1.54);
-            g.block(x, 12, side * w * 0.5, 22, 5, 17, 0xb2a58f, stone, 1.43);
-          } else {
-            g.block(x, 1, side * (w * 0.5 - 2), 5.11, 38.01, 5.11, 0x72513e, wood, 0.62);
-            g.block(x, 16, side * (w * 0.5 - 2), 5.47, 2.73, 5.44, 0x4f4136, metal, 0.17);
+        if (part !== 'piers')
+          g.block(
+            0,
+            -6.89,
+            side * (w * 0.5 - 5),
+            length,
+            7,
+            5.93,
+            c.stone ? 0x70624e : 0x5e3d29,
+            c.stone ? stone : wood,
+            1.01,
+          );
+        if (part !== 'deck')
+          for (const i of [-1, 1]) {
+            const x = i * (length * 0.5 - 16);
+            g.block(x, -14, side * (w * 0.5 - 6), 22, 22, 19, limestone, stone, 1.49);
+            if (c.stone) {
+              g.block(x, -1, side * w * 0.5, 18, 24, 13, 0x8d8272, stone, 1.54);
+              g.block(x, 12, side * w * 0.5, 22, 5, 17, 0xb2a58f, stone, 1.43);
+            } else {
+              g.block(x, 1, side * (w * 0.5 - 2), 5.11, 38.01, 5.11, 0x72513e, wood, 0.62);
+              g.block(x, 16, side * (w * 0.5 - 2), 5.47, 2.73, 5.44, 0x4f4136, metal, 0.17);
+            }
           }
-        }
-        if (!c.stone) {
+        if (!c.stone && part !== 'piers') {
           g.block(0, 13, side * (w * 0.5 - 2), length - 26, 3.26, 3.41, 0x8a623d, wood, 0.47);
           g.block(0, 5.71, side * (w * 0.5 - 2), length - 26, 2.41, 2.47, 0x714326, wood, 0.41);
           for (let i = -1; i <= 1; i++)
             g.block(i * length * 0.246, 1, side * (w * 0.5 - 2), 4.14, 32.06, 4.1, 0x68472e, wood, 0.71);
         }
       }
-      for (let j = 0; j < n; j++) {
-        const x = (j + 0.5) * l - length * 0.5;
-        if (c.stone) {
-          for (let k = 0; k < 3; k++)
+      if (part !== 'piers')
+        for (let j = 0; j < n; j++) {
+          const x = (j + 0.5) * l - length * 0.5;
+          if (c.stone) {
+            for (let k = 0; k < 3; k++)
+              g.block(
+                x,
+                -4.24,
+                ((k - 1) * w) / 3,
+                l - 0.26,
+                8.64,
+                w / 3 - 0.14,
+                tint(0xb6ab98, 0.83 + r() * 0.22),
+                stone,
+                0.94,
+              );
+            for (const side of [-1, 1])
+              g.block(
+                x,
+                1.43,
+                side * w * 0.5,
+                l - 0.41,
+                9,
+                10.18,
+                tint(0x9c907a, 0.86 + r() * 0.18),
+                stone,
+                0.86,
+              );
+          } else {
             g.block(
               x,
-              -4.24,
-              ((k - 1) * w) / 3,
-              l - 0.26,
-              8.64,
-              w / 3 - 0.14,
-              tint(0xb6ab98, 0.83 + r() * 0.22),
-              stone,
-              0.94,
+              -1.93,
+              r() - 0.5,
+              l - 0.31,
+              4 + r() * 0.7,
+              w + 2.43 + r() * 4,
+              tint(0x865a37, 0.73 + r() * 0.51),
+              wood,
+              0.64,
             );
-          for (const side of [-1, 1])
-            g.block(
-              x,
-              1.43,
-              side * w * 0.5,
-              l - 0.41,
-              9,
-              10.18,
-              tint(0x9c907a, 0.86 + r() * 0.18),
-              stone,
-              0.86,
-            );
-        } else {
-          g.block(
-            x,
-            -1.93,
-            r() - 0.5,
-            l - 0.31,
-            4 + r() * 0.7,
-            w + 2.43 + r() * 4,
-            tint(0x865a37, 0.73 + r() * 0.51),
-            wood,
-            0.64,
-          );
-          for (const side of [-1, 1])
-            g.cone(x, 0.12, side * (w * 0.5 - 6.32), 0.79, 0.42, 0.76, 0x4e4138, metal, 6);
+            for (const side of [-1, 1])
+              g.cone(x, 0.12, side * (w * 0.5 - 6.32), 0.79, 0.42, 0.76, 0x4e4138, metal, 6);
+          }
         }
-      }
-      if (c.stone) lantern(g, 15 - length * 0.5, 21, -w * 0.5, f, 0.78);
+      if (c.stone && part !== 'deck') lantern(g, 15 - length * 0.5, 21, -w * 0.5, f, 0.78);
     });
   }
   build(
@@ -224,6 +237,7 @@ export class Brook {
     from: number,
     to: number,
     allow: (x: number, z: number) => boolean = () => true,
+    destructible = false,
   ) {
     const r = random(this.seed),
       v = land.world;
@@ -277,7 +291,14 @@ export class Brook {
         }
       });
     }
-    for (const c of this.crossings) v.fixed((g) => this.bridge(g, c, f, r));
+    this.decks = [];
+    for (const c of this.crossings) {
+      v.fixed((g) => this.bridge(g, c, f, r, destructible ? 'piers' : 'whole'));
+      if (destructible) {
+        const mesh = v.fixed((g) => this.bridge(g, c, f, r, 'deck'));
+        if (mesh) this.decks.push({ center: c.center, mesh });
+      }
+    }
   }
   // Spawn a single ring at touchdown. Leave it in the river when the
   // character moves on, so fast crossings leave a trail of footfalls.

@@ -28,9 +28,17 @@ const renderer = {
       contents: await readFile(path),
       loader: channel === 'offline' || basename(path) === 'tile.wav' ? 'dataurl' : 'file',
     }));
-    b.onResolve({ filter: /\/(view|cover|books|music)\.ts$/ }, (a) => {
+    b.onResolve({ filter: /\/(view|cover|books|panel|music)\.ts$/ }, (a) => {
       if (a.importer !== join(pc, 'katun/main.ts')) return;
-      if (['./view.ts', './books.ts', '../../src/game/music.ts', '../../v6/src/cover.ts'].includes(a.path))
+      if (
+        [
+          './view.ts',
+          './books.ts',
+          './panel.ts',
+          '../../src/game/music.ts',
+          '../../v6/src/cover.ts',
+        ].includes(a.path)
+      )
         return { path: join(here, 'src', basename(a.path)) };
     });
     // Add the browser-only handoff to the desktop controller without
@@ -43,7 +51,7 @@ const renderer = {
         contents: [
           "import {browserSession as sessionStorage} from '../../katun3d/src/session.ts';",
           source,
-          'HomesteadView.afterRescue = (estate) => {',
+          'HomesteadView.afterActivity = (estate) => {',
           '  if (view && s === estate) { harvest(); refresh(); save(); }',
           '};',
         ].join('\n'),
@@ -89,6 +97,7 @@ for (const mod of [
   'pc/katun/market.ts',
   'pc/katun/family.ts',
   'katun3d/src/view.ts',
+  'katun3d/src/panel.ts',
   'katun3d/src/session.ts',
   'katun3d/src/cover.ts',
 ]) {

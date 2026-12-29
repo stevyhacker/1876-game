@@ -1,4 +1,4 @@
-import { parrySpark } from '../../../pc/junak/duel.ts';
+import { parrySpark, finisherSpark, counterSpark } from '../../../pc/junak/duel.ts';
 import type { Party, Gunner } from '../../../pc/junak/arms.ts';
 import { type Fx } from '../../../v5/src/field.ts';
 import { Ink, gold, danger, aqua } from '../world/ink.ts';
@@ -150,6 +150,35 @@ export function effects(b: Ink, p: Gunner, low: boolean) {
       }
       case 'spark':
       case 'hit': {
+        if (e.kind === 'spark' && (e.size === finisherSpark || e.size === counterSpark)) {
+          // A riposte thrust carries the light straight through the target.
+          // A third cut scatters a wider fan from the same contact point.
+          const counter = e.size === counterSpark;
+          const color = counter ? 0x97edff : 0xffbe4e;
+          const height = y + (e.type === 'chief' ? 52 : e.type === 'runner' ? 29 : 38);
+          v.sparks.add(x, height, z, 28, 27, color, f * f);
+          if (!low) {
+            const arc = counter ? 0.49 : 1.58;
+            v.lamp(x, height, z, (counter ? -134 : 134) * f, false, 2.58);
+            for (let j = 0; j < 19; j++) {
+              const a = e.angle + arc * Math.sin(j * 2.46);
+              const d = (1 - f * f) * ((counter ? 59 : 32) + ((j * 29) % 43));
+              const rise = (17 + ((j * 43) % 74)) * u - 73 * u * u;
+              v.sparks.add(
+                x + d * Math.cos(a),
+                height + rise,
+                z + d * Math.sin(a),
+                1.29,
+                1 + 6 * f,
+                j % 3 ? color : 0xfff6d0,
+                f,
+                -0.43,
+                a + u,
+              );
+            }
+          }
+          break;
+        }
         const height = y + (e.kind === 'spark' && e.size === parrySpark ? 47 : 20);
         if (!low)
           sparkShower(

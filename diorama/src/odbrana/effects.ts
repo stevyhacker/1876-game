@@ -7,14 +7,15 @@ import type { Valley } from './atlas.ts';
 import { unit } from './units.ts';
 import { muzzle } from './forts.ts';
 import { falcon } from './wings.ts';
-function fly(a: Valley, shot: Shot, low: boolean) {
+function fly(a: Valley, shot: Shot, low: boolean, lag: number) {
   const { v } = a,
     k = shot.kind,
-    t = clamp(shot.time / shot.duration),
+    t = clamp((shot.time - lag) / shot.duration),
     target = shot.enemy ?? shot.to;
   const start = shot.source ? muzzle(a, shot.source as Fort, target) : a.at(shot.from, 235);
   const end = a.at(target, k === 'tower' ? 21 : 3);
-  const arc = k === 'keep' ? 98 : k === 'tower' ? 8 : 55;
+  // Constant vertical acceleration. A shell spends longer aloft on distant shots.
+  const arc = k === 'slide' ? 57 : clamp(shot.duration ** 2 * 258, 2, 142);
   const at = (n: number): V => [
     mix(start[0], end[0], n),
     mix(start[1], end[1], n) + 4 * n * (1 - n) * arc,
@@ -22,7 +23,9 @@ function fly(a: Valley, shot: Shot, low: boolean) {
   ];
   const p = at(t);
   if (k === 'tower') {
-    v.put('tracer', beamPose(at(t - 0.116), p), (g) => g.cone(0, -0.5, 0, 0.1, 1, 1.32, 0xffeca4, lit));
+    v.put('tracer', beamPose(at(t - 0.022 / shot.duration), p), (g) =>
+      g.cone(0, -0.5, 0, 0.1, 1, 1.32, 0xffeca4, lit),
+    );
     v.sparks.add(...p, 6, 6, 0xffd68c, 1.3);
   } else {
     const slide = k === 'slide';
@@ -52,10 +55,10 @@ function float(i: Ink, amount: number, x: number, y: number, scale: number, dang
   c.strokeText(label, x, y);
   c.fillText(label, x, y);
 }
-export function effects(a: Valley, i: Ink, b: Front, events: FieldArt['effects'], low: boolean) {
+export function effects(a: Valley, i: Ink, b: Front, events: FieldArt['effects'], low: boolean, lag = 0) {
   const v = a.v,
     c = i.c;
-  for (const shot of b.shots) fly(a, shot, low);
+  for (const shot of b.shots) fly(a, shot, low, lag);
   for (const e of events) {
     const k = e.kind,
       t = clamp((b.time - e.start) / e.life),
@@ -84,7 +87,11 @@ export function effects(a: Valley, i: Ink, b: Front, events: FieldArt['effects']
             d = (0.51 + 0.16 * (j % 4)) * r * ease;
           const px = x + Math.sin(angle) * d,
             pz = z + Math.cos(angle) * d;
-          const py = h + 5 * t * f * r * (0.41 + 0.16 * (j % 5)) - (major ? 0 : t * 17);
+          const air = t * (1.24 + (j % 3) * 0.08);
+          const bounce = air <= 1 ? air * (1 - air) : (air - 1) * Math.max(0, 1.4 - air) * 0.8;
+          const py = major
+            ? v.groundY(px, pz) + 3 + bounce * r * (2 + 0.59 * (j % 5))
+            : h + 5 * t * f * r * (0.41 + 0.16 * (j % 5)) - t * 17;
           if (major && j % 2 === 1) {
             v.dust.add(px, py, pz, 12 + 22 * t, 9 + 21 * t, 0x88694e, f * 0.79);
             v.put('cut', pose(px, py, pz, t * 7, angle, 0, f), (g) =>

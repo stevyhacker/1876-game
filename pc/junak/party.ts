@@ -1,4 +1,4 @@
-import { manual, equip, validDuel, intercept, deflect, engage, targetXP } from './duel.ts';
+import { manual, equip, validDuel, intercept, deflect, engage, targetXP, combatTick } from './duel.ts';
 import { chapters } from './catalog.ts';
 import {
   start,
@@ -40,9 +40,11 @@ import {
   armAttack,
   enlist,
   special,
+  supportTime,
   projectiles,
   type Arm,
   type Gunner,
+  type Raider,
   type Party,
   type Aim,
 } from './arms.ts';
@@ -141,6 +143,20 @@ export function deploy(l: Roster, mode: Mode, id = 0, elite = false, seed?: numb
     }
   }
   enlist(s);
+  if (__JUNAK_HOSTED__ && s.quest?.id === 0 && !s.ally && !elite && !l.stars[0]) {
+    // Grahovo starts 285 units from the letter, already inside the 315-unit
+    // ambush trigger. For a first solo run, teach the duel with two infantry
+    // at that post. All later patrols, rewards and combat timings are intact.
+    s.tutorial = true;
+    s.quest.awake |= 1;
+    let guards = 0;
+    s.enemies = s.enemies.filter((m) => {
+      if (m.band !== 0) return true;
+      if (m.type !== 'line' || ++guards > 2) return false;
+      m.sentry = undefined;
+      return true;
+    });
+  }
   return s;
 }
 export function resumable(s: Party | null): s is Party {
@@ -167,6 +183,16 @@ export function resumable(s: Party | null): s is Party {
       return false;
     if (s.rounds.some((b) => !Array.isArray(b.skip) || !Number.isFinite(b.vx) || (b.caster === 2 && !s.ally)))
       return false;
+    for (const e of s.enemies as Raider[]) {
+      if (e.channel === undefined) continue;
+      if (
+        !Number.isFinite(e.channel) ||
+        e.channel < 0 ||
+        e.channel > supportTime ||
+        (e.role !== 'doctor' && e.role !== 'drummer')
+      )
+        return false;
+    }
     for (const p of [s, s.ally])
       if (
         p &&
@@ -355,7 +381,7 @@ function crown(p: Gunner) {
   p.events.push('seal');
   effect(p, 'flare', p.hero, 0.68, 0, 188);
 }
-export const quantum = 1 / 90;
+export const quantum = combatTick;
 export function step(s: Party, a: Aim, b: Aim, dt = quantum) {
   if (s.end || delayed(s) || !(dt > 0) || dt > 0.05) return;
   s.now += dt;
@@ -372,7 +398,20 @@ export function step(s: Party, a: Aim, b: Aim, dt = quantum) {
     if (!was) s.hp = 0;
   } else if (a.x || a.y || a.dash) s.quest.path = [];
   else {
-    const nav = steerPath(s);
+    // Don't march straight past the first duel when using the objective
+    // shortcut. The route continues after the guard is pushed back or beaten.
+    // A direction, dash or tap elsewhere still takes over immediately.
+    const target = s.quest.path.at(-1);
+    const blocked =
+      __JUNAK_HOSTED__ &&
+      s.tutorial &&
+      !s.quest.done &&
+      target &&
+      dist2(target, chapters[0].stops[0]) < 59 ** 2 &&
+      s.enemies.some(
+        (m) => m.band === 0 && m.hp > 0 && m.stun <= 0 && dist2(m, s.hero) < (0.8 * s.spec.radius) ** 2,
+      );
+    const nav = blocked ? null : steerPath(s);
     if (nav && (!manual || !a.action)) a = { ...a, ...nav };
   }
   if (p) bind(s, p);

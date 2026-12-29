@@ -3,11 +3,28 @@ import { world } from '../world/stage.ts';
 import { Ink, ink, gold, aqua, danger, path } from '../world/ink.ts';
 import { heading, Samples } from '../world/motion.ts';
 import { figure } from '../world/figures.ts';
-import { onBeat, imminent, guarding, parriedAt } from '../../../pc/junak/duel.ts';
+import {
+  onBeat,
+  imminent,
+  guarding,
+  parriedAt,
+  chargeRange,
+  finisherSpark,
+  counterSpark,
+} from '../../../pc/junak/duel.ts';
 import { type Hearths } from '../world/forge.ts';
 import { dist2, type Point } from '../../../v5/src/field.ts';
 import { bossKind } from '../../../mobile/junak/adventure.ts';
-import { classes, weapons, type Party, type Raider, type Gunner, type Aim } from '../../../pc/junak/arms.ts';
+import {
+  classes,
+  weapons,
+  supportTime,
+  supportRadius,
+  type Party,
+  type Raider,
+  type Gunner,
+  type Aim,
+} from '../../../pc/junak/arms.ts';
 import { aidRadius, aidSeconds, quantum } from '../../../pc/junak/party.ts';
 import { isRedoubt } from './redoubt.ts';
 import { rivers, daylight, elevation, highlands } from './basin.ts';
@@ -133,8 +150,15 @@ export class Stage {
       other = s.ally && this.velocity(s.ally.hero);
     const tilt = 0.616;
     const smooth = dt > 0 && !low ? 1 - Math.exp(-dt * 9.1) : 1;
+    // Frame the point where the finishing strike actually landed. Leave the
+    // simulation clock and input timing untouched, and never crop a partner.
+    const impact =
+      !low && !q && s.fx.find((e) => e.kind === 'spark' && (e.size === finisherSpark || e.size === counterSpark));
+    const pulse = impact ? Math.sin(Math.PI * (impact.ttl / impact.span) ** 2) : 0;
     const single =
-      (w < h ? Math.max(Math.min(w / 438, h / 631), h / 1180) : Math.min(w / 740, h / 449)) * this.zoom;
+      (w < h ? Math.max(Math.min(w / 438, h / 631), h / 1180) : Math.min(w / 740, h / 449)) *
+      this.zoom *
+      (1 + pulse * 0.079);
     const wide = q
       ? Math.min(single, w / (Math.abs(p.x - q.x) + 386), h / (Math.abs(p.y - q.y) * 0.736 + 375))
       : single;
@@ -145,8 +169,8 @@ export class Stage {
     const vx = other ? (lead.vx + other.vx) / 2 : lead.vx;
     const vz = other ? (lead.vy + other.vy) / 2 : lead.vy;
     const look = low ? 0 : 0.102 * Math.min(1, 204 / (Math.hypot(vx, vz) || 1));
-    const fx = (q ? (p.x + q.x) * 0.5 : p.x) + vx * look;
-    const fz = (q ? (p.y + q.y) * 0.5 : p.y) + vz * look;
+    const fx = (q ? (p.x + q.x) * 0.5 : p.x) + vx * look + (impact ? pulse * 11 * Math.cos(impact.angle) : 0);
+    const fz = (q ? (p.y + q.y) * 0.5 : p.y) + vz * look + (impact ? pulse * 11 * Math.sin(impact.angle) : 0);
     const xlim = Math.min(921, Math.max(0, 1542 - sw * 0.5)),
       zlim = Math.min(605, Math.max(0, 1080 - sh * 0.68));
     this.x += (clamp(fx, -xlim, xlim) - this.x) * smooth;
@@ -224,6 +248,14 @@ function champion(stage: Stage, p: Gunner, low: boolean, aim: Aim) {
   else if (aim.look !== undefined) desired = bearing(aim.look);
   else if (cutting && du.beat === 1 && du.link > 0.28) desired = bearing(du.angle);
   const range = !gun && du?.contact ? stage.reach(h, du.angle) : guard?.range;
+  // Load the rear foot on the third cut, then drive over the lead foot.
+  // A parry counter goes straight forward without the extra backswing.
+  const heavy = cutting && du.beat >= 3 && fire > 0 && !low;
+  const lean = heavy
+    ? du.beat === 4
+      ? 0.13 * Math.sin(Math.PI * fire) ** 2
+      : 0.14 * Math.sin(Math.PI * clamp((0.77 - fire) / 0.77)) - 0.085 * Math.sin(Math.PI * clamp((1 - fire) / 0.34))
+    : 0;
   const tone = first ? gold : aqua;
   const s = 1.09;
   v.guard(x, y + 34, z, first ? 0 : 1);
@@ -244,6 +276,7 @@ function champion(stage: Stage, p: Gunner, low: boolean, aim: Aim) {
     coat: suits[p.kit.hero],
     gun,
     attack: fire,
+    lean,
     guard: blocking,
     range,
     across: !!du && du.beats === 1 && du.link > 0.112,
@@ -325,6 +358,40 @@ function champion(stage: Stage, p: Gunner, low: boolean, aim: Aim) {
     v.lamp(a, y + 46, d, 117, false, 3);
   }
 }
+function lane(b: Ink, m: Raider, tone: string) {
+  const reach = chargeRange(m),
+    r = m.r + 20,
+    dx = Math.cos(m.angle),
+    dy = Math.sin(m.angle);
+  const at = (along: number, side: number) => ({
+    x: m.x + dx * along - dy * side,
+    y: m.y + dy * along + dx * side,
+  });
+  // The threat is a swept disc, including both rounded ends. Sample the
+  // terrain along each side so the cue doesn't float above a hillside.
+  const c = b.c;
+  c.beginPath();
+  for (const sign of [1, -1]) {
+    const edge = sign === 1 ? reach : 0;
+    for (let i = 0; i <= 6; i++) {
+      const p = b.at(at(edge + sign * (i / 6 - 1) * reach, -sign * r), 3);
+      c.lineTo(p.x, p.y);
+    }
+    for (let i = 1; i <= 10; i++) {
+      const a = (Math.PI * i) / 10;
+      const p = b.at(at(edge + sign * r * Math.sin(a), -sign * r * Math.cos(a)), 3);
+      c.lineTo(p.x, p.y);
+    }
+  }
+  c.closePath();
+  c.fillStyle = tone + '22';
+  c.fill();
+  b.stroke(tone + 'da', 1.7);
+  if (reach > 25) {
+    const tip = reach - 3;
+    b.trail([at(tip - 13, -11), at(tip, 0), at(tip - 13, 11)], 4, tone, 2.8);
+  }
+}
 function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
   const { v, b } = stage,
     point = stage.at(m),
@@ -332,7 +399,7 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
     z = point.y,
     y = v.groundY(x, z),
     size = sizeOf(m);
-  if (!v.visible(x, y, z, 110) && !m.prepare) return;
+  if (!v.visible(x, y, z, 110) && !m.prepare && !m.channel && m.wind <= 0 && m.charge <= 0) return;
   const chief = m.type === 'chief',
     fast = m.type === 'runner',
     role = m.role;
@@ -370,9 +437,19 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
         : follow
           ? 0.39 * follow
           : 0;
-  if (m.wind > 0) {
-    if (chief || fast) b.aimed(m, chief ? 227 : 159, danger + 'cd', '#b617183f', m.angle, 0.31);
-    else b.aimed(m, m.r + 41, danger, '#b2241b24', attackAngle, 2.4);
+  const timed = imminent(m, s) || (s.ally && imminent(m, s.ally));
+  const tone = timed ? gold : danger;
+  if (charging && (m.wind > 0 || m.charge > 0)) lane(b, m, tone);
+  else if (m.wind > 0) {
+    b.circle(m, m.r + 41, tone + 'aa', 1.4, 1, tone + '15');
+    b.circle(m, m.r + 41, tone, 2.8, 1 - m.wind / wind);
+  }
+  const channel = m.channel ? clamp(1 - m.channel / supportTime) : 0;
+  if (role && channel) {
+    const color = classes[role].color;
+    b.circle(m, supportRadius, color + 'bf', 1.6, 1, color + '10');
+    b.circle(m, supportRadius, color, 3, channel);
+    if (!low) b.circle(m, supportRadius * (1 - channel), color + 'a6', 1.6);
   }
   if (m.prepare) {
     const a = m.direction!,
@@ -407,7 +484,7 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
     deflected: blocked,
     checked: blocked || melee?.checked,
     range: melee?.range,
-    lean: blocked ? -0.29 * Math.sin(Math.PI * bounce) : 0,
+    lean: blocked ? -0.29 * Math.sin(Math.PI * bounce) : low ? 0 : 0.2 * Math.sin(Math.PI * channel),
     stagger: clamp(m.hit / 0.16),
     low,
   });
@@ -417,11 +494,14 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
   const at = b.at(point, 86 * size);
   if (m.wind > 0 || m.charge > 0) {
     const c = b.c;
-    const timed = imminent(m, s) || (s.ally && imminent(m, s.ally));
     c.save();
     c.translate(at.x, at.y - 13);
     const k = timed ? 1.28 : 0.94;
     c.scale(k, k);
+    if (m.wind > 0) {
+      b.ring(0, 0, 12, ink + 'c0', 3.5);
+      b.ring(0, 0, 12, tone, 2, 1 - m.wind / wind);
+    }
     path(c, 'M0 -10L8 -1L0 9L-8 -1Z', timed ? '#ffe38a' : '#9d2818', ink, 2.52);
     path(c, 'M-1 -6L1 -6L.7 0H-.7ZM-1 2H1V4H-1Z', timed ? '#42250e' : '#ffdfa1');
     c.restore();
@@ -429,14 +509,20 @@ function foe(stage: Stage, s: Party, m: Raider, low: boolean) {
     const accent = chief ? ['#ff8934', '#69dbff', '#d78aff'][bossKind(s, m)] : classes[role!].color;
     const c = b.c;
     c.save();
-    c.translate(at.x, at.y - 6);
+    c.translate(at.x, at.y - (channel ? 14 : 6));
+    if (channel) {
+      b.spot(0, 0, 11, ink + 'd8');
+      b.ring(0, 0, 11, accent, 2.4, channel);
+    }
     path(
       c,
       chief
         ? 'M-9 1L-12 -7L-5 -4L0 -11L5 -4L12 -7L9 1Z'
         : role === 'doctor'
           ? 'M-2 -7H2V-3H6V1H2V5H-2V1H-6V-3H-2Z'
-          : 'M-5 -2L0 -8L5 -2L0 3Z',
+          : role === 'drummer'
+            ? 'M-6 -5Q0 -8 6 -5V3Q0 7 -6 3ZM-5 -3L-2 2L1 -3L4 2V-3Z'
+            : 'M-5 -2L0 -8L5 -2L0 3Z',
       accent,
       ink,
       1.81,

@@ -97,7 +97,7 @@ export interface Wave {
   title: string;
   groups: Group[];
 }
-const wave = (title: string, ...groups: Group[]): Wave => ({ title, groups });
+export const wave = (title: string, ...groups: Group[]): Wave => ({ title, groups });
 interface Field {
   name: string;
   roman: string;
@@ -110,7 +110,7 @@ interface Field {
   start: Point;
   waves: Wave[];
 }
-function field(
+export function field(
   name: string,
   roman: string,
   when: string,

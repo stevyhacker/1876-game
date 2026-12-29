@@ -599,7 +599,7 @@ export class Front extends Battle {
     };
   }
   static resume(save: Tape | Position, sink: Sink = () => {}) {
-    if (save.version === 1) return Front.replay(save, sink);
+    if (save.version === 1) return this.replay(save, sink);
     if (
       save.version !== 2 ||
       save.config.mode !== 'endless' ||
@@ -609,7 +609,7 @@ export class Front extends Battle {
       !Number.isSafeInteger(save.stream.sequence)
     )
       throw Error('Bad position');
-    const b = new Front(save.config, sink);
+    const b = new this(save.config, sink);
     b.restoreStream(save.stream.seed, save.stream.sequence);
     for (const key of persistentFields) {
       const v = save.state[key];
@@ -655,7 +655,7 @@ export class Front extends Battle {
       tape.moves.length > 1500
     )
       throw Error('Bad recording');
-    const state = new Front(tape.config);
+    const state = new this(tape.config);
     state.replaying = true;
     const advance = (until: number) => {
       if (!Number.isSafeInteger(until) || until < state.clock || until > tape.at) throw Error('Bad time');

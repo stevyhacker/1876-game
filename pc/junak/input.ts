@@ -200,13 +200,22 @@ export class Controls {
           (code === 'ShiftRight' || code === 'Enter' || code === 'NumpadEnter' || code === 'ControlRight')
             ? 1
             : 0;
-        if (['Space', 'ShiftLeft', 'ShiftRight'].includes(code)) this.tap[index].dash = true;
-        else if (['KeyE', 'KeyQ', 'Enter', 'NumpadEnter', 'ControlRight'].includes(code))
+        if (['Space', 'ShiftLeft', 'ShiftRight'].includes(code)) {
+          const tap = this.tap[index];
+          tap.dash = true;
+          // A quick sidestep can start and end between two render frames.
+          // Snapshot only the heading, never the movement keys themselves.
+          if (manual) {
+            const { x, y } = this.direction(team, index);
+            tap.evade = x || y ? Math.atan2(y, x) : undefined;
+          }
+        } else if (['KeyE', 'KeyQ', 'Enter', 'NumpadEnter', 'ControlRight'].includes(code))
           this.tap[index].call = true;
         else {
           const cmd = (
             {
               KeyM: 'orders',
+              KeyG: __JUNAK_HOSTED__ ? 'navigate' : '',
               Tab: 'orders',
               KeyH: 'hide',
               KeyP: 'pause',
@@ -278,7 +287,9 @@ export class Controls {
   poll(now: number) {
     const active = this.hooks.active(),
       joined = !!this.hooks.party()?.ally;
-    const list = (navigator.getGamepads?.() ?? []).filter((p): p is Gamepad => !!p && p.connected);
+    // An embedding page can disallow the Gamepad API. Keep keyboard and
+    // touch input working instead of letting SecurityError kill the loop.
+    const list = this.gamepads().filter((p): p is Gamepad => !!p && p.connected);
     if (list.length < this.pads.length && active) {
       this.hooks.pause();
       notify(t('Kontroler je isključen.', 'Controller disconnected.'));
@@ -347,15 +358,27 @@ export class Controls {
       }
     }
   }
-  sample(s: Party, b: Stage) {
+  private gamepads() {
+    try {
+      return navigator.getGamepads?.() ?? [];
+    } catch {
+      this.gamepads = () => [];
+      return [];
+    }
+  }
+  private direction(team: boolean, player: number) {
     const held = (code: string) => Number(this.keys.has(code));
+    const arrows = team ? player : 1;
+    return {
+      x: (player ? 0 : held('KeyD') - held('KeyA')) + arrows * (held('ArrowRight') - held('ArrowLeft')),
+      y: (player ? 0 : held('KeyS') - held('KeyW')) + arrows * (held('ArrowDown') - held('ArrowUp')),
+    };
+  }
+  sample(s: Party, b: Stage) {
     const a = this.tap[0],
       p = this.tap[1];
-    a.x = held('KeyD') - held('KeyA');
-    a.y = held('KeyS') - held('KeyW');
-    const arrows = s.ally ? p : a;
-    arrows.x += held('ArrowRight') - held('ArrowLeft');
-    arrows.y += held('ArrowDown') - held('ArrowUp');
+    Object.assign(a, this.direction(!!s.ally, 0));
+    if (s.ally) Object.assign(p, this.direction(true, 1));
     if (this.manual) {
       const q = b.pick(this.cursor.x, this.cursor.y);
       a.look = Math.atan2(q.y - s.hero.y, q.x - s.hero.x);

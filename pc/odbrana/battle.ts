@@ -1,3 +1,5 @@
+import { observe } from './insights.ts';
+import { ValleyFront } from './highlands.ts';
 import { mapGestures, menuIcon, rockfall, touchControls } from './touch.ts';
 import { scenery } from './scenery.ts';
 import { legend } from '../core/keys.ts';
@@ -69,7 +71,8 @@ export class Battlefield {
   field: HTMLElement;
   pane: HTMLElement;
   map: HTMLElement;
-  art: FieldArt & { beforeStep?: () => void; fraction?: number };
+  private insights: ReturnType<typeof observe>;
+  art: FieldArt & { rendered?: boolean; beforeStep?: () => void; fraction?: number };
   b: Front;
   focus: Focus = emptyFocus();
   speed = 1;
@@ -91,6 +94,7 @@ export class Battlefield {
     const h = heroes[b.config.hero];
     const m = b.field;
     const touch = this.touch;
+    if (b instanceof ValleyFront) this.insights = observe(b, touch);
     const zoom = `<div class="o-zoom">${button('minus', '−', 'small', '−')}${button('fit', '100%', 'small', t('Prikaži sve', 'Fit map') + ' · 0')}${button('plus', '+', 'small', '+')}</div>`;
     const belt = `<div class="o-belt">${power('hero', 'H', portrait(b.config.hero), touch ? t('Junak', 'Hero') : h.name, touch ? t('Dodirni put da pomjeriš junaka.', 'Tap the road to move your hero.') : t('Desni klik na put pomjera junaka.', 'Right-click the road to move your hero.'))}
         ${power('skill', 'Q', icon('seal'), word(h.ability), word(h.tip))}
@@ -460,7 +464,7 @@ export class Battlefield {
         button(
           'raise:' + branch,
           `<b>${key(String(branch + 1))} ${name}</b><small>${detail}</small>${gold(price)}`,
-          'o-upgrade',
+          'o-upgrade' + (b instanceof ValleyFront && s.level === 2 ? ' o-branch-' + branch : ''),
           '',
           price > b.cash,
         );
@@ -626,7 +630,7 @@ export class Battlefield {
       if (this.touch && id !== 'skill') node.setAttribute('aria-pressed', String(order === id));
       el('output', node).textContent = cool > 0.01 ? Math.ceil(cool) + 's' : '';
     }
-    const hint = this.touch
+    let hint = this.touch
       ? this.touchHint()
       : order
         ? orderTitle(order) + ' · ' + this.aimPrompt()
@@ -637,12 +641,45 @@ export class Battlefield {
               ? t('Klikni + za gradnju', 'Click + to build')
               : t('Pozovi prvi talas', 'Call the first wave') + '  ·  ' + legend('Space')
             : '';
+    if (
+      !hint &&
+      !order &&
+      this.focus.site < 0 &&
+      b instanceof ValleyFront &&
+      !b.boss &&
+      b.time - b.report.notice < 4
+    ) {
+      hint =
+        b.report.last === 'shield'
+          ? t('Štitovi · koristi topove', 'Shields · use artillery')
+          : b.report.last === 'scatter'
+            ? t('Raštrkani · koristi kule', 'Spread out · use towers')
+            : t('Prodor · pošalji junaka', 'Infiltrators · send hero');
+    }
     const message = el('.o-message', this.field);
     message.hidden = !hint;
     message.textContent = hint;
     const badge = el('.o-boss', this.field);
     badge.hidden = !b.boss || !!hint;
-    if (b.boss) el('strong', badge).textContent = word(leaders[b.field.boss ?? 'ram'][0]);
+    if (b.boss) {
+      let name = word(leaders[b.field.boss ?? 'ram'][0]);
+      if (b instanceof ValleyFront && b.boss) {
+        const e = b.boss;
+        const threat =
+          e.cast === 'charge'
+            ? t('Juriš', 'Charge')
+            : e.cast === 'barrage'
+              ? t('Paljba', 'Barrage')
+              : t('Zbor', 'Rally');
+        name = e.cast
+          ? threat + ' · ' + t('Junak ili odron', 'Hero or Rockfall')
+          : (e.interrupted ?? 0) > b.time
+            ? t('Prekinuto', 'Interrupted')
+            : name + ' · ' + ['I', 'II', 'III'][(e.phase ?? 1) - 1];
+        badge.classList.toggle('o-warning', !!e.cast);
+      }
+      el('strong', badge).textContent = name;
+    }
     if (this.lastLane !== String(b.wave) && !this.root.classList.contains('o-choice')) this.scout();
     const send = el<HTMLButtonElement>('[data-pc="send"]', this.root);
     send.disabled = !b.available || (this.touch && !b.wave && !b.bases.some(Boolean));
@@ -660,6 +697,10 @@ export class Battlefield {
   }
   private aimPrompt() {
     if (this.focus.missed) return t('Ciljaj bliže putu', 'Aim closer to the road');
+    if (this.focus.order === 'slide' && this.b instanceof ValleyFront)
+      return this.touch
+        ? t('◆ Blokiraj 5 s', '◆ Block 5s')
+        : t('Ciljaj ◆ za prepreku od 5 s', 'Aim at ◆ to block the road for 5s');
     return this.touch ? t('Dodirni put', 'Tap the road') : t('Odaberi put', 'Select a road');
   }
   private pauseHint() {
@@ -713,15 +754,14 @@ export class Battlefield {
     this.view?.water?.(this.art.ctx, this.art.reduced ? 0 : b.time);
   }
   advance(dt: number) {
-    if (
-      !this.frozen &&
-      !this.root.classList.contains('o-scout') &&
-      (this.focus.site < 0 || this.focus.order)
-    ) {
+    const playing =
+      !this.frozen && !this.root.classList.contains('o-scout') && (this.focus.site < 0 || !!this.focus.order);
+    if (playing) {
       const fraction = this.b.frame(dt * this.speed * (this.focus.order ? 0.35 : 1), this.art.beforeStep);
       if (this.art.beforeStep) this.art.fraction = fraction;
       if (this.b.clock - this.lastSave > 360) this.save();
     }
     this.draw();
+    this.insights?.(playing, this.art.rendered !== false);
   }
 }

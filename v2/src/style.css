@@ -845,6 +845,9 @@
   .browsing #cue {
     bottom: calc(var(--safe-bottom) + 6em);
   }
+  .browsing.choosing #cue {
+    bottom: calc(var(--safe-bottom) + 7.5em);
+  }
   #boss {
     top: calc(var(--safe-top) + 3.62em);
   }
@@ -1302,5 +1305,50 @@ dialog[data-panel='results'] .lead {
 @media (max-width: 390px) {
   .stage-info strong i {
     display: none;
+  }
+}
+
+/* The training cards share the workshop's slowed clock and safe-area placement. */
+.training {
+  display: flex;
+  width: min(28em, 100%);
+}
+.training button {
+  width: 50%;
+  padding: 0.56em;
+  min-height: 5em;
+}
+.training strong {
+  font: 800 1.12em/1.16 var(--serif);
+  color: #ffd695;
+}
+.training button + button strong {
+  color: #93e7d3;
+}
+.training small {
+  font-size: 0.87em;
+  line-height: 1.17;
+  text-wrap: balance;
+}
+.commands button:disabled {
+  opacity: 0.42;
+  filter: grayscale(1);
+}
+.honors .sigil:not(.earned) {
+  filter: grayscale(1);
+  opacity: 0.64;
+}
+dialog[data-panel='campaign'] .chapter-foot {
+  flex-wrap: wrap;
+  gap: 0.15em 0.76em;
+}
+@media (max-width: 475px) {
+  dialog[data-panel='campaign'] .switch button {
+    flex: 1;
+    padding-inline: 0.27em;
+    font-size: clamp(11px, 3.25vw, 14px);
+  }
+  dialog[data-panel='campaign'] .chapter-foot {
+    font-size: 0.92em;
   }
 }

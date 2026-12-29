@@ -241,6 +241,21 @@ export class World {
   }
   constructor() {
     this.configureQuality();
+    if (__JUNAK_HOSTED__) {
+      const patch = (window as Window & { patch?: EventTarget & { quality?: string } }).patch;
+      const quality = () => {
+        const level = patch?.quality;
+        this.canvas.dataset.quality = level ?? 'auto';
+        this.limit = level === 'low' ? 0.75 : level === 'medium' ? 1 : Infinity;
+        const size = level === 'low' ? 1024 : this.software || level === 'medium' ? 1536 : shadeSize;
+        this.shade.setSize(size, size);
+        this.settings.texel.value = 1 / size;
+        this.dirty = true;
+        if (this.w && this.h) this.resize(this.w, this.h);
+      };
+      patch?.addEventListener?.('qualitychange', quality);
+      quality();
+    }
     this.canvas.className = 'd-stage';
     this.canvas.ariaHidden = 'true';
     this.scene.add(
@@ -307,10 +322,11 @@ export class World {
       this.ground = undefined;
     }
   }
+  private limit = Infinity;
   private resize(w: number, h: number) {
     this.w = w;
     this.h = h;
-    const pixel = this.budget.scale(w, h, window.devicePixelRatio);
+    const pixel = Math.min(this.limit, this.budget.scale(w, h, window.devicePixelRatio));
     const pw = Math.max(2, Math.round(w * pixel)),
       ph = Math.max(2, Math.round(h * pixel));
     if (this.image.width === pw && this.image.height === ph) return;

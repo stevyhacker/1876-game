@@ -857,3 +857,73 @@
     display: none;
   }
 }
+
+/* Keep the goals first and the chief's shortcuts at the foot of the page. */
+.k-contents:has(.k-moba) .k-chieftain {
+  order: 1;
+}
+.k-moba {
+  border: 1px solid #c9a56c80;
+  border-radius: 0.72em;
+  padding: 0.77em;
+  background: linear-gradient(115deg, #613b2b90, #301f1d96);
+}
+.k-moba.complete {
+  background: linear-gradient(115deg, #274e42bf, #132b26b8);
+  border-color: #a9cb8991;
+}
+.k-moba > div {
+  display: flex;
+  gap: 0.48em;
+  align-items: center;
+}
+.k-moba .kin-face {
+  width: 2.55em;
+  height: 2.55em;
+}
+.k-moba b {
+  flex: 1;
+  font: 750 1.07em/1.14 var(--serif);
+}
+.k-moba small {
+  display: block;
+  font: 600 0.79em/1.26 var(--sans);
+  color: #f7cd82;
+}
+.k-moba > div > span:not(.k-bill) {
+  display: flex;
+  align-items: center;
+  gap: 0.29em;
+}
+.k-moba .icon {
+  width: 1em;
+  height: 1em;
+  color: #ff937f;
+}
+.k-moba .k-payoff,
+.k-moba .k-payoff .icon {
+  color: #bdeab1;
+}
+.k-moba p {
+  margin: 0.52em 0 0.72em;
+  line-height: 1.24;
+  color: #ffedcb;
+}
+.pc .k-moba .k-chores .p-btn {
+  flex: 1;
+  flex-direction: column;
+  gap: 0.26em;
+  min-width: 0;
+  padding: 0.4em 0.14em;
+  border-radius: 0.52em;
+  min-height: 48px;
+  font-size: 0.94em;
+  line-height: 1.14;
+}
+.k-moba .k-bill {
+  gap: 0.26em;
+}
+.k-moba .k-bill .good {
+  width: 1.17em;
+  height: 1.17em;
+}

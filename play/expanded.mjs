@@ -69,7 +69,7 @@ export const games = series.flatMap(([game, base, name, description, episode, mo
   }
   return entries;
 });
-function meta(entry) {
+export function meta(entry) {
   const { title, description, image, slug } = entry;
   const url = host + '/' + slug;
   const tags = [

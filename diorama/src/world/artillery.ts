@@ -1,5 +1,5 @@
-import { type Matrix4 } from 'three';
-import { type World } from './stage.ts';
+import type { Matrix4 } from 'three';
+import type { World } from './stage.ts';
 import { type Carve, place, pose, metal, gilt, wood, turn, tint, clamp } from './carve.ts';
 import { brass, iron, rim } from './forge.ts';
 const dark = 0x252635,

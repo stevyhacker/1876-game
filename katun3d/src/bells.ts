@@ -2,11 +2,17 @@ import { milestone } from './metrics.ts';
 import { t, notify } from '../../pc/core/desk.ts';
 import { register, rescue, deliver, headcount, type Search, type HighlandEstate } from './search.ts';
 import { X, Z, bridgeZ, river } from './land.ts';
-import { clearSpace, gap, damp, rotateTo, LambTrail, type Here } from './path.ts';
-import { animal, type Model } from './people.ts';
+import { clearSpace, gap, damp, rotateTo, rejoin, LambTrail, type Here } from './path.ts';
+import { animal } from './people.ts';
 import { Brush, seed, TAU, clamp, P } from './geometry.ts';
 import type { Eyes } from './camera.ts';
 import type { Ink } from './ink.ts';
+
+const strays = [
+  { name: 'Bjela', ribbon: 0xbc3027 },
+  { name: 'Runa', ribbon: 0x11886b },
+  { name: 'Zora', ribbon: 0x395aca },
+];
 
 export class Bells {
   private state: Search;
@@ -14,12 +20,13 @@ export class Bells {
   private eyes: Eyes;
   private lambs: {
     at: Here;
-    model: Model;
+    model: ReturnType<typeof animal>;
     beacon: ReturnType<Brush['mesh']>;
     shadow: ReturnType<Brush['mesh']>;
     walk: number;
   }[] = [];
   private trail = new LambTrail();
+  private entering = true;
   private tracking = -1;
   private refreshPath = 0;
   private button: HTMLButtonElement;
@@ -36,10 +43,6 @@ export class Bells {
     this.text = button.querySelector('strong')!;
     this.distance = button.querySelector('small')!;
     button.onclick = () => this.track();
-    if (this.state.returned) {
-      this.button.hidden = true;
-      return;
-    }
     const r = seed(s.region * 1167 + s.season * 3769 + 82171 + s.year);
     for (const [i, p] of [
       { x: -4.34, z: 2.41 },
@@ -47,13 +50,14 @@ export class Bells {
       { x: 44.36, z: -1.2 - r() * 6 },
     ].entries()) {
       const at = clearSpace(p, e.hits, 0.83),
-        m = animal(ink.castMembers, ink.mat.actor, false, i + 3);
+        m = animal(ink.castMembers, ink.mat.actor, false, i + 3, false, strays[i].ribbon);
       m.root.scale.setScalar(0.653);
       m.root.position.set(at.x, e.l.walkY(at.x, at.z), at.z);
       m.root.rotation.y = r() * TAU;
       const b = new Brush();
       b.rod([0, 0.041, 0], [0, 0.232, 0], 0.141, 0.062, 0xf9be3d, 7);
       b.oval(0, 0.239, 0, 0.082, 0.067, 0.086, P.gold, 6, 3);
+      b.rod([0, 0.093, 0], [0, 0.143, 0], 0.127, 0.109, strays[i].ribbon, 7);
       b.rod([0, 0.034, 0], [0, 0.071, 0], 0.164, 0.144, 0xf98e15, 7);
       b.oval(0, 0.019, 0, 0.048, 0.053, 0.048, P.cut, 5, 2);
       const beacon = b.mesh(ink.actors, ink.mat.flat);
@@ -101,16 +105,19 @@ export class Bells {
       p = e.person,
       s = this.s,
       state = this.state;
-    const visible = e.walking && !state.returned;
     for (const a of this.lambs) {
-      a.model.root.visible = a.beacon.visible = a.shadow.visible = visible;
+      a.model.root.visible = a.beacon.visible = a.shadow.visible = e.walking;
     }
-    this.button.hidden = !visible;
-    if (!visible) {
+    this.button.hidden = !e.walking || state.returned;
+    if (!e.walking) {
+      this.entering = true;
       this.trail.clear();
       return;
     }
-    this.trail.record(p);
+    // A resumed save has no path history. Start the rescued lambs close
+    // to their shepherd instead of sending them across the whole valley.
+    const starts = this.entering && state.found && !state.returned ? this.trail.resume(p, e.hits) : null;
+    if (!state.returned) this.trail.record(p);
     let count = 0;
     for (const [i, a] of this.lambs.entries()) {
       const m = a.model.root;
@@ -118,8 +125,8 @@ export class Bells {
         if (headcount(state.found) === 1) milestone('first_lamb');
         notify(
           state.found === 7
-            ? t('Sva tri su tu! Vrati ih u stado.', 'All three found! Lead them to your flock.')
-            : t('Jagnje te prati', 'A lamb is following you') + ' · ' + headcount(state.found) + '/3',
+            ? strays[i].name + t(' je tu! Vrati ih u stado.', ' is safe! Lead them to your flock.')
+            : strays[i].name + t(' te prati', ' is following you') + ' · ' + headcount(state.found) + '/3',
         );
         if (this.tracking === i) {
           p.stop();
@@ -131,7 +138,19 @@ export class Bells {
       let pace = 0;
       if (found) {
         const { x, z } = m.position;
-        const travel = this.trail.follow(count++, m.position, dt);
+        let travel = 0;
+        if (state.returned) {
+          // Young stay beside the flock in Walk, without adding adults
+          // to the simulation or counting them again on the farm map.
+          const ewe = s.sheep[i % s.sheep.length];
+          const home = { x: X(ewe) + Math.cos(i * 2.4), z: Z(ewe) + Math.sin(i * 2.4) };
+          if (this.entering) m.position.set(home.x, e.l.walkY(home.x, home.z), home.z);
+          else travel = rejoin(m.position, home, dt);
+        } else if (starts) {
+          const start = starts[count++];
+          m.position.set(start.x, e.l.walkY(start.x, start.z), start.z);
+          m.rotation.y = p.yaw;
+        } else travel = this.trail.follow(count++, m.position, dt);
         if (travel > 0) {
           m.position.y = e.l.walkY(m.position.x, m.position.z);
           a.walk += travel;
@@ -149,8 +168,11 @@ export class Bells {
       a.shadow.position.copy(m.position);
       a.shadow.position.y += 0.021;
       a.shadow.rotation.y = m.rotation.y;
+      a.model.attend(p, dt);
       a.model.pose(clock + i * 3, a.walk * 5.128, pace);
     }
+    this.entering = false;
+    if (state.returned) return;
     const { i, at } = this.waypoint();
     if (i === 3 && s.sheep.some((a) => Math.hypot(X(a) - p.x, Z(a) - p.z) < 3.4) && deliver(s)) {
       p.stop();
@@ -178,7 +200,7 @@ export class Bells {
     const angle = Math.atan2(q.x - p.x, p.z - q.z) + e.heading;
     this.direction.style.transform = 'rotate(' + angle + 'rad)';
     const dist = Math.ceil(gap(p, at)),
-      status = state.found + '|' + dist + '|' + this.tracking;
+      status = state.found + '|' + dist + '|' + this.tracking + '|' + i;
     if (status !== this.dirty) {
       this.dirty = status;
       this.text.textContent =
@@ -188,7 +210,11 @@ export class Bells {
             ? t('Sljedeće jagnje', 'Next lamb') + ' · ' + headcount(state.found) + '/3'
             : t('Nađi jagnjad', 'Find the lambs') + '  0/3';
       this.distance.textContent =
-        (this.tracking >= 0 ? t('Stani', 'Stop') : t('Pođi', 'Follow')) + ' · ' + dist + ' m';
+        (this.tracking >= 0 ? t('Stani', 'Stop') : t('Pođi', 'Follow')) +
+        (i < 3 ? ' · ' + strays[i].name : '') +
+        ' · ' +
+        dist +
+        ' m';
       this.button.classList.toggle('following', this.tracking >= 0);
     }
   }

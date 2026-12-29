@@ -1,3 +1,7 @@
+import { remember, standings } from './exchange.ts';
+import { ValleyFront, modern } from './highlands.ts';
+import { armory, loadCompany, awardService, medal, today } from './company.ts';
+import { board, stone } from '../../src/game/clips.ts';
 import { keepCover } from '../core/cover.ts';
 import { logical } from '../core/keys.ts';
 import '../core/entry.ts';
@@ -88,7 +92,12 @@ const signal: Sink = (id, p, v) => {
   const { art, b } = battle;
   if (id === 'start' && b.wave === 1) art.effects = [];
   art.event(id, p, v, b.time);
-  music.signal(id, (art.a.screen(p).x / art.a.width - 0.5) * 0.9, v);
+  const pan = (art.a.screen(p).x / art.a.width - 0.5) * 0.9;
+  music.signal(id, pan, v);
+  if (b instanceof ValleyFront && id === 'boom' && v === 89 && b.blocked) {
+    music.sample(b.blocked.bridge ? board : stone, 0.42, { pan, rate: 0.72, jitter: 0.09 });
+    music.sample(stone, 0.24, { pan, wait: 0.21, rate: 0.93 });
+  }
 };
 function show(page: View) {
   closeDesk();
@@ -151,7 +160,9 @@ function launch(mode: Mode, old?: Tape | Position, special?: Stage) {
   if (!special && !allowed(id, mode)) return;
   let b: Front;
   try {
-    b = old ? Front.resume(old, signal) : new Front(settings(id, mode), signal);
+    const Engine = threeD && (!old || modern(old.config)) ? ValleyFront : Front;
+    const config = settings(id, mode);
+    b = old ? Engine.resume(old, signal) : new Engine(threeD ? loadCompany(config) : config, signal);
     if (b.over) throw Error('completed');
   } catch {
     if (old) mark(mode, null);
@@ -231,6 +242,16 @@ function finish() {
     won = b.mode === 'won',
     id = b.field.id;
   const rewards = settle(b);
+  if (b instanceof ValleyFront && !custom()) {
+    if (!__DEMO__ && b.config.mode === 'weekly') remember(b);
+    const item = awardService(b);
+    if (item) rewards.push(item);
+    const watch = !__DEMO__ && medal(b);
+    if (watch) rewards.push(watch);
+    if (b.report.blocks) rewards.push(t('Prepreke', 'Roadblocks') + ' × ' + b.report.blocks);
+    if (b.report.interrupts)
+      rewards.push(t('Prekinute naredbe', 'Orders interrupted') + ' × ' + b.report.interrupts);
+  }
   if (custom() && won) maker?.won();
   music.finish(won);
   const screen = custom() ? 'editor' : 'campaign';
@@ -249,6 +270,7 @@ function finish() {
     <div class="o-resultstats"><div>${t('Bodovi', 'Score')}<b>${b.score}</b></div><div>${t('Talasi', 'Waves')}<b>${b.cleared}</b></div><div>${t('Vrijeme', 'Time')}<b>${time(b.time)}</b></div></div>
     ${rewards.map((r) => `<p class="p-gold">${r}</p>`).join('')}
     ${won && !custom() && b.config.mode === 'story' ? sheets.afterWin(id) : ''}
+    ${!__DEMO__ && b instanceof ValleyFront && b.config.mode === 'weekly' ? button('scores', pic('star', t('Poredak', 'Standings')), 'small') : ''}
     <div class="p-strip">${button('retry', pic('restart', t('Ponovi', 'Retry')), won ? '' : 'primary')}
     ${button(dest, pic(dest === 'home' ? 'home' : 'map', custom() ? t('Kartograf', 'Map editor') : dest === 'home' ? t('Meni', 'Menu') : t('Karta', 'Atlas')))}</div></div>`,
     true,
@@ -309,6 +331,10 @@ function command(cmd: string, b: HTMLButtonElement) {
     case 'following':
       choose(next(chosen));
       break;
+    case 'armory':
+    case 'equip':
+      if (threeD && view === 'company') armory(team.hero, id === 'equip' ? n : undefined);
+      break;
     case 'company':
       from = view === 'campaign' ? 'campaign' : 'home';
       show('company');
@@ -348,6 +374,12 @@ function command(cmd: string, b: HTMLButtonElement) {
       break;
     case 'saves':
       continueList();
+      break;
+    case 'daily':
+      if (!__DEMO__ && threeD) choose(today().map);
+      break;
+    case 'scores':
+      if (threeD && !__DEMO__) standings();
       break;
     case 'weekly':
       if (!__DEMO__) {

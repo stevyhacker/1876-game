@@ -44,7 +44,9 @@ Svih 20 izdanja u pregledaču koriste Umami. [Skripta za objavu](web-assets.mjs)
 
 Umami bilježi otvaranje stranice i prvi početak ili nastavak igre po učitavanju (`game_start`). Oznaka odgovara putanji izdanja, npr. `odbrana-pc` i `odbrana-pc-demo`. Prvobitne adrese zadržavaju oznake izvornih igara. Rezultati i sačuvane pozicije ostaju u pregledaču. Do Not Track i Global Privacy Control isključuju mjerenje.
 
-Šest izvornih igara i Katun 3D koriste [skriptu sa sajta](https://stevan.bogosavljevic.me/site-analytics.js). Za 13 proširenih izdanja [skripta](edition-analytics.js) čeka da se otvori polje za igru. Izbor prikaza, pregled misija i uređivanje mape ne računaju se kao početak.
+Sva izdanja koriste [skriptu sa sajta](https://stevan.bogosavljevic.me/site-analytics.js). Za 13 proširenih izdanja oznaka `data-field` određuje polje za igru. Izbor prikaza, pregled misija i uređivanje mape ne računaju se kao početak.
+
+Događaj `game_time` bilježi ukupne aktivne sekunde od prvog početka ili nastavka na toj stranici. Za svaki privremeni ključ `play` uzima se najveća prijavljena vrijednost. Pauza, skrivena kartica, gubitak fokusa i mirovanje duže od 30 sekundi zaustavljaju mjerenje. Bez prijavljenog vremena trajanje ostaje nepoznato.
 
 Na udaljenom računaru sa Chromiumom za Playwright poslije `npm run play:check-all` pokreni `node play/analytics.browser.mjs`. Za provjeru objavljenih stranica dodaj `--live`. Obje provjere presrijeću događaje prije slanja u Umami.
 

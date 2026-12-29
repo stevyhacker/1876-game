@@ -40,6 +40,9 @@ export type Duel = {
 };
 export const windowLength = 0.213;
 export const parrySpark = 2;
+export const finisherSpark = 3;
+export const counterSpark = 4;
+export const combatTick = 1 / 90;
 export const recoverTime = 0.69;
 export const reserve = { cut: 11, guard: 13, weapon: 23, dash: 18 };
 export const limit = (s: Party) => (s.quest ? 2 : 5);
@@ -178,18 +181,36 @@ function facing(s: Party, p: Gunner, d: Duel, action: Intent) {
   return aim;
 }
 
-// Time to contact drives the same warning above an enemy and on the HUD.
-// A charger must still be approaching, not already passing behind the hero.
+// Distance to the last contact check, including acceleration. steer() tests
+// contact before moving, then eases velocity toward top speed each tick.
+// Project an unobstructed lane. Re-evaluate each frame as the crowd moves.
+export function chargeRange(m: Enemy, time = Infinity) {
+  const chief = m.type === 'chief';
+  const duration = m.charge > 0 ? m.charge : chief ? 0.54 : 0.45;
+  const steps = Math.min(
+    Math.ceil(duration / combatTick) - 1,
+    Math.floor(time / combatTick) - Math.ceil(Math.max(0, m.wind) / combatTick) - 1,
+  );
+  if (steps < 0) return -1;
+  const speed = chief ? 421 : 348;
+  const start = m.charge > 0 ? m.vx * Math.cos(m.angle) + m.vy * Math.sin(m.angle) : 0;
+  const ramp = (1 - Math.exp(-28 * combatTick * steps)) / Math.expm1(28 * combatTick);
+  return Math.max(0, (speed * steps + (start - speed) * ramp) * combatTick);
+}
+// The gold cue uses the same lane as the warning on the ground. At the
+// outside edge a charger has to travel farther than on the centre line.
 export function imminent(m: Enemy, p: Gunner) {
   if (!p.hp || m.stun > 0 || m.hp <= 0 || !(m.wind > 0 || m.charge > 0)) return false;
-  const d = Math.sqrt(dist2(m, p.hero));
-  if (m.type !== 'chief' && m.type !== 'runner') return d < m.r + 41 && m.wind <= windowLength;
-  if (d > m.r + 20) {
-    const toward = Math.atan2(p.hero.y - m.y, p.hero.x - m.x) - m.angle;
-    if (Math.cos(toward) < 0 || Math.abs(Math.sin(toward) * d) >= m.r + 20) return false;
-  }
-  const travel = Math.max(0, d - m.r - 20) / (m.type === 'chief' ? 421 : 348);
-  return Math.max(0, m.wind) + travel <= windowLength && (!m.charge || m.charge > travel);
+  if (m.type !== 'chief' && m.type !== 'runner')
+    return dist2(m, p.hero) < (m.r + 41) ** 2 && m.wind <= windowLength;
+  const range = chargeRange(m, windowLength);
+  if (range < 0) return false;
+  const dx = p.hero.x - m.x,
+    dy = p.hero.y - m.y,
+    x = Math.cos(m.angle),
+    y = Math.sin(m.angle);
+  const nearest = clamp(dx * x + dy * y, 0, range);
+  return (dx - nearest * x) ** 2 + (dy - nearest * y) ** 2 < (m.r + 20) ** 2;
 }
 
 export function guarding(p: Gunner, angle: number) {
@@ -247,7 +268,7 @@ function strike(p: Gunner, d: Duel) {
   const radius = p.spec.radius * (riposte ? 1.16 : finish ? 1.04 : 0.861);
   const half = clamp(p.spec.angle + (riposte ? 0.69 : finish ? 0.44 : -0.19), 0.8, 2.12);
   const strength = riposte ? 92 : finish ? 59 : d.beat === 2 ? 31 : 25;
-  let hit = false;
+  let target: Enemy | undefined;
   p.events.push('cut');
   effect(p, 'cut', p.hero, finish || riposte ? 0.293 : 0.214, d.angle, radius);
   for (const m of p.enemies) {
@@ -259,25 +280,21 @@ function strike(p: Gunner, d: Duel) {
       m.wind = m.charge = 0;
     }
     damage(p, m, strength * (d.rhythm ? 1.16 : 1), a, riposte ? 254 : finish ? 183 : 61);
-    hit = true;
+    if (!target || dist2(p.hero, m) < dist2(p.hero, target)) target = m;
   }
-  if (hit) {
+  if (target) {
     if (riposte) d.counters++;
     if (finish) d.finishers++;
     d.surge = finish || riposte ? 0.83 : 0.32;
     d.stamina = Math.min(100, d.stamina + (d.rhythm ? 10 : 2) + (finish || riposte ? 8 : 0));
     d.beats = finish || riposte ? 0 : d.beat;
     d.link = d.beats ? 0.83 : 0;
-    if (finish || riposte)
-      effect(
-        p,
-        'spark',
-        { x: p.hero.x + Math.cos(d.angle) * 49, y: p.hero.y + Math.sin(d.angle) * 49 },
-        0.29,
-        d.angle,
-      );
+    if (finish || riposte) {
+      const direction = Math.atan2(target.y - p.hero.y, target.x - p.hero.x);
+      effect(p, 'spark', target, 0.42, direction, riposte ? counterSpark : finisherSpark, p.hero, target.type);
+    }
   } else d.beats = d.link = 0;
-  return hit;
+  return !!target;
 }
 
 function begin(s: Party, p: Gunner, d: Duel, action: Intent) {
@@ -346,7 +363,20 @@ export function engage(s: Party, p: Gunner, input: Aim, dt: number) {
   if (input.look !== undefined && !input.x && !input.y) p.aim = input.look;
   const slow = d.guard ? 0.46 : d.contact ? 0.48 : d.animation ? 0.72 : 1;
   const motion = slow / Math.max(1, Math.hypot(input.x, input.y));
-  move(p, { ...input, call, dash: evade, x: input.x * motion, y: input.y * motion }, dt);
+  // Commit only the launch tick. Steering and facing are independent again
+  // on the next tick, while move() preserves the committed dodge trajectory.
+  const direction = evade ? input.evade : undefined;
+  move(
+    p,
+    {
+      ...input,
+      call,
+      dash: evade,
+      x: direction === undefined ? input.x * motion : Math.cos(direction),
+      y: direction === undefined ? input.y * motion : Math.sin(direction),
+    },
+    dt,
+  );
   if (call) rally(p);
   if (evade) {
     if (p.path === 2 && p.weapon === 0) p.reload = 0;

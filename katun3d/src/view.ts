@@ -2,6 +2,7 @@ import { Raycaster, Vector2, Mesh, Object3D } from 'three';
 import { el, icon, t, tip, notify, reduced, openDesk, read, write } from '../../pc/core/desk.ts';
 import { logical, legend } from '../../pc/core/keys.ts';
 import { sign } from '../../mobile/katun/graphics.ts';
+import { word } from '../../mobile/core/platform.ts';
 import { landName, resource } from '../../mobile/katun/panels.ts';
 import { field } from '../../mobile/katun/household.ts';
 import { board, wild, wilds, spot, type Kind, type Point, type Harvest } from '../../v6/src/year.ts';
@@ -9,6 +10,7 @@ import { fits, suggest, type Estate } from '../../pc/katun/estate.ts';
 import type { Ink } from './ink.ts';
 import { Guidance, firstSpring } from './guidance.ts';
 import { register, type HighlandEstate } from './search.ts';
+import { familyWork, workTogether } from './moba.ts';
 import { gameFrame, readyGame, milestone } from './metrics.ts';
 import { mount, wantsWalk } from './stage.ts';
 import { estateLand, landscape, point, X, Z } from './land.ts';
@@ -59,8 +61,8 @@ const movement = new Set([
 ]);
 export class HomesteadView {
   // The farm clock can be paused while the player explores. Synchronize
-  // inventory, audio and the current save on the same frame as a rescue.
-  static afterRescue?: (estate: Estate) => void;
+  // inventory, audio and the current save on the same frame as a rescue or chore.
+  static afterActivity?: (estate: Estate) => void;
   select = -1;
   placing: Order | null = null;
   private main: HTMLElement;
@@ -443,16 +445,35 @@ export class HomesteadView {
       this.near = next;
       if (next >= 0) {
         const k = stock[next]!.kind;
+        const offer = wild(k) ? familyWork(s) : undefined;
+        const task = !offer?.done && offer?.tasks.find((a) => a.kind === k);
         const action =
           this.bar && wild(k)
             ? k === 'pasture'
               ? t('Ispaša', 'Graze')
               : t('Sakupi', 'Gather')
-            : landName(k);
+            : task
+              ? word(task.title)
+              : landName(k);
         near.innerHTML =
-          (wild(k) ? sign(wilds[k].good) : icon('next')) + action + (this.bar ? '' : ' <kbd>R</kbd>');
+          (task ? icon('heart') : wild(k) ? sign(wilds[k].good) : icon('next')) +
+          action +
+          (this.bar ? '' : ' <kbd>R</kbd>');
       }
     }
+  }
+  private helpFamily(i: number) {
+    const result = workTogether(this.s, i);
+    if (!result) return false;
+    this.near = -1;
+    this.endGuide();
+    if (!this.eyes.walking) this.locate(i);
+    HomesteadView.afterActivity?.(this.s);
+    const { member, task, bond } = result;
+    notify(
+      `${member.name} · ${word(task.thanks)}  ${t('Dodatak', 'Bonus')} +${task.quantity} ${resource(task.extra)} · ${t('Bliskost', 'Bond')} ${bond}/5`,
+    );
+    return true;
   }
   private selectPlot(i: number) {
     const item = board(this.s)[i];
@@ -462,6 +483,7 @@ export class HomesteadView {
       notify(landName(item.kind) + ' · ' + t('Obnova za ', 'Recovers in ') + Math.ceil(item.wait) + ' s');
       return;
     }
+    if (this.eyes.walking && wild(item.kind) && this.helpFamily(i)) return;
     const inspect =
       !wild(item.kind) || item.wait > 0 || (this.s.season === 3 && ['pasture', 'grass'].includes(item.kind));
     this.hooks.pick(i);
@@ -607,6 +629,9 @@ export class HomesteadView {
     world.addEventListener(
       'click',
       (event) => {
+        const chore = (event.target as Element).closest<HTMLButtonElement>('button[data-moba]');
+        if (chore && !chore.disabled && !openDesk() && !this.placing)
+          this.helpFamily(Number(chore.dataset.moba));
         if ((event.target as Element).closest('.k-dock [data-pc], .k-fold'))
           world.classList.remove('k-guiding');
       },
@@ -833,7 +858,7 @@ export class HomesteadView {
     const before = s.events.length;
     this.bells.update(this.age, dt);
     if (s.events.length > before) {
-      HomesteadView.afterRescue?.(s);
+      HomesteadView.afterActivity?.(s);
       this.guide.update(this.eyes.walking, this.mobile);
     }
     this.birds(tick);

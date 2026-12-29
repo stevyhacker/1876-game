@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { games, expandedAssets } from './expanded.mjs';
-import { webPage } from './web-assets.mjs';
 
 if (process.platform === 'darwin' && !process.env.CI) throw Error('Use a remote browser runner.');
 const live = process.argv.includes('--live');
+const webPage = live ? null : (await import('./web-assets.mjs')).webPage;
 const assets = live ? null : expandedAssets();
 const origin = 'https://play.bogosavljevic.me';
 const analytics = 'https://insights.bizstats.me';
@@ -16,7 +16,10 @@ const client = live ? null : await fetch(scriptUrl).then((response) => {
   assert.ok(response.ok);
   return response.text();
 });
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
+  args: ['--enable-unsafe-swiftshader'],
+});
 
 async function check({ slug, game, kind }, mode = '') {
   const phone = kind === 'mobile';
@@ -47,6 +50,9 @@ async function check({ slug, game, kind }, mode = '') {
       const html = webPage(assets.get(slug + '.html').toString(), slug);
       return route.fulfill({ contentType: 'text/html', body: html });
     }
+    if (req.url() === 'https://stevan.bogosavljevic.me/site-analytics.js') return route.continue();
+    if (slug === 'posljednji-junak-3d' && req.url().startsWith(origin + '/junak-') &&
+        /^\/junak-[A-Z0-9]{8}\.(mp3|wav)$/.test(new URL(req.url()).pathname)) return route.continue();
     if (req.url() === scriptUrl) {
       scripts++;
       if (mode === 'blocked') return route.abort();
@@ -55,7 +61,9 @@ async function check({ slug, game, kind }, mode = '') {
       return route.fulfill({ contentType: 'text/javascript', body: client });
     }
     if (req.url() === analytics + '/api/ingest' && req.method() === 'POST') {
-      events.push(req.postDataJSON());
+      const event = req.postDataJSON();
+      // Junak also sends its own gameplay milestones through this endpoint.
+      if (!event.payload.name?.startsWith('junak_')) events.push(event);
       if (slug === 'katun-mobile' && events.length === 1) await pending.promise;
       return route.fulfill({ json: {}, headers: { 'access-control-allow-origin': origin } });
     }
@@ -92,9 +100,12 @@ async function check({ slug, game, kind }, mode = '') {
       await pc('launch:story');
     } else if (game === 'junak') {
       await pc('begin');
-      await page.locator('#j-book').waitFor();
-      assert.equal(events.length, 1, 'Atlas counts as gameplay');
-      await pc('play:0');
+      // The hosted first solo mission can go straight to the field.
+      if (!await page.locator('#j-field').isVisible()) {
+        await page.locator('#j-book').waitFor();
+        assert.equal(events.length, 1, 'Atlas counts as gameplay');
+        await pc('play:0');
+      }
     } else await pc('begin');
     const field = await page.locator('script[data-game]').getAttribute('data-field');
     await page.locator('#' + field).waitFor();
@@ -104,23 +115,32 @@ async function check({ slug, game, kind }, mode = '') {
       assert.equal(scripts, optedOut ? 0 : 1);
       await waitForEvents(0);
     } else {
-      await waitForEvents(2);
+      for (let i = 0; i < 100 && events.length < 2; i++) await delay(30);
+      assert.equal(events[1]?.payload.name, 'game_start');
       if (slug === 'odbrana-pc') {
         await page.keyboard.press('Escape');
         await pc('home');
         await pc('resume:story');
         await page.locator('#o-gold').waitFor();
       }
-      await delay(100);
+      for (let i = 0; i < 80 && events.length < 3; i++) await delay(50);
       assert.equal(scripts, 1);
-      assert.deepEqual(events.map(({ payload }) => payload.name), [undefined, 'game_start']);
+      assert.deepEqual(events.slice(0, 3).map(({ payload }) => payload.name), [undefined, 'game_start', 'game_time']);
+      assert.ok(events.slice(2).every(({ payload }) => payload.name === 'game_time'));
       for (const { type, payload } of events) {
         assert.equal(type, 'event');
         assert.equal(payload.website, 'b79caa10-9e4f-40c5-bf5d-cda3b52af1dd');
         assert.equal(payload.hostname, new URL(origin).hostname);
         assert.equal(payload.tag, slug);
         assert.equal(payload.url, url);
-        assert.deepEqual(payload.data, payload.name ? { game: slug } : undefined);
+        if (!payload.name) assert.equal(payload.data, undefined);
+        else if (payload.name === 'game_start') {
+          assert.equal(payload.data.game, slug);
+          assert.match(payload.data.play, /^[a-f0-9-]{36}$/);
+        } else {
+          assert.equal(payload.data.play, events[1].payload.data.play);
+          assert.ok(payload.data.seconds > 0);
+        }
       }
     }
     assert.deepEqual(errors, []);

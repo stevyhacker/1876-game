@@ -1,4 +1,5 @@
 import type {} from '../../mobile/core/platform.ts';
+import { stats } from '../../pc/junak/insights.ts';
 // Keep the graphics probe and renderer on the same canvas. For a desktop
 // window, let Chromium present the first frame and select the compositor
 // before opening a WebGL context. On display changes that can mean falling
@@ -45,6 +46,7 @@ export async function launch(start: () => void) {
   }
   if (mode === 'yes') return boot(false);
   if (gl && mode === '3d') return boot(true);
+  stats?.mark('view_choice', { webgl: !!gl });
   const heading = gl
     ? t('Izaberi prikaz', 'Choose a view')
     : t('WebGL 2 nije dostupan', 'WebGL 2 is unavailable');

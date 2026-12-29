@@ -208,8 +208,8 @@ export class Flock {
   private s: Estate;
   private guide: Model;
   private hand: Model;
-  private dog: Model;
-  private herd: Model[] = [];
+  private dog: ReturnType<typeof animal>;
+  private herd: ReturnType<typeof animal>[] = [];
   private folks: Model[] = [];
   private relatives = new Map<number, { model: Model; job: number }>();
   private shadows: InstancedMesh;
@@ -238,7 +238,14 @@ export class Flock {
     this.marker.updateMatrix();
     this.shadows.setMatrixAt(this.n++, this.marker.matrix);
   }
-  private draw(model: Model, a: Animal, t: number, dt: number, size: number, human = false) {
+  private draw(
+    model: Model | ReturnType<typeof animal>,
+    a: Animal,
+    t: number,
+    dt: number,
+    size: number,
+    human = false,
+  ) {
     const x = X(a),
       z = Z(a),
       r = model.root;
@@ -246,6 +253,7 @@ export class Flock {
     r.position.set(x, this.eyes.l.y(x, z), z);
     r.scale.setScalar(size);
     if (v > 4) r.rotation.y = rotateTo(r.rotation.y, Math.atan2(a.vx, a.vy), damp(10, dt));
+    if ('attend' in model) model.attend(this.eyes.walking ? this.eyes.person : null, dt);
     model.pose(t, a.walk * (human ? 0.191 : 0.314), clamp(v * 0.031));
     this.shadow(r, size);
   }

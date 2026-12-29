@@ -2,7 +2,7 @@ export * from '../../pc/katun/books.ts';
 import { help as oldGuide } from '../../pc/katun/books.ts';
 import { t, key } from '../../pc/core/desk.ts';
 import { touchMode } from './touch.ts';
-import { touchHelp } from './tools.ts';
+import { mobaHelp, touchHelp } from './tools.ts';
 
 export function help() {
   if (touchMode()) return touchHelp();
@@ -11,5 +11,6 @@ export function help() {
  <p>${t('Izaberi Šetnja ili', 'Choose Walk or press')} ${key('V')}. ${t('Dodirni tlo ili koristi palicu za kretanje. Prati strelicu i dovedi tri jagnjeta do stada za sijeno i vunu.', 'Tap the ground or use the stick to move. Follow the compass and bring three lost lambs back to the flock for hay and wool.')}</p>
  <div class="k-bookrow"><span>${t('Hod i trčanje', 'Walk and run')}</span>${key('WASD · Shift')}</div>
  <div class="k-bookrow"><span>${t('Okret, skok i radnja', 'Look, jump and interact')}</span>${key('Q E · J · R')}</div>
+ ${mobaHelp()}
  ${oldGuide()}`;
 }

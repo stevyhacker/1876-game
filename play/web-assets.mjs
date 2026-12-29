@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { editions } from './editions.mjs';
-import { games } from './expanded.mjs';
+import { games, meta } from './expanded.mjs';
+import { hostedAssets } from '../diorama/hosted.mjs';
 
 const loader = 'https://stevan.bogosavljevic.me/site-analytics.js';
-const tracker = readFileSync(new URL('edition-analytics.js', import.meta.url), 'utf8');
-const digest = createHash('sha256').update(tracker).digest('base64');
 
 // The expanded games hide their covers for editors and mission selection too.
 // Use the playable field, which also exists in the 3D compatibility view.
@@ -19,16 +17,18 @@ function expandedPage(html, { slug, game, kind }) {
   const field = fields[game];
   assert.ok(field && html.includes('id="' + field + '"'), 'Missing play field for ' + slug);
   if (kind !== 'mobile') {
-    // Preserve the game script hash. Allow just the hashed observer, Umami
+    // Preserve the game script hash. Allow only the shared loader, Umami
     // client and its ingest path in addition to the offline security policy.
     const script = /(script-src 'sha256-[A-Za-z0-9+/]{43}=');/;
     assert.ok(script.test(html), 'Missing script digest for ' + slug);
-    assert.ok(html.includes('connect-src data: blob:;'));
+    const connect = /connect-src (?:'self' )?data: blob:;/;
+    assert.ok(connect.test(html));
     html = html
-      .replace(script, "$1 'sha256-" + digest + "' https://insights.bizstats.me/script.js;")
-      .replace('connect-src data: blob:;', 'connect-src data: blob: https://insights.bizstats.me/api/ingest;');
+      .replace(script, '$1 ' + loader + ' https://insights.bizstats.me/script.js;')
+      .replace(connect, (policy) => policy.slice(0, -1) + ' https://insights.bizstats.me/api/ingest;');
   }
-  const tag = '<script data-game="' + slug + '" data-field="' + field + '">' + tracker + '</script>';
+  const tag = '<script async src="' + loader + '" data-game="' + slug + '" data-field="' + field +
+    '" referrerpolicy="no-referrer"></script>';
   return html.replace('</body>', () => tag + '</body>');
 }
 
@@ -55,6 +55,15 @@ export function webPage(html, slug) {
   return html.replace('</body>', tag + '</body>');
 }
 
+export function junakWebAssets() {
+  const entry = games.find((g) => g.slug === 'posljednji-junak-3d');
+  const files = hostedAssets();
+  const html = files.get('index.html').toString().replace(/<title>[^<]*<\/title>/, () => meta(entry));
+  files.delete('index.html');
+  files.set(entry.slug + '.html', Buffer.from(webPage(html, entry.slug)));
+  return files;
+}
+
 // Stage web-only changes separately. dist/ also supplies the portable ZIP.
 export function prepareWebAssets(pages, additions = new Map()) {
   mkdirSync('.cloudflare', { recursive: true });
@@ -66,6 +75,11 @@ export function prepareWebAssets(pages, additions = new Map()) {
       writeFileSync(join(stage, name), bytes, { flag: 'wx' });
     }
     for (const [file, slug] of pages) {
+      if (slug === 'posljednji-junak-3d') {
+        for (const [name, bytes] of junakWebAssets())
+          writeFileSync(join(stage, name), bytes, { flag: name === file ? 'w' : 'wx' });
+        continue;
+      }
       const path = join(stage, file);
       writeFileSync(path, webPage(readFileSync(path, 'utf8'), slug));
     }

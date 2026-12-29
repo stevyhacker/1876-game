@@ -70,6 +70,7 @@ export const stats = (kind: Post, level: number, perks: Perks) => {
   };
 };
 export interface Base extends Point {
+  specialization?: 1 | 2;
   index: number;
   kind: Post;
   level: number;

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { root, dioramaEdition, settings } from '../pc/scripts/edition.mjs';
 import { notices } from '../scripts/notices.mjs';
+import { buildHosted } from './hosted.mjs';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const products = ['junak', 'junak-demo', 'odbrana', 'odbrana-demo'];
@@ -59,15 +60,16 @@ for (const id of ids.length ? ids : products) {
     loader: { '.svg': 'text', '.woff2': 'dataurl', '.mp3': 'dataurl', '.wav': 'dataurl' },
     define: { ...shared.define, __DIORAMA__: 'true' },
   };
+  const script = {
+    ...opt,
+    format: 'iife',
+    stdin: {
+      contents: `import "./pc/core/entry.ts";import {launch} from "./diorama/src/device.ts";launch(()=>import("./pc/${game}/main.ts").then(()=>import("./diorama/src/ui.ts")))`,
+      resolveDir: root,
+    },
+  };
   const [js, css] = await Promise.all([
-    build({
-      ...opt,
-      format: 'iife',
-      stdin: {
-        contents: `import "./pc/core/entry.ts";import {launch} from "./diorama/src/device.ts";launch(()=>import("./pc/${game}/main.ts").then(()=>import("./diorama/src/ui.ts")))`,
-        resolveDir: root,
-      },
-    }),
+    build(script),
     build({
       ...opt,
       stdin: {
@@ -114,4 +116,5 @@ for (const id of ids.length ? ids : products) {
     ),
   );
   console.log(title, Math.round(Buffer.byteLength(html) / 1024) + ' KiB');
+  if (id === 'junak') await buildHosted(script, css.outputFiles[0].text, title, licences);
 }

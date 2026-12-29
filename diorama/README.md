@@ -1,6 +1,6 @@
 # Crna Gora 1876 · 3D
 
-[Odbrana 3D](https://play.bogosavljevic.me/odbrana-3d) · [Posljednji junak 3D](https://play.bogosavljevic.me/posljednji-junak-3d) · [Katun 3D](../katun3d/) · [Windows / Linux](https://github.com/stevyhacker/1876-game/releases/tag/v1.1.2)
+[Odbrana 3D](https://play.bogosavljevic.me/odbrana-3d) · [Posljednji junak 3D](https://play.bogosavljevic.me/posljednji-junak-3d) · [Katun 3D](../katun3d/) · [Windows / Linux](https://github.com/stevyhacker/1876-game/releases/latest)
 
 ## Igraj
 
@@ -40,6 +40,14 @@ On a phone, tap **+**, pick a tower and tap **Start wave**. Drag **Hero**, **Rec
 Join a second player from the campaign screen. **M** opens the map. The [original 2D PC edition](../pc/README.md#posljednji-junak) retains its automatic attacks.
 
 On a phone, steer with the left stick and tap **Strike** or **Parry** with your right thumb. You can also drag on the field, tap a destination or use the arrow beside the mission to travel to the objective. In co-op, each player drags on their half of the field.
+
+### Hosted Junak on Patch and play.bogosavljevic.me
+
+**Play · Grahovo** takes a new solo player into the first mission. Press **G** or tap the arrow to approach the nearest letter. The first patrol waits for input. Strike once per swing, parry on gold and strike again to counter. Clear the circle, gather all three letters and reach the tower. The star time is a bonus goal. Choose **Campaign** for the map and local co-op. An unfinished campaign still opens with **Resume**.
+
+`node diorama/build.mjs junak` builds both the complete portable HTML and `diorama/dist/junak-hosted/`. Use the file map from `hostedAssets()` in `hosted.mjs` for Patch and `junakWebAssets()` in `play/web-assets.mjs` for the website. These maps check the build manifest, exclude stale files and preserve relative audio URLs. Both hosted pages keep the original storage namespace. The music starts after the first playable scene and the portable edition still embeds its audio.
+
+The hosted game reports one event per milestone per page through Patch or the existing Umami client. The `junak_` events cover the view chooser, menu, start, first action, combat, first Grahovo letter, outcome, retry and graphics failures. The five-second performance sample and 30/60-second milestones count visible gameplay frames, including time spent waiting for the first move. Pauses, menus and hidden tabs do not count. Page exits are best-effort. Compare the same build, path and layout, and separate resumed runs. A page closed before the script executes cannot send a milestone. The game sends no new events with Do Not Track or Global Privacy Control.
 
 The browser uses storage under `pc1876.3d.` when permitted. Copying or moving a file can change the storage area in some browsers. Native packages use `Montenegro1876/<edition>/Profiles/local` in the system application data folder. The 3D games, original desktop releases, trial versions and browser previews have separate saves. These packages are unsigned and run offline without Steam.
 

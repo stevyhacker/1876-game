@@ -1,8 +1,8 @@
 // A deterministic player which gets exactly the same commands and economy as touch play.
 import { Front, type Loadout } from '../odbrana/front.ts';
 import { distance } from '../../v2/src/field.ts';
-export function defend(config: Loadout, style = 0, play = true) {
-  const b = new Front(config),
+export function defend(config: Loadout, style = 0, play = true, Engine: typeof Front = Front) {
+  const b = new Engine(config),
     roads = b.field.roads;
   const nearExit = roads[0].at(roads[0].length - 134);
   const prefer = [

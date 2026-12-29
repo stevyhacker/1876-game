@@ -42,6 +42,7 @@ function release({ ring }: Contact) {
 export class Controls extends Desktop {
   private contacts = new Map<number, Contact>();
   private presses = new Map<number, HTMLButtonElement>();
+  private flicks = new Map<number, { x: number; y: number; pl: number }>();
   constructor(...args: ConstructorParameters<typeof Desktop>) {
     super(...args);
     const [hooks, canvas] = args;
@@ -58,14 +59,38 @@ export class Controls extends Desktop {
       button.setPointerCapture(e.pointerId);
       this.presses.set(e.pointerId, button);
       button.classList.add('held');
+      if (button.dataset.actionKey === '0') {
+        const pl = button.dataset.pc === 'dash:2' ? 1 : 0;
+        const stick = [...this.contacts.values()].find((c) => c.pl === pl && Math.hypot(c.dx, c.dy) > 0.1);
+        // Keep two-thumb evasion instant. With the stick at rest the
+        // player can flick the ability itself, or lift for a normal tap.
+        if (!stick) {
+          this.flicks.set(e.pointerId, { x: e.clientX, y: e.clientY, pl });
+          return;
+        }
+        this.tap[pl].evade = Math.atan2(stick.dy, stick.dx);
+      }
       button.click();
     });
+    const flick = (e: PointerEvent) => {
+      const p = this.flicks.get(e.pointerId);
+      if (!p || !hooks.active()) return;
+      const x = e.clientX - p.x,
+        y = e.clientY - p.y;
+      if (Math.hypot(x, y) >= 12) this.tap[p.pl].evade = Math.atan2(y, x);
+      else if (e.type !== 'pointerup') return;
+      this.flicks.delete(e.pointerId);
+      this.presses.get(e.pointerId)?.click();
+    };
+    hud.addEventListener('pointermove', flick);
     hud.addEventListener('click', (e) => {
       // Ignore the delayed compatibility click, keeping keyboard, mouse,
       // assistive activation and the single explicit click above intact.
       if (touch && e.detail && ability(e)) e.stopPropagation();
     });
     const lift = (e: PointerEvent) => {
+      if (e.type === 'pointerup') flick(e);
+      this.flicks.delete(e.pointerId);
       this.presses.get(e.pointerId)?.classList.remove('held');
       this.presses.delete(e.pointerId);
     };
@@ -148,6 +173,7 @@ export class Controls extends Desktop {
     this.contacts.clear();
     for (const button of this.presses.values()) button.classList.remove('held');
     this.presses.clear();
+    this.flicks.clear();
   }
   override clear(keepMovement = false) {
     super.clear(keepMovement);

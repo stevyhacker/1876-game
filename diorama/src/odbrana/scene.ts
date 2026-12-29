@@ -1,3 +1,4 @@
+import { ready, submitted } from './pacing.ts';
 import { FieldArt } from '../../../mobile/odbrana/art.ts';
 import type { Front } from '../../../mobile/odbrana/front.ts';
 import type { Insets } from '../../../v2/src/map.ts';
@@ -12,6 +13,8 @@ import { Valley } from './atlas.ts';
 import { Landscape, air } from './valley.ts';
 import { Garrisons, base } from './forts.ts';
 import { unit } from './units.ts';
+import { ValleyFront } from '../../../pc/odbrana/highlands.ts';
+import { battlefieldOrders } from './orders.ts';
 import { effects } from './effects.ts';
 
 export class Diorama extends FieldArt {
@@ -24,6 +27,7 @@ export class Diorama extends FieldArt {
   private time = 0;
   private arrangement = '';
   private samples = new Samples();
+  rendered = false;
   fraction = 1;
   beforeStep = () => {
     for (const unit of this.battle.friends) this.samples.capture(unit);
@@ -177,6 +181,8 @@ export class Diorama extends FieldArt {
   override paint(b: Front, f: Focus) {
     const { a, ink: i, reduced: low } = this,
       v = a.v;
+    this.rendered = ready(a, b.over);
+    if (!this.rendered) return;
     const now = performance.now(),
       dt = clamp((now - this.last) * 0.001, 0, 0.1);
     this.last = now;
@@ -194,11 +200,13 @@ export class Diorama extends FieldArt {
     this.routes(b);
     this.selection(b, f);
     this.foundations(b, f);
+    if (b instanceof ValleyFront) battlefieldOrders(a, i, b, f, this.land.river, low);
     for (const u of b.enemies) unit(a, i, b, u, low, 0, this.samples.at(u), clock);
     for (const u of b.friends) unit(a, i, b, u, low, 0, this.samples.at(u), clock);
     this.effects = this.effects.filter((e) => b.time >= e.start && b.time - e.start < e.life);
-    effects(a, i, b, this.effects, low);
+    effects(a, i, b, this.effects, low, b.time - clock);
     i.weather(b.field.weather === 'frost' ? 'snow' : b.field.weather, this.time, low);
     v.end(dt);
+    submitted();
   }
 }

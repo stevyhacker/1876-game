@@ -25,6 +25,8 @@ import { titles, frame } from '../core/frontpage.ts';
 import { paintAtlas } from '../core/atlas.ts';
 import { paper, fit } from '../../src/art/cover.ts';
 import { Music } from '../../src/game/music.ts';
+import { StreamingMusic } from '../../src/game/streaming.ts';
+import { stats } from './insights.ts';
 import * as clips from '../../src/game/clips.ts';
 import { Dusk } from '../../v5/src/cover.ts';
 import { foley } from '../../v5/src/controls.ts';
@@ -82,7 +84,7 @@ const cover = el('#cover'),
   curtain = el('#j-curtain'),
   hud = el('#j-hud');
 const poster = keepCover(cover, new Dusk(cover));
-const song = new Music(true, theme);
+const song = __JUNAK_HOSTED__ ? new StreamingMusic(true, theme) : new Music(true, theme);
 const key = 'junak.pc.1.';
 const old = read<Roster | null>(key + 'book', null);
 const l = validRoster(old) ? old : newRoster();
@@ -163,22 +165,29 @@ function practiceRun(restart = false) {
   copy.stars[0] ||= 1;
   const visit = restart ? null : practiceSlot();
   practice = true;
-  fight(visit ?? deploy(copy, 'campaign', 1));
+  fight(visit ?? deploy(copy, 'campaign', 1), !!visit);
   checkpoint();
 }
 function home() {
   checkpoint();
   enter('menu');
   const prev = slot('campaign');
+  const quick = __JUNAK_HOSTED__ && !prev && !l.stars[0] && !l.joined;
   const menu =
-    (prev ? button('campaign', pic('map', lang.camp), 'p-text') : '') +
+    (prev || quick ? button('campaign', pic('map', lang.camp), 'p-text') : '') +
     button('company:0', pic('attack', hall.team), 'p-text') +
     (__DEMO__ ? '' : button('challenges', pic('flag', lang.trials), 'p-text'));
   front.innerHTML = titles({
     brand: english ? 'The Last Hero' : 'Posljednji junak',
     logo: english ? theLast + heroMark : top + bottom,
     demo: t('Glasnik', 'The Courier'),
-    cta: prev ? lang.resume : __DEMO__ ? t('Igraj demo', 'Play demo') : lang.camp,
+    cta: prev
+      ? lang.resume
+      : quick
+        ? t('Igraj · Grahovo', 'Play · Grahovo')
+        : __DEMO__
+          ? t('Igraj demo', 'Play demo')
+          : lang.camp,
     subtitle: prev ? hall.tagline(prev) : undefined,
     menu,
   });
@@ -194,6 +203,7 @@ function home() {
       'beforeend',
       `<button class="j-joined" data-pc="company:0">${icon('gamepad')} ${two}</button>`,
     );
+  stats?.mark('menu_ready', { resuming: !!prev, quick });
   if (document.documentElement.classList.contains('j-pad')) focusFirst();
 }
 function map(index = id) {
@@ -321,7 +331,7 @@ function cards() {
     canvas.focus({ preventScroll: true });
   }
 }
-function fight(run: Party) {
+function fight(run: Party, resuming = false) {
   enter('play');
   resumeDuel(run);
   s = run;
@@ -337,6 +347,7 @@ function fight(run: Party) {
   drawHud = display(s);
   drawHud(game.pads.length);
   cards();
+  stats?.ready(run, practice, resuming);
 }
 function attempt(m: Mode, i: number, elite: boolean, replace = false) {
   if (!available(l, m, i, elite)) return;
@@ -375,6 +386,8 @@ function done(run: Party) {
 function command(full: string) {
   const [cmd, first, second, third] = full.split(':'),
     n = Number(first);
+  if (['begin', 'play', 'practice', 'mode', 'resume', 'heroic'].includes(cmd))
+    stats?.mark('start_selected', { choice: cmd });
   switch (cmd) {
     case 'practice':
       practiceRun();
@@ -384,7 +397,8 @@ function command(full: string) {
       return;
     case 'begin': {
       const previous = slot('campaign');
-      if (previous) fight(previous);
+      if (previous) fight(previous, true);
+      else if (__JUNAK_HOSTED__ && !l.stars[0] && !l.joined) attempt('campaign', 0, false);
       else map();
       return;
     }
@@ -461,13 +475,14 @@ function command(full: string) {
       return;
     case 'resume': {
       const v = slot(first as Mode);
-      if (v) fight(v);
+      if (v) fight(v, true);
       return;
     }
   }
   if (!s) return;
   switch (cmd) {
     case 'retry':
+      stats?.mark('retry');
       if (practice) return practiceRun(true);
       attempt(s.mode, id, s.elite, true);
       break;
@@ -531,6 +546,7 @@ function tick(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.102);
   last = now;
   game.poll(now);
+  if (stats && !playing()) stats.reset();
   if (!document.hidden && !openDesk()) {
     if (!s) {
       if (!reduced() && (threeD || now - previous > 32)) {
@@ -541,7 +557,25 @@ function tick(now: number) {
       const travel = s.hero.travel,
         shots = s.shots;
       accum += dt;
-      if (accum >= quantum) aims = game.sample(s, b);
+      if (accum >= quantum) {
+        aims = game.sample(s, b);
+        const a = aims[0];
+        stats?.action(s, a);
+        // Let a new player read the order. Starting the run, its par
+        // clock and the patrol all depend on the first deliberate input.
+        if (
+          __JUNAK_HOSTED__ &&
+          s.tutorial &&
+          !s.now &&
+          !s.quest?.path.length &&
+          !a.x &&
+          !a.y &&
+          !a.action &&
+          !a.dash &&
+          !a.call
+        )
+          accum = 0;
+      }
       while (accum >= quantum && !s.end && !delayed(s)) {
         if (threeD && accum < 2 * quantum) b.beforeStep?.(s);
         step(s, aims[0], aims[1]);
@@ -556,6 +590,7 @@ function tick(now: number) {
       if (s.shots !== shots) song.sample(clips.crack, 0.148, { gap: 0.14, rate: 1.13, jitter: 0.06 });
       if (threeD && b.beforeStep) b.fraction = Math.min(1, accum / quantum);
       render(b, s, dt, reduced(), aims);
+      stats?.frame(now, s);
       drawHud(game.pads.length);
       if (s.end) done(s);
       else if (delayed(s)) {
@@ -572,8 +607,12 @@ setup(song, {
   help: () => book('manual'),
   language: () => {
     checkpoint();
-    if (s && !s.end) sessionStorage.setItem(reopenKey, practice ? practiceKey : s.mode);
-    else if (mode === 'atlas') sessionStorage.setItem(reopenKey, 'atlas.' + id);
+    try {
+      if (s && !s.end) sessionStorage.setItem(reopenKey, practice ? practiceKey : s.mode);
+      else if (mode === 'atlas') sessionStorage.setItem(reopenKey, 'atlas.' + id);
+    } catch {
+      // An embed with storage disabled can still switch language.
+    }
     switchLanguage();
   },
 });
@@ -590,8 +629,13 @@ document.addEventListener('visibilitychange', () => {
   }
   last = performance.now();
 });
-const again = sessionStorage.getItem(reopenKey);
-if (again) sessionStorage.removeItem(reopenKey);
+let again = null;
+try {
+  again = sessionStorage.getItem(reopenKey);
+  if (again) sessionStorage.removeItem(reopenKey);
+} catch {
+  // A blocked session store must not prevent the main menu from opening.
+}
 if (hasPractice && again === practiceKey && practiceSlot()) {
   practiceRun();
   hold();
@@ -600,7 +644,7 @@ if (hasPractice && again === practiceKey && practiceSlot()) {
 } else {
   const backTo = again ? slot(again as Mode) : null;
   if (backTo) {
-    fight(backTo);
+    fight(backTo, true);
     hold();
   } else home();
 }

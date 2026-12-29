@@ -4,10 +4,11 @@ import { icon } from '../../src/art/icons.ts';
 import type { SymbolName } from '../../src/art/icons.ts';
 import { DefenseSound } from './sound.ts';
 import { pages } from '../../src/panels.ts';
-import { Battle, kinds } from './battle.ts';
+import { kinds } from './battle.ts';
+import { Classic } from './classic.ts';
 import type { Signal, Order, Post } from './battle.ts';
 import { Frontispiece, cover } from './cover.ts';
-import { fields, nextWave } from './field.ts';
+import type { Chapter } from './routes.ts';
 import type { Point } from './field.ts';
 import { Controls } from './hud.ts';
 import * as panels from './panels.ts';
@@ -35,8 +36,8 @@ const front = new Frontispiece(title);
 let controls: Controls | null = null;
 let stack: Panel[] = [];
 let page = 0,
-  guide = 0,
-  endless = false;
+  guide = 0;
+let chapter: Chapter = 'campaign';
 let stamp = performance.now(),
   lastPaint = 0,
   posterTime = 0;
@@ -95,7 +96,10 @@ function present(keep = false) {
   let html: string;
   switch (kind) {
     case 'campaign':
-      html = panels.chapters(book, endless);
+      html = panels.chapters(book, chapter);
+      break;
+    case 'medals':
+      html = panels.medals(book);
       break;
     case 'talents':
       html = panels.abilities(book);
@@ -147,18 +151,18 @@ function home() {
   title.hidden = false;
   field.hidden = true;
   field.replaceChildren();
-  endless = false;
+  chapter = 'campaign';
   closeSheets();
   syncTools();
   layout();
 }
-function launch(stage: number, infinite = false) {
-  if (stage < 0 || stage >= fields.length || stage > book.next || (infinite && !book.cleared)) return;
+function launch(stage: number, mode: Chapter = 'campaign') {
+  if (!book.canPlay(stage, mode)) return;
   title.hidden = true;
-  const b = new Battle(stage, book.data.perks, infinite, signal);
+  const b = new Classic(stage, book.data.perks, mode, signal);
   controls = new Controls(field, b, motion.matches);
   closeSheets();
-  if (stage > 0 || infinite) controls.notice(infinite ? 'Beskrajna straža' : b.field.aim, 2.8);
+  if (stage > 0 || mode !== 'campaign') controls.notice(b.goal, 3.5);
 }
 
 function signal(kind: Signal, p: Point, value: number) {
@@ -166,7 +170,7 @@ function signal(kind: Signal, p: Point, value: number) {
   const { b, board } = controls;
   controls.board.event(kind, p, value, b.time);
   if (kind === 'end') {
-    book.record(b.stage, b.stars, b.score, b.endless, b.cleared);
+    book.record(b.mission, b.stars, b.score, b.endless, b.cleared, b.trial);
     music.finish(b.mode === 'won');
     return;
   }
@@ -175,7 +179,7 @@ function signal(kind: Signal, p: Point, value: number) {
   if (kind === 'revive' && value) controls.notice('Vuk je ponovo u boju!');
   if (kind === 'start') {
     const bonus = value > 0 ? ' · +' + value + ' zlata' : '';
-    controls.notice('Talas ' + b.wave + ' · ' + nextWave(b.stage, b.wave - 1).title + bonus, 1.7);
+    controls.notice('Talas ' + b.wave + ' · ' + b.waveAt(b.wave - 1).title + bonus, 1.7);
   }
   if (!muted()) {
     // Project through the same transform as the board, including portrait rotation.
@@ -190,7 +194,7 @@ function execute(action: string, el?: HTMLElement) {
   switch (action) {
     case 'play':
       if (book.cleared) {
-        endless = false;
+        chapter = 'campaign';
         open('campaign');
       } else launch(book.next);
       break;
@@ -211,12 +215,17 @@ function execute(action: string, el?: HTMLElement) {
       if (active() === 'pause') present(true);
       break;
     case 'stage':
-      launch(Number(el?.dataset.stage), endless);
+      launch(Number(el?.dataset.stage), chapter);
       break;
     case 'campaign':
+    case 'trials':
+    case 'ambush':
     case 'endless':
-      endless = action === 'endless' && book.cleared;
+      chapter = action;
       open('campaign');
+      break;
+    case 'medals':
+      open('medals');
       break;
     case 'talents':
       open('talents');
@@ -254,7 +263,7 @@ function execute(action: string, el?: HTMLElement) {
       home();
       break;
     case 'next':
-      if (b) launch(b.stage + 1);
+      if (b) launch(b.mission + 1, b.chapter);
       break;
     case 'call':
       if (b && !b.available && el) open('waves');
@@ -267,7 +276,7 @@ function execute(action: string, el?: HTMLElement) {
       if (b && !b.over) open(action);
       break;
     case 'retry':
-      if (b) launch(b.stage, b.endless);
+      if (b) launch(b.mission, b.chapter);
       break;
     default:
       if (!active()) controls?.act(action, el);
@@ -334,7 +343,10 @@ document.addEventListener('pointerup', (e) => {
   if (e.pointerId !== drag.pointer) return;
   if (drag.moving && controls && !active()) {
     skipClick = performance.now() + 440;
-    if (controls.f.order === drag.order && e.clientY < field.clientHeight - controls.nodes.bottom.offsetHeight) {
+    if (
+      controls.f.order === drag.order &&
+      e.clientY < field.clientHeight - controls.nodes.bottom.offsetHeight
+    ) {
       controls.send(controls.point(e.clientX, e.clientY));
     }
   }

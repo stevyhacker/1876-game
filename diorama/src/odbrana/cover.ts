@@ -1,3 +1,4 @@
+import { ready, submitted } from './pacing.ts';
 import { type World, world } from '../world/stage.ts';
 import { pose, random, stone, wood, tint, water, turn, metal, type V } from '../world/carve.ts';
 import { lantern, Hearths, burn, colors, barrel, crate, iron, pine } from '../world/forge.ts';
@@ -36,7 +37,7 @@ export class MillValley {
       () => 0,
       (k) => this.land(k),
     );
-    this.paint(this.millis);
+    this.paint(this.millis, true);
   }
   private land(v: World) {
     this.hearths = new Hearths();
@@ -188,8 +189,8 @@ export class MillValley {
       g.atPoint(-203, -24, 328, r(), () => rowan(g, 132, r));
     });
   }
-  paint(t: number) {
-    if (this.host.hidden) return;
+  paint(t: number, force = false) {
+    if (this.host.hidden || !ready(this, force)) return;
     const dt = t - this.millis;
     this.millis = t;
     const v = world(),
@@ -242,5 +243,6 @@ export class MillValley {
       );
     }
     v.end(dt);
+    submitted();
   }
 }

@@ -2,8 +2,11 @@ import { brush, icon, tool } from '../../src/art/icons.ts';
 import warrior from '../../src/art/warrior.svg?raw';
 import { clamp } from '../../src/math.ts';
 import { buildings, kinds, slowRates, stats } from './battle.ts';
-import type { Battle, Order, Post } from './battle.ts';
+import type { Order, Post } from './battle.ts';
+import { training } from './classic.ts';
+import type { Classic } from './classic.ts';
 import { Board } from './board.ts';
+import { ambushStyle } from './terrain.ts';
 import type { Focus } from './board.ts';
 import { medallion } from './fort.ts';
 import { distance } from './field.ts';
@@ -59,7 +62,7 @@ function controller(k: (typeof orders)[number]) {
    ${k === 'hero' ? '<span class="health"><i></i></span>' : ''}
   </button>`;
 }
-function markup(b: Battle) {
+function markup(b: Classic) {
   return `<canvas class="terrain" aria-hidden="true"></canvas>
    <canvas class="action" aria-hidden="true"></canvas>
    <div class="touch-layer" role="group" aria-label="Bojno polje">
@@ -93,10 +96,11 @@ function price(cost: number) {
   return `<span class="price">${coin}${cost}</span>`;
 }
 const numeral = ['', 'I', 'II', 'III'];
-function catalogue(b: Battle, index: number, selling: boolean) {
+function catalogue(b: Classic, index: number, selling: boolean, choosing: boolean) {
   const base = b.bases[index];
   if (!base) {
     return `<div class="choices">${kinds
+      .filter((k) => b.permits(k))
       .map((k) => {
         const spec = buildings[k];
         return `<button class="choice" data-action="build" data-kind="${k}" data-price="${spec.price[0]}" aria-label="${spec.name}, ${spec.price[0]} zlatnika">
@@ -105,15 +109,23 @@ function catalogue(b: Battle, index: number, selling: boolean) {
       .join('')}</div>${tool('cancel', 'Odustani', 'close')}`;
   }
   const { kind, level } = base;
+  if (choosing) {
+    return `<div class="training">${training[kind]
+      .map(
+        ([title, body], n) =>
+          `<button data-action="train" data-spec="${n + 1}"><strong>${title}</strong><small>${body}</small></button>`,
+      )
+      .join('')}</div>${tool('cancel', 'Odustani', 'close')}`;
+  }
   const spec = buildings[kind],
     cost = spec.price[level];
   const step = level < 3 ? level + 1 : level;
   const physical = (n: number) => stats(kind, n, b.perks);
   const power = (n: number) =>
     kind === 'bell'
-      ? Math.round(slowRates[n - 1] * 100) + '%'
+      ? (base.specialization === 1 ? 70 : Math.round(slowRates[n - 1] * 100)) + '%'
       : kind === 'company'
-        ? n + 1 + ' × ' + physical(n).damage
+        ? n + 1 + ' × ' + (physical(n).damage + (base.specialization === 2 ? 10 : 0))
         : '' + physical(n).damage;
   const priority = base.priority === 'first' ? 'Prvi' : 'Najjači';
   if (selling)
@@ -121,10 +133,10 @@ function catalogue(b: Battle, index: number, selling: boolean) {
        <button data-action="confirm-sell">Prodaj ${price(b.refund(base))}</button>
        <button data-action="stop-sell">Odustani</button></div>`;
   return `<div class="inspection">
-    <div class="info">${seal(kind, level)}<strong>${spec.name} ${numeral[level]}</strong>
+    <div class="info">${seal(kind, level)}<strong>${base.specialization ? training[kind][base.specialization - 1][0] : spec.name + ' ' + numeral[level]}</strong>
     <small>${kind === 'bell' ? 'Usporenje' : 'Šteta'} ${power(level)}${step !== level ? ' → ' + power(step) : ''}</small>
     <small>Domet ${physical(level).range}${step !== level ? ' → ' + physical(step).range : ''}</small></div>
-    ${step !== level ? `<button class="upgrade" data-action="upgrade" data-price="${cost}">${icon('next')}Ojačaj${price(cost)}</button>` : ''}
+    ${step !== level ? `<button class="upgrade" data-action="upgrade" data-price="${cost}">${icon('next')}Ojačaj${price(cost)}</button>` : !base.specialization ? `<button data-action="specialize">${icon('seal')}Obuka</button>` : ''}
     ${kind === 'company' ? `<button data-action="rally">${icon('flag')}Zbor</button>` : kind === 'bell' ? '' : `<button data-action="priority" aria-label="Promijeni cilj">${icon('target')}${priority}</button>`}
     <button data-action="sell">${icon('exit')}Prodaj${price(b.refund(base))}</button>
     </div>${tool('cancel', 'Odustani', 'close')}`;
@@ -144,9 +156,10 @@ const list = <T extends HTMLElement = HTMLElement>(root: HTMLElement, sel: strin
 export class Controls {
   root: HTMLElement;
   board: Board;
-  b: Battle;
+  b: Classic;
   f = cleanFocus();
   selling = false;
+  choosing = false;
   speed = 1;
   cue = '';
   until = 0;
@@ -156,12 +169,13 @@ export class Controls {
   sites: HTMLButtonElement[];
   money = -1;
   lastTick = -1;
-  constructor(root: HTMLElement, b: Battle, reduced: boolean) {
+  constructor(root: HTMLElement, b: Classic, reduced: boolean) {
     this.root = root;
     this.b = b;
     root.hidden = false;
     root.innerHTML = markup(b);
     this.board = new Board(root, reduced);
+    this.board.dynamic = true;
     const find = (s: string) => root.querySelector<HTMLElement>(s)!;
     this.nodes = Object.fromEntries(
       Object.entries({
@@ -188,6 +202,7 @@ export class Controls {
       clock: find('.' + k + ' b'),
     });
     this.commands = { hero: control('hero'), aid: control('aid'), slide: control('slide') };
+    for (const key of orders) if (!b.permits(key)) this.commands[key].button.setAttribute('disabled', '');
     this.sites = list<HTMLButtonElement>(root, '.site');
     this.segments = list(root, '.segments i');
     this.resize();
@@ -199,7 +214,17 @@ export class Controls {
     const css = getComputedStyle(top);
     const left = Math.max(0, parseFloat(css.paddingLeft) - 10),
       right = Math.max(0, parseFloat(css.paddingRight) - 10);
-    this.board.resize(w, h, { top: top.offsetHeight, bottom: bottom.offsetHeight, left, right }, this.b);
+    const { b } = this;
+    const style = b.chapter === 'ambush' ? ambushStyle(b.biome) : undefined;
+    this.board.resize(
+      w,
+      h,
+      { top: top.offsetHeight, bottom: bottom.offsetHeight, left, right },
+      b,
+      b.biome,
+      b.mission,
+      style,
+    );
     this.place();
     this.draw(true);
   }
@@ -227,9 +252,10 @@ export class Controls {
     this.until = 0;
     const browse = site >= 0 && !order;
     toggle(this.root, 'browsing', browse);
+    toggle(this.root, 'choosing', browse && this.choosing);
     toggle(this.root, 'targeting', !!order);
     tray.hidden = !browse;
-    tray.innerHTML = browse ? catalogue(this.b, site, this.selling) : '';
+    tray.innerHTML = browse ? catalogue(this.b, site, this.selling, this.choosing) : '';
     if (browse) illustrateForts(tray);
     this.money = -1;
     this.place();
@@ -244,16 +270,19 @@ export class Controls {
   cancel() {
     this.f = cleanFocus();
     this.selling = false;
+    this.choosing = false;
     this.change();
   }
   choose(i: number) {
     const close = i === this.f.site;
     this.f = cleanFocus();
     this.selling = false;
+    this.choosing = false;
     if (!close) this.f.site = i;
     this.change();
   }
   prepare(order: Order) {
+    if (!this.b.permits(order)) return this.notice(this.b.goal);
     const i = this.f.site;
     if (this.f.order === order) {
       this.cancel();
@@ -344,7 +373,23 @@ export class Controls {
           this.cancel();
         break;
       case 'upgrade':
-        if (base && this.payment(buildings[base.kind].price[base.level]) && b.upgrade(i)) this.cancel();
+        if (base && this.payment(buildings[base.kind].price[base.level]) && b.upgrade(i)) {
+          this.cancel();
+          if (base.level === 3) this.notice('Obuka je spremna. Dodirni građevinu za izbor.', 3);
+        }
+        break;
+      case 'specialize':
+        if (base?.level === 3 && !base.specialization) {
+          this.choosing = true;
+          this.change();
+          this.notice('Izaberi jednu besplatnu prednost.');
+        }
+        break;
+      case 'train':
+        if (this.choosing && base && b.specialize(i, Number(button?.dataset.spec))) {
+          this.cancel();
+          this.notice(training[base.kind][base.specialization! - 1][0]);
+        }
         break;
       case 'sell':
       case 'stop-sell':

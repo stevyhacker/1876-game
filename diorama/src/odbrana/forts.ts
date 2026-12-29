@@ -113,6 +113,95 @@ function walls(g: Carve, r: Roll, h: number, l: number) {
       }
     });
 }
+// Rank III silhouettes should read even with the insignia hidden behind the tower.
+function specialization(g: Carve, kind: number, branch: number) {
+  const second = branch === 1;
+  const accent = second ? 0xc47132 : 0x37857a;
+  const post = (x: number, z: number, h: number) => {
+    g.block(x, h / 2, z, 4, h, 4, oak, wood, 0.46);
+    g.cone(x, h + 2, z, 4, 6, 0.5, brass, gilt, 6);
+  };
+  if (kind === 0) {
+    const h = turret(3, branch);
+    if (second) {
+      for (const x of [-1, 1]) post(x * 15, -15, h + 25);
+      g.cone(0, h + 31, -12, 24, 18, 2, accent, metal, 8);
+      g.cone(0, h + 23, -12, 25, 2, 24, brass, gilt, 8);
+    } else
+      for (const x of [-1, 1]) {
+        g.cone(x * 23, h - 8, 0, 9, 18, 10, sand, stone, 8);
+        g.cone(x * 23, h + 7, 0, 12, 14, 1, accent, metal, 8);
+      }
+  } else if (kind === 1) {
+    if (second) {
+      post(-33, 0, 69);
+      for (let j = 0; j < 3; j++)
+        g.at(pose(-33, 51 - j * 8, 0, 0.06, 0, (j - 1) * 0.14), () =>
+          g.block(0, 0, 0, 26 - j * 3, 5, 3, j === 1 ? pine : accent, wood, 0.58),
+        );
+    } else
+      for (let j = -3; j <= 3; j++) {
+        const h = 15 + Math.abs(j) * 2;
+        g.block(8 * j, h / 2, 31, 7, h, 5, oak, wood, 0.5);
+        g.cone(8 * j, h + 3, 31, 4, 7, 0.2, pine, wood, 5);
+      }
+  } else if (kind === 2) {
+    const h = rampart(3);
+    for (let j = 0; j < 8; j++)
+      g.at(pose(0, h - 8, 0, (j * turn) / 8), () => {
+        if (second) g.block(0, 0, 31, 21, 9, 4, accent, metal, 0.9);
+        else g.block(0, -5, 30, 9, 29, 9, 0x706758, stone, 1.3);
+        g.round(0, 0, 35, 2.1, 2.1, 2, brass, gilt);
+      });
+  } else if (kind === 3) {
+    const h = steeple(3);
+    if (second) {
+      g.atPoint(0, h + 43, 15, 0, () => bell(g, 11));
+      g.block(0, h + 43, 13, 30, 4, 8, oak, wood);
+    } else
+      for (const x of [-1, 1]) {
+        post(x * 24, 3, h + 15);
+        g.atPoint(x * 25, h + 12, 3, 0, () => bell(g, 6));
+      }
+  } else if (kind === 4) {
+    for (const x of second ? [0] : [-15, 15]) {
+      const y = second ? 124 : 108;
+      g.block(x, (y + 94) / 2, 0, 3, y - 94, 3, pine, wood);
+      for (const side of [-1, 1]) g.rod([x, y, 0], [x + side * (second ? 18 : 9), y + 7, 0], 2, brass, gilt);
+    }
+  } else if (kind === 5) {
+    if (second) {
+      for (const x of [-21, 21]) post(x, 21, 38);
+      g.block(0, 36, 21, 48, 4, 16, 0x57794a, cloth, 1.4);
+      for (let j = -3; j <= 3; j++) g.oval(j * 6, 29, 23, 3, 6, 3, j % 2 ? 0xbeb35e : 0x74945d, cloth, 6);
+    } else
+      for (const side of [-1, 1]) {
+        g.cone(side * 25, 12, 12, 9, 21, 7, sand, stone, 9);
+        g.cone(side * 25, 23, 12, 7, 3, 10, accent, metal, 10);
+        g.oval(side * 25, 25, 12, 7, 2, 7, 0x5de7ef, lit, 8);
+      }
+  } else if (kind === 6) {
+    if (second) {
+      g.cone(17, 37, -9, 10, 74, 7, 0x763c28, stone, 8);
+      g.cone(17, 75, -9, 10, 6, 11, iron, metal, 8);
+      g.cone(17, 79, -9, 8, 2, 7, 0xff822e, lit, 8);
+    } else
+      for (const side of [-1, 1]) {
+        g.oval(side * 17, 16, 25, 11, 14, 8, 0x915031, wood, 8);
+        g.rod([side * 17, 24, 25], [side * 24, 46, 24], 2, brass, gilt);
+      }
+  } else if (second) {
+    for (let j = -2; j <= 2; j++) {
+      g.rod([7 * j, 0, 25], [9 * j, 40, 22], 1.6, oak, wood);
+      g.cone(9 * j, 43, 22, 2.8, 9, 0.2, iron, metal, 5);
+    }
+  } else {
+    g.block(-10, 10, 26, 31, 9, 14, pine, wood, 1);
+    for (const j of [-1, 1])
+      g.at(pose(-10 + j * 11, 7, 32, 0, turn / 4), () => g.cone(0, 0, 0, 7, 3, 7, oak, wood, 10));
+    g.atPoint(-10, 14, 25, 0, () => crate(g, 12));
+  }
+}
 function finish(g: Carve, f: Hearths, r: Roll, kind: number, l: number, k: number) {
   if (l === 1) return;
   const front = k === 1 ? 1 : -1;
@@ -120,7 +209,8 @@ function finish(g: Carve, f: Hearths, r: Roll, kind: number, l: number, k: numbe
   if (kind !== 6) g.atPoint(-25, 0, 18, -0.211, () => crate(g, 14));
   lantern(g, 21, 23, 19, f, 0.71);
   if (l === 3) {
-    g.atPoint(29 * front, 1, -7, 0.13, () => colors(g, 79, k === 1 ? blue : red, 28));
+    specialization(g, kind, k);
+    g.atPoint(29 * front, 1, -7, 0.13, () => colors(g, 79, k === 1 ? 0xc47132 : 0x37857a, 28));
     if (k === 1) g.atPoint(23, 1, -14, 0.248, () => sacks(g, r), 0.61);
     else g.atPoint(-21, 1, -7, 0.43, () => splitwood(g, r, 15), 0.63);
   }

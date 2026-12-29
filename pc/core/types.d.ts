@@ -1,4 +1,5 @@
 declare const __DIORAMA__: boolean;
+declare const __JUNAK_HOSTED__: boolean;
 declare const __DEMO__: boolean;
 declare const __GAME__: 'odbrana' | 'katun' | 'junak';
 declare const __BUILD__: string;

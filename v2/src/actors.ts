@@ -2,6 +2,8 @@ import { clamp, mod, smooth, TAU } from '../../src/math.ts';
 import { oval, poly, surface } from '../../src/art/land.ts';
 import type { Pen } from '../../src/art/land.ts';
 import { figure } from '../../src/art/figure.ts';
+import { joint } from '../../src/game/pose.ts';
+import { STRIDE } from '../../src/game/simulation.ts';
 import type { Costume } from '../../src/art/figure.ts';
 import { ink, box, path, stroke, halo } from './stone.ts';
 import type { Troop } from './field.ts';
@@ -37,19 +39,28 @@ const outfits: Record<Role, Costume> = {
 // with independent knee flexion on recovery and compression on landing.
 function mounted(c: Pen, cycle: number, run: number, swing: number) {
   const t = cycle * TAU,
-    bob = run * Math.sin(t - 0.3) * 2;
+    bob = run * (1.55 * Math.sin(t - 0.3) - 0.8 * Math.cos(2 * t));
   const leg = (front: boolean, near: boolean) => {
     const root = front ? 15 : -16;
-    const phase = t + (front ? 0 : 3) + (near ? 1.19 : 0);
-    const lift = Math.max(0, Math.sin(phase)) * run;
-    const footX = root + Math.cos(phase) * 14 * run + (near ? -3 : 3);
-    const kneeX = (root + footX) * 0.5 + (front ? 1 : -1) * (2 + lift * 6);
-    const kneeY = -12 - lift * 4;
-    const footY = -1 - 9 * lift;
-    const limb = [root, -22 + bob, kneeX, kneeY, footX, footY];
+    // During ground contact a hoof travels backwards by the distance the horse
+    // advances. Each airborne leg folds, swings through and reaches before landing.
+    const phase = mod(cycle - (front ? 0.42 : 0) - (near ? 0.15 : 0), 1);
+    const flight = clamp((phase - 0.27) / 0.73);
+    const lift = Math.sin(flight * Math.PI) ** 2;
+    const drift =
+      phase < 0.27
+        ? (0.135 - phase) * 120
+        : 16.2 * (2 * smooth(flight) - 1) + 87.6 * flight * (1 - flight) * (2 * flight - 1);
+    const hip = { x: root, y: -22 + bob };
+    const foot = {
+      x: root + run * drift + (near ? -2 : 2),
+      y: -1 - run * lift * (front ? 10 : 8),
+    };
+    const { bend, end } = joint(hip, foot, 14.5, 14.5, front ? 1 : -1);
+    const limb = [hip.x, hip.y, bend.x, bend.y, end.x, end.y];
     stroke(c, ink, 5.5, limb);
     stroke(c, near ? '#984729' : '#5f3126', 3.1, limb);
-    oval(c, ink, footX + 1, footY, 3, 1.7);
+    oval(c, ink, end.x + 1, end.y, 3, 1.7);
   };
   leg(false, false);
   leg(true, false);
@@ -70,14 +81,23 @@ function mounted(c: Pen, cycle: number, run: number, swing: number) {
   path(c, 'M-13-36L9-38L5-26L-10-25Z', '#b91e16', ink, 1.6);
   stroke(c, '#f7c960', 1.7, [-9, -28, 3, -29]);
   c.save();
-  c.translate(-3, -36);
-  c.rotate(0.16 + 0.21 * run * Math.sin(t + 0.22) + Math.sin(swing * 7) * 0.37);
+  c.translate(-3, -36 - run * Math.max(0, Math.sin(t - 1.6)) * 2);
+  c.rotate(0.16 + 0.12 * run * Math.sin(t + 0.22) + Math.sin(swing * TAU) * 0.26);
   path(c, 'M-9 0L-8-14Q-6-21 5-19L10-10L7 2Z', '#265575', ink, 2);
   path(c, 'M-6-15L-4-18L8-5L6-1Z', '#ffe39c');
   path(c, 'M-4-21L-4-28L6-26L8-21L4-18Z', '#edaa59', ink, 1.8);
   path(c, 'M-6-26L-4-32L5-32L7-25Z', '#d7241b', ink, 1.9);
   stroke(c, ink, 6, [-3, -11, 2, -7, 17, -9]);
   stroke(c, '#3c6482', 3, [-3, -12, 3, -8, 16, -10]);
+  c.translate(16, -10);
+  c.rotate(
+    -1.1 -
+      0.45 * smooth(swing / 0.16) +
+      1.95 * smooth((swing - 0.16) / 0.36) -
+      1.5 * smooth((swing - 0.53) / 0.47),
+  );
+  path(c, 'M0 -1 Q15 0 25 -4 Q18 2 0 2Z', '#fff6d8', ink, 1.3);
+  stroke(c, '#ffc864', 2.1, [0, -3, 0, 4]);
   c.restore();
   stroke(c, ink, 1.2, [10, -45, 28, -34]);
   stroke(c, ink, 7, [-5, -36, 5, -31, 3, -21]);
@@ -95,7 +115,7 @@ function stamp(role: Role, time: number, travel: number, run: number, swing: num
     frame === 'strike'
       ? 1 - swing / 0.405
       : frame === 'walk'
-        ? travel / (role === 'horse' ? 72 : stature[role] * 1.32)
+        ? travel / (role === 'horse' ? 72 : (stature[role] * STRIDE) / 126)
         : time * 0.69;
   const steps = frame === 'strike' ? 22 : frame === 'walk' ? 24 : frame === 'hit' ? 1 : 9;
   const i = Math.floor(mod(phase, 1) * steps);
@@ -115,7 +135,7 @@ function stamp(role: Role, time: number, travel: number, run: number, swing: num
         c,
         {
           time: t * 1.56,
-          distance: frame === 'walk' ? t * 185 : 0,
+          distance: frame === 'walk' ? t * STRIDE : 0,
           speed: frame === 'walk' ? 226 : 0,
           lift: 0,
           vy: 0,
@@ -187,7 +207,7 @@ export function withdraw(c: Pen, a: Atlas, unit: Friend | Enemy, n: number) {
   c.drawImage(stamp(role, 0, 0, 0, 0, 0.15), -78 * scale, -149 * scale, 192 * scale, 161 * scale);
   c.restore();
 }
-export function soldier(c: Pen, a: Atlas, b: Friend | Enemy, time: number) {
+export function soldier(c: Pen, a: Atlas, b: Friend | Enemy, time: number, dynamic = false) {
   const ally = 'role' in b,
     role = ally ? b.role : b.kind;
   const p = a.screen(b),
@@ -223,6 +243,22 @@ export function soldier(c: Pen, a: Atlas, b: Friend | Enemy, time: number) {
   }
   c.save();
   c.scale(dir, 1);
+  if (dynamic) {
+    const recoil = Math.sin(Math.PI * clamp(b.hurt / (ally ? 0.18 : 0.15)));
+    const strike = clamp((0.405 - b.swing) / 0.15);
+    const lunge = smooth(strike) * smooth((b.swing - 0.06) / 0.195);
+    c.translate(3.5 * lunge - 2 * recoil, 0);
+    c.rotate(-0.066 * recoil);
+    if (b.swing > 0.18 && b.swing < 0.32) {
+      c.save();
+      c.globalAlpha = 0.78 * Math.sin((Math.PI * (b.swing - 0.18)) / 0.14);
+      c.translate(0, -height * 0.52);
+      c.rotate((0.255 - b.swing) * 9);
+      c.scale(height / 46, height / 46);
+      path(c, 'M15 -22 Q43 -3 14 16 Q36 -3 15 -22Z', ally ? '#fff6be' : '#ffbb75');
+      c.restore();
+    }
+  }
   motif(c, role, time);
   const sprite = stamp(role, time + b.id, b.stride, b.run, b.swing, b.hurt);
   const k = height / 126;

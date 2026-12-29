@@ -48,7 +48,12 @@ export function settings(sku, resolveEdition = edition) {
     write: false,
     target: 'chrome137',
     charset: 'utf8',
-    define: { __GAME__: JSON.stringify(game), __DEMO__: String(demo), __BUILD__: JSON.stringify(version) },
+    define: {
+      __GAME__: JSON.stringify(game),
+      __DEMO__: String(demo),
+      __BUILD__: JSON.stringify(version),
+      __JUNAK_HOSTED__: 'false',
+    },
     plugins: [
       {
         name: 'edition-catalog',

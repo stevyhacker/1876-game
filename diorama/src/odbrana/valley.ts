@@ -40,6 +40,7 @@ function colorsOf(m: Stage): Dye {
   if (m.terrain === 1) return { ...karst, field: 0x477949, trail: 0xd2ac7b };
   return { ...meadow, field: 0x427949, grass: 0x88be44, loam: 0x693f29, trail: 0xbc8659, accent: 0xc69243 };
 }
+import { riverLine } from '../../../pc/odbrana/highlands.ts';
 export class Landscape {
   readonly walk: Height;
   readonly lights = new Hearths();
@@ -80,11 +81,7 @@ export class Landscape {
       const factor = a.portrait ? a.stretch : 1;
       const line = (v: number) => {
         const t = a.portrait ? v : v / a.stretch;
-        return (
-          (mill
-            ? 627 + 21 * Math.cos((t - 89) * 0.01) + 9 * Math.sin(t * 0.021)
-            : 530 + 9 * Math.cos(t * 0.013 + id) + 5 * Math.sin(t * 0.027)) * factor
-        );
+        return riverLine(id, mill, t) * factor;
       };
       const level = (v: number) => -8 - v * 0.008 - 1.24 * Math.sin(v * 0.011);
       const stream = (this.river = new Brook({
@@ -173,7 +170,14 @@ export class Landscape {
       r = land.rand;
     if (stream) {
       const length = this.port ? (a.portrait ? h : w) : a.portrait ? w : h;
-      stream.build(land, f, -510, length + 480, (x, z) => this.edge(x, z) < 105 && this.clear(x, z, 5, true));
+      stream.build(
+        land,
+        f,
+        -510,
+        length + 480,
+        (x, z) => this.edge(x, z) < 105 && this.clear(x, z, 5, true),
+        true,
+      );
       if (this.port) this.docks(land);
     }
     const mill = this.mill;

@@ -32,6 +32,7 @@ import {
 } from './chart.ts';
 import { plot, nearestKnot, insert, addRoad, removeKnot } from './draught.ts';
 import { studio, tools } from './studio.ts';
+import { exchangeMap } from './exchange.ts';
 import { total } from './profile.ts';
 
 type Entry = { chart: Chart; proved: boolean; published?: string; original: boolean };
@@ -295,7 +296,7 @@ export class Editor {
         .join('');
     modal(
       title,
-      `<p class="p-sub">${t('Naziv · putevi · talasi', 'Name · roads · waves')} · ${book.list.length}/40</p>${shelf(book.list)}
+      `<p class="p-sub">${t('Naziv · putevi · talasi', 'Name · roads · waves')} · ${book.list.length}/40</p>${typeof __DIORAMA__ !== 'undefined' && __DIORAMA__ ? button('edit-exchange', pic('map', t('Razmjena karata', 'Map exchange')), 'small primary') : ''}${shelf(book.list)}
       ${steam.workshop ? `<div class="p-strip"><h3>Steam Workshop</h3>${button('edit-browse', t('Pretraži', 'Browse'), 'small')}</div><div class="o-subs">…</div>` : ''}`,
     );
     if (!steam.workshop) return;
@@ -444,6 +445,12 @@ export class Editor {
       case 'edit-delete':
         row[this.lane] = row[this.lane].slice(0, n) + row[this.lane].slice(n + 1);
         break;
+      case 'edit-exchange':
+        if (typeof __DIORAMA__ !== 'undefined' && __DIORAMA__)
+          exchangeMap(this.chart, this.row.proved, (value) =>
+            this.add({ chart: decodeChart(value), proved: false, original: false }),
+          );
+        return;
       case 'edit-load':
         void this.load();
         return;

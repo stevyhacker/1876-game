@@ -48,6 +48,17 @@ export function cameraRange(
   return limit;
 }
 
+// After handoff, let the young settle beside an ewe. A small resting
+// radius avoids shuffling in place while the adults graze.
+export function rejoin(position: Here, home: Here, dt: number) {
+  const distance = gap(position, home);
+  if (distance <= 0.28 || dt <= 0) return 0;
+  const travel = Math.min((distance - 0.25) * damp(4, dt), dt * 6.1);
+  position.x += (home.x - position.x) * (travel / distance);
+  position.z += (home.z - position.z) * (travel / distance);
+  return travel;
+}
+
 // Follow the route Stana walked, including bends around the river. Each
 // lamb's distance behind her is in metres, independent of the render rate.
 const lambGaps = [1.15, 2.15, 3.15];
@@ -56,6 +67,16 @@ export class LambTrail {
 
   clear() {
     this.points.length = 0;
+  }
+
+  resume(p: Here & { yaw: number }, hits: Hit[]) {
+    this.clear();
+    const starts = lambGaps.map((d) =>
+      clearSpace({ x: p.x - Math.sin(p.yaw) * d, z: p.z - Math.cos(p.yaw) * d }, hits),
+    );
+    for (let i = starts.length - 1; i >= 0; i--) this.record(starts[i]);
+    this.record(p);
+    return starts;
   }
 
   record({ x, z }: Here) {

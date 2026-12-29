@@ -536,3 +536,113 @@
     display: none;
   }
 }
+
+.pc .o-kit {
+  display: grid;
+  gap: 0.6em;
+}
+.pc .o-kit .o-kit-item {
+  display: grid;
+  grid-template-columns: 2.7em minmax(0, 1fr) auto;
+  gap: 0.8em;
+  text-align: left;
+  padding: 0.8em;
+  white-space: normal;
+}
+.pc .o-kit-item > svg:first-child {
+  width: 2.7em;
+  height: 2.7em;
+  flex: none;
+}
+.pc .o-kit .p-kicker {
+  margin: 0;
+}
+.o-kit-item small {
+  display: block;
+  color: #e1cfb3;
+  font-weight: 500;
+  margin-top: 0.2em;
+}
+.pc .o-kit-item.chosen {
+  background: linear-gradient(110deg, #325047, #192f2d);
+  border-color: #cda869;
+}
+.pc .o-kit-item:disabled {
+  opacity: 0.72;
+}
+.pc .o-upgrade.o-branch-0 {
+  box-shadow: inset 4px 0 #68ceb8;
+}
+.pc .o-upgrade.o-branch-1 {
+  box-shadow: inset 4px 0 #fc973e;
+}
+.pc .o-theatre .o-boss.o-warning {
+  background: #752719;
+  color: #fff3c8;
+  border-color: #fac15f;
+}
+@media (max-width: 540px) {
+  .pc .o-ribbon .o-victories {
+    display: none;
+  }
+}
+.o-standing {
+  display: grid;
+  align-items: center;
+  gap: 0.8em;
+  grid-template-columns: 2em 1fr auto auto;
+  border-bottom: 1px solid #cda86942;
+  padding: 0.65em 0.2em;
+}
+.o-standing strong {
+  color: #f0c679;
+}
+.o-standing b {
+  overflow-wrap: anywhere;
+}
+.o-code {
+  display: grid;
+  gap: 0.7em;
+}
+.o-code :is(textarea, input) {
+  display: block;
+  color: #ffedcc;
+  width: 100%;
+  font: inherit;
+  border-radius: 0.5em;
+  border: 1px solid #9e8158;
+  background: #171411;
+  user-select: text;
+  padding: 0.6em;
+  margin-top: 0.3em;
+}
+.o-code textarea {
+  resize: vertical;
+  word-break: break-all;
+}
+.o-code .p-strip,
+.o-week .p-strip {
+  flex-wrap: wrap;
+}
+.o-network {
+  display: grid;
+  gap: 0.4em;
+}
+.o-network [data-map] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pc .o-daily {
+  display: grid;
+  justify-items: center;
+  gap: 0.6em;
+  border-top: 1px solid #ba9156;
+  margin-top: 1em;
+  padding-top: 1em;
+}
+.pc .o-daily :is(h3, p, small) {
+  margin: 0;
+}
+.pc .o-daily small {
+  color: #e0c9a5;
+}

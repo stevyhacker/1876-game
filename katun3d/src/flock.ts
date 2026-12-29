@@ -5,7 +5,14 @@ import { Travel, between, hoof, joint } from './stride.ts';
 
 const pair = [-1, 1];
 
-export function animal(parent: Object3D, mat: Material, dog: boolean, index: number, poster = false) {
+export function animal(
+  parent: Object3D,
+  mat: Material,
+  dog: boolean,
+  index: number,
+  poster = false,
+  ribbon?: number,
+) {
   const root = group(parent),
     body = group(root, 0, 0.55),
     neck = group(body, 0, 0.068, 0.348);
@@ -68,7 +75,7 @@ export function animal(parent: Object3D, mat: Material, dog: boolean, index: num
     pl.rod([0, 0.171, -0.394], [0, 0.152, -0.481], 0.046, 0.005, ivory, 9);
   } else pl.oval(0, -0.047, -0.093, 0.078, 0.118, 0.083, wool, 9, 5);
   const tail = pl.mesh(body, mat, 0, 0.075, -0.394);
-  const collar = dog || index % 3 === 0;
+  const collar = ribbon !== undefined || dog || index % 3 === 0;
   face.rod([0, -0.091, -0.106], [0, 0.12, 0.099], 0.156, 0.137, coat, 12);
   face.oval(0, 0.127, 0.113, 0.174, 0.18, 0.176, coat, 14, 7);
   face.oval(0, dog ? 0.083 : 0.037, 0.232, 0.12, 0.103, 0.137, dog ? ivory : 0x795145, 12, 6);
@@ -108,8 +115,13 @@ export function animal(parent: Object3D, mat: Material, dog: boolean, index: num
     return ear.mesh(neck, mat, s * 0.127, 0.21, 0.105);
   });
   if (collar) {
-    face.rod([0, -0.027, -0.008], [0, 0.046, 0.06], 0.164, 0.158, cap, 12);
-    face.rod([0, 0.003, 0.026], [0, 0.013, 0.036], 0.166, 0.164, cherry, 12);
+    face.rod([0, -0.027, -0.008], [0, 0.046, 0.06], 0.164, 0.158, ribbon ?? cap, 12);
+    face.rod([0, 0.003, 0.026], [0, 0.013, 0.036], 0.166, 0.164, ribbon ? brass : cherry, 12);
+    if (ribbon) {
+      face.oval(0.164, 0.014, 0.029, 0.035, 0.04, 0.039, ribbon, 8, 4);
+      face.rod([0.16, 0.014, 0.029], [0.207, -0.118, 0.085], 0.022, 0.039, ribbon, 5);
+      face.rod([0.16, 0.014, 0.029], [0.207, -0.069, -0.06], 0.022, 0.035, ribbon, 5);
+    }
     face.rod([0, -0.065, 0.132], [0, -0.146, 0.146], 0.038, 0.069, brass, 9);
     face.oval(0, -0.153, 0.15, 0.026, 0.026, 0.026, 0x78351e, 8, 4);
   }
@@ -151,13 +163,31 @@ export function animal(parent: Object3D, mat: Material, dog: boolean, index: num
   );
   const gait = new Travel(),
     pivot = new Vector3();
+  let interest = 0,
+    turn = 0;
+  // Follow the shepherd with the head alone. A sideways projection falls
+  // smoothly to zero behind the animal, without snapping across the yaw seam.
+  function attend(person: { x: number; z: number } | null, dt: number) {
+    const dx = person ? person.x - root.position.x : 0;
+    const dz = person ? person.z - root.position.z : 0;
+    const distance = Math.hypot(dx, dz);
+    const alert = person ? smooth(1.55 - distance / (ribbon ? 5.4 : 3.6)) : 0;
+    const yaw = root.rotation.y;
+    const side = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(distance, 0.45);
+    const ease = 1 - Math.exp(-dt * (dog ? 9 : 6));
+    interest = mix(interest, alert, ease);
+    turn = mix(turn, side * alert * 0.84, ease);
+  }
   function pose(t: number, phase: number, pace: number) {
     gait.update(root, t, phase, pace, true);
     const { cycle, stride, bank } = gait,
       walk = gait.pace;
     const trot = smooth((stride - 0.84) / 0.78) * walk,
       a = cycle * TAU;
-    const graze = dog || poster ? 0 : smooth((Math.sin(t * 0.971 + index * 1.75) + 0.17) / 0.78) * (1 - walk);
+    const graze =
+      dog || poster
+        ? 0
+        : smooth((Math.sin(t * 0.971 + index * 1.75) + 0.17) / 0.78) * (1 - walk) * (1 - interest);
     const idle = Math.sin(2.2 * t + index * 2);
     const bound = walk * Math.sin(a * 2 - 0.71);
     body.position.y = 0.55 + 0.006 * idle + 0.037 * bound - 0.021 * walk - 0.026 * graze;
@@ -169,16 +199,19 @@ export function animal(parent: Object3D, mat: Material, dog: boolean, index: num
     neck.position.set(0, 0.064 - 0.149 * graze, 0.348 + 0.13 * graze);
     const look = dog ? 0.11 : 0.159;
     neck.rotation.set(
-      mix(look + 0.054 * idle, 1.52 + 0.035 * Math.sin(6 * t), graze) + 0.097 * bound,
-      0.31 * bank + 0.319 * Math.sin(t * 1.15 + index * 3) * (1 - 0.85 * walk),
-      0.059 * idle,
+      mix(look + 0.054 * idle - 0.32 * interest, 1.52 + 0.035 * Math.sin(6 * t), graze) + 0.097 * bound,
+      0.31 * bank + (turn + (1 - interest) * 0.319 * Math.sin(t * 1.15 + index * 3)) * (1 - 0.85 * walk),
+      0.059 * idle + 0.13 * turn * (1 - walk),
     );
     for (let i = 0; i < 2; i++) {
       const flick = Math.max(0, Math.cos(t * 2.13 + i * 0.31 + index * 7)) ** 21;
-      ears[i].rotation.z = pair[i] * (0.133 * bound + (dog ? 0.13 : 0.38) * flick);
+      ears[i].rotation.z =
+        pair[i] * (0.133 * bound + (dog ? 0.13 : 0.38) * flick + (dog ? -0.12 : 0.42) * interest);
       ears[i].rotation.x = 0.083 * walk * Math.sin(a * 2 - 1.25) + 0.119 * flick;
     }
-    tail.rotation.y = Math.cos(t * (dog ? 11 : 4.1) + index) * (dog ? 0.81 : 0.145);
+    tail.rotation.y =
+      Math.cos(t * (dog ? 11 : 4.1) + index) * (dog ? 0.44 + 0.46 * interest : 0.145) +
+      (dog ? 0 : 0.32 * interest * Math.sin(t * 13 + index));
     tail.rotation.x = dog ? 0.107 + 0.174 * bound : 0.09 * idle;
     for (const { s, front, thigh, shin, paw } of legs) {
       const x = s * (dog ? 0.106 : 0.139),
@@ -201,5 +234,5 @@ export function animal(parent: Object3D, mat: Material, dog: boolean, index: num
     }
   }
   pose(0, 0, 0);
-  return { root, pose };
+  return { root, pose, attend };
 }

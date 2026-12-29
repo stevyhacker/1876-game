@@ -30,6 +30,8 @@ import {
 } from '../../mobile/odbrana/campaign.ts';
 import { vows, vowOf, seal } from '../../mobile/odbrana/vows.ts';
 import { iconsWithin, portrait, postcard } from '../../mobile/odbrana/art.ts';
+import { today } from './company.ts';
+import { weeklySky } from './highlands.ts';
 import { building } from './battle.ts';
 import { touchControls } from './touch.ts';
 import { paintAtlas, markers } from './cartography.ts';
@@ -76,8 +78,11 @@ export function home() {
     ${
       __DEMO__
         ? button('help', pic('book', t('Priručnik', 'Field guide')), 'p-text')
-        : button('weekly', pic('clock', t('Izazov', 'Weekly')), 'p-text') +
-          button('editor', pic('map', t('Kartograf', 'Map editor')), 'p-text')
+        : button(
+            'weekly',
+            pic('clock', valley ? t('Izazovi', 'Challenges') : t('Izazov', 'Weekly')),
+            'p-text',
+          ) + button('editor', pic('map', t('Kartograf', 'Map editor')), 'p-text')
     }
     </div>
     </nav>
@@ -129,6 +134,7 @@ export function atlas(ch: number, id: number) {
         <canvas width="700" height="334" data-road="${id}"></canvas>
         <div class="o-facts">${gold(area.money + team.perks.coins * 25)}<b>${icon('flag')} ${area.waves.length} ${t('talasa', 'waves')}</b><b>${icon('map')} ${area.sites.length} ${t('mjesta', 'sites')}</b></div>
         <p>${word(conditions[area.weather])}</p>
+        ${valley && !__DEMO__ && today().map === id ? '<p class="p-gold">✦ ' + t('Dnevna straža', 'Daily watch') + ' · ' + today().description + (today().done ? ' ✓' : '') + '</p>' : ''}
         ${area.boss ? `<div class="o-danger">${icon('attack')}<span><b>${word(leaders[area.boss][0])}</b> · ${word(leaders[area.boss][1])}</span></div>` : ''}
         <div class="o-dispatch-actions">
         ${done && !__DEMO__ ? `<div class="p-strip">${button('launch:valor', pic('seal', t('Zavjet', 'Vow')) + (row.vow ? ' ✓' : ''), 'small', word(vows[vowOf(id)].detail))}${button('launch:endless', pic('clock', t('Straža', 'Endless')) + (row.watch ? ' · ' + row.watch : ''), 'small')}</div>` : ''}
@@ -145,8 +151,9 @@ export function engrave(root: HTMLElement, ch: number) {
     postcard(preview, maps[+preview.dataset.road!]);
   iconsWithin(root);
 }
+const valley = typeof __DIORAMA__ !== 'undefined' && __DIORAMA__;
 export function company(from: string) {
-  return `<header class="o-ribbon">${tool(from, 'prev', t('Nazad', 'Back'))}<div class="p-kicker">${t('Družina', 'Company')}</div><i></i>${t('Pobjede', 'Victories')}  ${victories()}  /  ${total}</header>
+  return `<header class="o-ribbon">${tool(from, 'prev', t('Nazad', 'Back'))}<div class="p-kicker">${t('Družina', 'Company')}</div><i></i>${valley ? button('armory', pic('seal', t('Oprema', 'Equipment')), 'small') : ''}<span class="o-victories">${t('Pobjede', 'Victories')}  ${victories()}  /  ${total}</span></header>
     <div class="o-guild">
       <div class="o-heroes">${heroes
         .map((h, i) => {
@@ -252,18 +259,38 @@ export function help() {
   ];
   const rows = touch ? touchGuide() : keyboard;
   return `<p>${t('Sačuvaj barjak do kraja. Za drugu zvijezdu treba ti 14 srca, za treću svih 20. Pozovi sljedeći talas ranije za više zlata.', 'Keep the flag standing. Finish with 14 hearts for a second star or all 20 for three. Call waves early for extra gold.')}</p>
+    ${
+      valley
+        ? '<p>' +
+          t(
+            'Odron na zlatnoj oznaci zatvara put na pet sekundi. Zaustavi naredbu zapovjednika junakom ili odronom. Štitove razbij topovima, raštrkane trupe gađaj kulama, a izviđače zadrži junakom.',
+            'Use Rockfall on the gold marker to block the road for five seconds. Send your hero near a commander or hit him with Rockfall to interrupt an order. Counter shields with artillery, scattered troops with rapid fire and infiltrators with your hero.',
+          ) +
+          '</p>'
+        : ''
+    }
     <div class="o-bindings">${rows.map(([k, s]) => `<div>${touch ? '<b>' + k + '</b>' : key(k)}<span>${s}</span></div>`).join('')}</div>
     <div class="o-manual">${designs.map((d, i) => `<article>${building(i)}<div><b>${word(d.title)}</b><p>${touch ? word(d.description) : word(d.description).replace('Tap', 'Click').replace('Dodirni', 'Klikni')}</p></div></article>`).join('')}</div>`;
 }
 export function challenge() {
   const week = weekAt(),
-    w = weekly(week);
+    w = weekly(week),
+    day = today();
   return `<div class="o-week"><canvas width="740" height="330" data-road="${w.id}"></canvas>
     <h3>${name(w.id)} · ${heroes[w.hero].name}</h3>
     <p>${t('Svake sedmice drugi put. Za sve igrače jednaka družina.', 'A new road every week. Everyone commands the same company.')}</p>
     <p>${t('Bez građevine', 'Unavailable')} · ${word(designs[w.banned].title)}</p>
+    ${valley ? '<p>' + word(conditions[weeklySky(week)]) + '</p>' : ''}
     <p>${t('Lični rekord', 'Personal best')} · ${team.week === week ? team.high : 0}</p>
-    ${button('launch:weekly', pic('play', t('Počni', 'Start')), 'primary')}</div>`;
+    <div class="p-strip">${button('launch:weekly', pic('play', t('Počni', 'Start')), 'primary')}${valley ? button('scores', pic('star', t('Poredak', 'Standings'))) : ''}</div>
+    ${
+      valley && !__DEMO__
+        ? `<div class="o-daily"><div class="p-kicker">${t('Dnevna straža', 'Daily watch')} · ${day.count} ✦</div>
+      <h3>${name(day.map)}${day.done ? ' ✓' : ''}</h3><p>${day.description}</p>
+      <small>${t('Znak junaka za 1, 3 i 7 straža. Novi zadatak u ponoć po UTC.', 'Earn hero insignia for 1, 3 and 7 watches. Resets at midnight UTC.')}</small>
+      ${button('daily', pic('map', t('Na kartu', 'View map')), 'small')}</div>`
+        : ''
+    }</div>`;
 }
 export function afterWin(id: number) {
   if (__DEMO__ && id === 2)

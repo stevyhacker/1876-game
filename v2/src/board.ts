@@ -143,6 +143,30 @@ function building(c: Pen, a: Atlas, b: Base, t: number, selected: boolean, reduc
   c.scale(1, rise);
   if (selected) halo(c, 0, -28, 50, '#fff899ce');
   c.drawImage(logo(b.kind, b.level), -50, -112, 100, 132);
+  if (b.specialization) {
+    c.save();
+    c.translate(22, -roof[b.kind] - 6);
+    stroke(c, ink, 3, [0, 5, 0, -25]);
+    const flutter = reduced ? 0 : Math.sin(t * 5.2 + b.index) * 2;
+    poly(c, b.specialization === 1 ? '#bf3920' : '#007477', [
+      0,
+      -24,
+      21,
+      -22 + flutter,
+      16,
+      -16 + flutter,
+      20,
+      -9 + flutter,
+      0,
+      -11,
+    ]);
+    stroke(c, ivory, 1.6, [0, -24, 21, -22 + flutter]);
+    for (let i = 0; i < b.specialization; i++) {
+      const x = 9 + (i - (b.specialization - 1) * 0.5) * 6;
+      stroke(c, ivory, 2.8, [x, -20, x, -14]);
+    }
+    c.restore();
+  }
   if (b.kick > 0.12 && b.kind === 'tower') halo(c, 0, -roof.tower, 16, '#fff0aca5');
   const w = 7 + b.level * 5;
   path(c, `M${-w} 5H${w}l4 6-4 7H${-w}l-4 -7Z`, ink, '#dba861', 1.25);
@@ -187,7 +211,7 @@ function flying(c: Pen, a: Atlas, shot: Shot) {
   c.restore();
 }
 
-function effect(c: Pen, a: Atlas, e: Event, t: number, reduced: boolean) {
+function effect(c: Pen, a: Atlas, e: Event, t: number, reduced: boolean, dynamic: boolean) {
   const n = clamp((t - e.start) / e.life);
   const p = a.screen(e),
     col = e.kind === 'ring' ? teal : gold;
@@ -205,6 +229,19 @@ function effect(c: Pen, a: Atlas, e: Event, t: number, reduced: boolean) {
     const major = e.kind === 'boom';
     const r = major ? e.value : 21;
     c.translate(0, major ? 0 : -18);
+    if (dynamic && !reduced && major) {
+      oval(c, '#522c2470', 0, 0, r * 0.54, r * 0.25);
+      const burst = 1 - smooth(n / 0.47);
+      if (burst > 0) {
+        c.save();
+        c.globalAlpha *= burst;
+        for (let i = 0; i < 8; i++) {
+          c.rotate(TAU / 8);
+          poly(c, i % 2 ? '#ffd76f' : '#fff3c7', [-6, 0, 0, -r * (0.26 + n * (i % 2 ? 1.45 : 0.93)), 6, 0]);
+        }
+        c.restore();
+      }
+    }
     halo(c, 0, 0, (major ? 51 : 19) * (1 - n * 0.5), major ? '#ffad3be5' : '#ffefb4df');
     if (!reduced)
       for (let i = 0; i < (major ? 17 : 6); i++) {
@@ -224,7 +261,8 @@ function effect(c: Pen, a: Atlas, e: Event, t: number, reduced: boolean) {
         oval(c, gold, Math.cos(i * 1.72) * 32, 5 - 4 * n * (1 - n) * (20 + i * 4), 1.9, 1.8);
     }
     const y = e.kind === 'alert' ? -31 : e.kind === 'fall' ? -28 : -65;
-    text(c, e.value, 0, y - (reduced ? 0 : 42 * smooth(n)), e.kind !== 'alert');
+    if (e.kind !== 'upgrade' || e.value)
+      text(c, e.value, 0, y - (reduced ? 0 : 42 * smooth(n)), e.kind !== 'alert');
   }
   c.restore();
 }
@@ -237,13 +275,22 @@ export class Board {
   marks: Landmark[] = [];
   effects: Event[] = [];
   reduced: boolean;
+  dynamic = false;
   biome = 0;
   constructor(container: HTMLElement, reduced: boolean) {
     this.backdrop = container.querySelector('.terrain')!;
     this.live = container.querySelector('.action')!;
     this.reduced = reduced;
   }
-  resize(w: number, h: number, inset: Insets, b: Battle, biome = b.stage, seed = biome, style?: TerrainStyle) {
+  resize(
+    w: number,
+    h: number,
+    inset: Insets,
+    b: Battle,
+    biome = b.stage,
+    seed = biome,
+    style?: TerrainStyle,
+  ) {
     this.a = new Atlas(w, h, inset);
     this.ctx = fit(this.live, w, h, 1.8);
     this.biome = biome;
@@ -256,7 +303,7 @@ export class Board {
     this.effects.push({ kind, x: p.x, y: p.y, value, start, life, unit });
   }
   protected drawUnit(c: Pen, a: Atlas, unit: Friend | Enemy, time: number, _battle: Battle) {
-    soldier(c, a, unit, time);
+    soldier(c, a, unit, time, this.dynamic && !this.reduced);
   }
   protected drawPost(c: Pen, a: Atlas, base: Base, time: number, selected: boolean) {
     building(c, a, base, time, selected, this.reduced);
@@ -272,7 +319,8 @@ export class Board {
     const selected = b.bases[f.site],
       site = b.field.sites[f.site];
     if (site) {
-      const radius = f.radius ?? stats(selected?.kind ?? f.preview ?? 'tower', selected?.level ?? 1, b.perks).range;
+      const radius =
+        f.radius ?? stats(selected?.kind ?? f.preview ?? 'tower', selected?.level ?? 1, b.perks).range;
       ring(c, a, site, radius, '#293d38a6', 5);
       ring(c, a, site, radius, gold, 2.3, '#ffe08024', true);
       ring(c, a, site, 42, gold, 2.2, '#ffe47255');
@@ -330,7 +378,7 @@ export class Board {
     }
     for (const shot of b.shots) flying(c, a, shot);
     this.effects = this.effects.filter((e) => b.time - e.start < e.life);
-    for (const e of this.effects) effect(c, a, e, b.time, reduced);
+    for (const e of this.effects) effect(c, a, e, b.time, reduced, this.dynamic);
     if (f.order && f.aim) {
       const aim = b.tap(f.aim);
       const ok =

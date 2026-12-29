@@ -6,7 +6,7 @@ import { Hillside } from './hillside.ts';
 import { dist2, stats, type Run } from '../../v5/src/field.ts';
 import { paint, vuk } from '../../v5/src/paint.ts';
 import { emblem, ground, hero, weather } from '../../mobile/junak/art.ts';
-import { classes, type Party, type Raider, type Gunner, type Aim } from './arms.ts';
+import { classes, supportRadius, supportTime, type Party, type Raider, type Gunner, type Aim } from './arms.ts';
 import { aidSeconds, aidRadius } from './party.ts';
 
 const amber = '#ffd368',
@@ -119,6 +119,12 @@ function foes(b: Basin, m: Raider, s: Party) {
 function warnings(b: Basin, s: Party) {
   const { c } = b;
   for (const v of s.enemies as Raider[]) {
+    if (v.channel && v.role) {
+      const q = b.locate(v),
+        color = classes[v.role].color;
+      ellipse(c, q.x, q.y, supportRadius * q.s, color + '9e', 1.7 * q.s);
+      ellipse(c, q.x, q.y, supportRadius * q.s, color, 3 * q.s, 1 - v.channel / supportTime);
+    }
     if (!v.prepare) continue;
     const q = b.locate(v),
       a = v.direction!;

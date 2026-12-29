@@ -419,3 +419,51 @@
     }
   }
 }
+
+/* The first order stays visible until the player actually takes a step. */
+.j-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 13px;
+  background: radial-gradient(ellipse at 50% 56%, #263547, #08121f 73%);
+  color: #ffe7ae;
+  font: bold clamp(24px, 5vw, 54px)/1.12 Georgia, serif;
+}
+.j-loading small {
+  color: #d7ae6e;
+  font: 700 12px/1.4 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.j-loading i {
+  width: 12em;
+  max-width: 70vw;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #fbd89a, transparent) no-repeat center / 35% 100% #f7ce831c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .j-loading i {
+    animation: j-dawn 1.25s ease-in-out infinite alternate;
+  }
+}
+@keyframes j-dawn {
+  from { background-position-x: 0%; }
+  to { background-position-x: 100%; }
+}
+#j-hud[data-cue='route'] .d-next,
+#j-hud[data-cue='strike'] [data-pc='cut:1'].ready,
+#j-hud[data-cue='guard'] [data-pc='guard:1'].ready {
+  outline: 2px solid #ffdb75;
+  outline-offset: 2px;
+  box-shadow: 0 0 17px 3px #ffad397a;
+}
+#j-hud[data-cue] #j-message {
+  color: #ffe6a8;
+  background: linear-gradient(105deg, #211710ee, #38241bf5, #211710ee);
+  border: 1px solid #f5c776a6;
+  text-align: center;
+  text-wrap: balance;
+}

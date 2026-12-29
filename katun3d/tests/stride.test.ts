@@ -4,9 +4,30 @@ import { Object3D, MeshBasicMaterial, Mesh, Vector3, DynamicDrawUsage } from 'th
 import { Brush } from '../src/geometry.ts';
 import { human, animal } from '../src/people.ts';
 import { hoof, between, strideLength, Travel } from '../src/stride.ts';
-import { LambTrail, Walker } from '../src/path.ts';
+import { gap, LambTrail, rejoin, Walker } from '../src/path.ts';
 import { land } from '../src/land.ts';
 import type { Ink } from '../src/ink.ts';
+
+test('a resumed search restores spacing and a rescued lamb settles without snapping or jitter', () => {
+  const trail = new LambTrail();
+  const shepherd = { x: -5.34, z: 11.31, yaw: Math.PI };
+  const starts = trail.resume(shepherd, []);
+  for (const [i, p] of starts.entries()) {
+    assert.ok(Math.abs(gap(p, shepherd) - 1.15 - i) < 1e-6);
+    assert.equal(trail.follow(i, p, 1 / 60), 0);
+  }
+  const home = { x: 8, z: -1 };
+  for (const hz of [30, 60, 120]) {
+    const lamb = { ...starts[0] };
+    for (let j = 0; j < 6 * hz; j++) {
+      const d = gap(lamb, home);
+      assert.ok(rejoin(lamb, home, 1 / hz) <= 6.1 / hz);
+      assert.ok(gap(lamb, home) <= d);
+    }
+    assert.ok(gap(lamb, home) <= 0.28);
+    assert.equal(rejoin(lamb, home, 1 / hz), 0);
+  }
+});
 
 test('rescued lambs move on every frame at the walking and running speeds of the shepherd', () => {
   for (const speed of [3.77, 6.69]) {

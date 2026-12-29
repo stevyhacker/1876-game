@@ -292,7 +292,7 @@ export function help(n: number) {
       Object.values(classes)
         .map(
           (q) =>
-            `<div class="j-item"><b style="color:${q.color}">◆</b><span><b>${word(q.name)}</b><small>${word(q.desc)}</small></span></div>`,
+            `<div class="j-item"><b style="color:${q.color}">◆</b><span><b>${word(q.name)}</b><small>${word(manual && q.duel ? q.duel : q.desc)}</small></span></div>`,
         )
         .join('')
     );
@@ -405,8 +405,8 @@ export function help(n: number) {
         [
           t('Juriš · Poklič', 'Dash · Rally'),
           t(
-            'Jurišem izbjegni udarac. Kad se poklič napuni, dodirni barjak da odbaciš protivnike i obnoviš zdravlje.',
-            'Dash to evade a hit. When Rally is full, tap the flag to push enemies back and heal.',
+            'U pokretu dodirni Juriš. U mjestu povuci od dugmeta u željenom smjeru. Kad se poklič napuni, barjak odbija protivnike i liječi.',
+            'Tap Dash while moving, or flick from Dash in any direction when still. Tap the full flag to push enemies back and heal.',
           ),
         ],
         [
@@ -431,8 +431,8 @@ export function help(n: number) {
         [
           'WASD · Space · E',
           t(
-            'Kreći se, izmakni jurišem ili podigni borbeni poklič. Zeleni mjerač je izdržljivost. Napravi kratak predah da se obnovi.',
-            'Move, dash clear or rally. The green bar shows stamina. Pause between attacks to recover.',
+            'WASD i razmaknica usmjeravaju juriš nezavisno od nišana. E je poklič. Predah obnavlja izdržljivost na zelenom mjeraču.',
+            'Hold a direction and press Space to dash independently of aim. E rallies. Rest to refill the green stamina bar.',
           ),
         ],
         [
@@ -470,6 +470,14 @@ export function help(n: number) {
         'Lijeva palica za kretanje, desna za nišanjenje. RT udarac, LT pariranje, RB oružje, A juriš, X poklič, Y karta. U meniju A bira, B vraća.',
         'Move with the left stick and aim with the right. RT strikes, LT parries, RB uses your weapon, A dashes, X rallies and Y opens the map. A selects and B goes back in menus.',
       );
+      if (__JUNAK_HOSTED__)
+        rows.push([
+          keycap('KeyG'),
+          t(
+            'Prati cilj. Kreni u drugom smjeru da skreneš.',
+            'Follow the objective. Move in any direction to take over.',
+          ),
+        ]);
     }
   }
   return (
