@@ -9,6 +9,7 @@ import { board, wild, wilds, spot, type Kind, type Point, type Harvest } from '.
 import { fits, suggest, type Estate } from '../../pc/katun/estate.ts';
 import type { Ink } from './ink.ts';
 import { Guidance, firstSpring } from './guidance.ts';
+import { Spring } from './spring.ts';
 import { register, type HighlandEstate } from './search.ts';
 import { familyWork, workTogether } from './moba.ts';
 import { gameFrame, readyGame, milestone } from './metrics.ts';
@@ -72,6 +73,7 @@ export class HomesteadView {
   private fields: Fields;
   private players: Flock;
   private bells: Bells;
+  private spring?: Spring;
   private guide: Guidance;
   private weather: Weather;
   private birds: (time: number) => void;
@@ -84,6 +86,8 @@ export class HomesteadView {
   private mouse: Point | null = null;
   private hover = -1;
   private near = -1;
+  private speaker?: string;
+  private talkedUntil = 0;
   private steps = new Footsteps();
   private ghost: Object3D | null = null;
   private positive?: Mesh;
@@ -141,6 +145,16 @@ export class HomesteadView {
       },
       signal,
     );
+    if (!s.creative && s.season === 0)
+      this.spring = new Spring(
+        parent,
+        ink,
+        this.eyes,
+        s,
+        this.fields,
+        () => HomesteadView.afterActivity?.(s),
+        () => this.bells.stop(),
+      );
     this.bells = new Bells(ink, this.eyes, s, el('.k-bells', parent));
     this.bind();
     if (touchMode()) this.bar = new TouchBar(parent.parentElement!, () => this.drawer(false), signal);
@@ -440,7 +454,17 @@ export class HomesteadView {
     }
     if (walk) this.bar?.airborne(!e.person.grounded);
     const near = el<HTMLButtonElement>('.k-near', this.main);
-    near.hidden = !walk || next < 0;
+    const who = walk && this.spring && this.age > this.talkedUntil ? this.players.talking : undefined;
+    near.hidden = !walk || (!who && next < 0) || !!this.spring?.nearby;
+    if (who) {
+      if (who !== this.speaker) {
+        near.textContent = t('Razgovor', 'Talk') + ' · ' + who + (this.bar ? '' : '  [R]');
+        this.speaker = who;
+      }
+      this.near = -1;
+      return;
+    }
+    this.speaker = undefined;
     if (next !== this.near) {
       this.near = next;
       if (next >= 0) {
@@ -474,6 +498,13 @@ export class HomesteadView {
       `${member.name} · ${word(task.thanks)}  ${t('Dodatak', 'Bonus')} +${task.quantity} ${resource(task.extra)} · ${t('Bliskost', 'Bond')} ${bond}/5`,
     );
     return true;
+  }
+  private interact() {
+    if (this.speaker && this.spring) {
+      this.eyes.person.stop();
+      this.spring.talk(this.speaker);
+      this.talkedUntil = this.age + 4;
+    } else if (this.near >= 0) this.selectPlot(this.near);
   }
   private selectPlot(i: number) {
     const item = board(this.s)[i];
@@ -585,7 +616,7 @@ export class HomesteadView {
       e.release();
       help();
     };
-    actionButton(el('.k-near', main), () => this.selectPlot(this.near));
+    actionButton(el('.k-near', main), () => this.interact());
     actionButton(el('.k-leap', main), () => e.person.jump(), true);
     el('.k-fold', main).onclick = () => this.drawer(!this.foldOpen);
     this.resetStick = thumbstick(main, e);
@@ -680,14 +711,18 @@ export class HomesteadView {
             this.endGuide();
             this.bells.track();
           }
+        } else if (k === 'KeyG' && e.walking && this.spring) {
+          if (!ev.repeat) this.spring.act();
         } else if (k === 'KeyV') {
           milestone('first_action', { action: 'switch' });
           if (!ev.repeat) this.walk(!e.walking);
         } else if (k === 'KeyJ' && e.walking) {
           milestone('first_action', { action: 'jump' });
           if (!ev.repeat) e.person.jump();
-        } else if (k === 'KeyR' && e.walking && !this.clean && this.near >= 0) {
-          if (!ev.repeat) this.selectPlot(this.near);
+        } else if (k === 'KeyR' && e.walking && !this.clean && this.spring?.nearby) {
+          if (!ev.repeat) this.spring.act();
+        } else if (k === 'KeyR' && e.walking && !this.clean && (this.speaker || this.near >= 0)) {
+          if (!ev.repeat) this.interact();
         } else if (k === 'Slash') {
           if (!ev.repeat) help();
         } else if (k === 'Escape' && (this.bar?.dismissTools() || this.foldOpen)) {
@@ -847,7 +882,12 @@ export class HomesteadView {
       s = this.s,
       tick = calm ? 0 : s.time;
     this.eyes.update(dt);
-    this.players.update(s.time, dt, this.age);
+    // The last rescue changes the spring destination. Resolve that before
+    // either the supper prompt or the farm goals can receive another tap.
+    const before = s.events.length;
+    this.bells.update(this.age, dt);
+    this.spring?.update(calm ? 0 : this.age, dt);
+    this.players.update(s.time, dt, this.age, this.spring?.gathering);
     if (this.eyes.walking) this.steps.play(this.eyes.person, this.age, s.climate);
     this.fields.update(
       tick,
@@ -855,8 +895,6 @@ export class HomesteadView {
       this.clean ? -1 : this.hover >= 0 && !this.moving ? this.hover : this.select,
       calm,
     );
-    const before = s.events.length;
-    this.bells.update(this.age, dt);
     if (s.events.length > before) {
       HomesteadView.afterActivity?.(s);
       this.guide.update(this.eyes.walking, this.mobile);

@@ -1,5 +1,5 @@
 import { StreamingMusic } from '../../src/game/streaming.ts';
-import { step1, step2, step3, step4, board, water, wind } from '../../src/game/clips.ts';
+import { step1, step2, step3, step4, board, water, wind, bell } from '../../src/game/clips.ts';
 import { onBridge, river } from './land.ts';
 import type { Walker } from './path.ts';
 
@@ -41,4 +41,14 @@ export class Footsteps {
       this.gust = seconds + 12.72;
     }
   }
+}
+
+export function splash() {
+  if (mixer?.scene === 'run' && !mixer.suspended)
+    mixer.sample(water, 0.28, { rate: 1.28, jitter: 0.11, gap: 0.4 });
+}
+
+export function callLamb(pan: number, volume: number, index: number) {
+  if (mixer?.scene === 'run' && !mixer.suspended)
+    mixer.sample(bell, 0.19 * volume, { rate: 1.14 + index * 0.22, pan: 0.8 * pan, jitter: 0.022, gap: 3 });
 }

@@ -9,7 +9,7 @@ import { makePlot, roads, homes } from './buildings.ts';
 import { animal, human, type Model } from './people.ts';
 import type { Eyes } from './camera.ts';
 import type { Ink } from './ink.ts';
-import { rotateTo, clearSpace, damp } from './path.ts';
+import { Walker, gap, type Here, rotateTo, clearSpace, damp } from './path.ts';
 
 export type Plot = {
   x: number;
@@ -21,6 +21,8 @@ export type Plot = {
   body: Mesh;
   hit?: Hit;
   stamp: string;
+  scaffold?: Mesh;
+  duration: number;
 };
 export class Fields {
   plots = new Map<number, Plot>();
@@ -75,6 +77,8 @@ export class Fields {
         : '';
       if (stamp === (old?.stamp ?? '')) continue;
       if (old) {
+        old.scaffold?.geometry.dispose();
+        old.scaffold?.removeFromParent();
         old.body.removeFromParent();
         old.body.geometry.dispose();
         plots.delete(i);
@@ -115,7 +119,22 @@ export class Fields {
       const body = b.mesh(ink.props, ink.mat.stone, x, y, z, yaw);
       const hit = rx ? { x, y: y + high, z: p.kind === 'pen' ? z - 0.76 : z, rx, rz, i, box } : undefined;
       body.userData.plot = i;
-      plots.set(i, { x, y, z, k: p.kind, i, h: high, body, hit, stamp });
+      let scaffold: Mesh | undefined;
+      if (p.build && high > 0.68) {
+        const frame = new Brush();
+        const w = rx + 0.32,
+          h = Math.max(0.86, high * 0.68);
+        for (const side of [-1, 1]) {
+          const z = side * (rz + 0.27);
+          for (const end of [-w, w]) frame.rod([end, -0.21, z], [end, h, z], 0.075, 0.063, P.bark);
+          frame.rod([-w, 0.18, z], [w, h - 0.24, z], 0.048, 0.052, P.wood);
+          frame.rod([-w, h - 0.24, z], [w, 0.18, z], 0.048, 0.052, P.wood);
+          frame.box(0, h - 0.14, z, w * 2 + 0.38, 0.109, 0.34, P.wood, 0, P.cut);
+        }
+        scaffold = frame.mesh(ink.props, ink.mat.stone, x, y, z, yaw);
+        body.scale.y = 0.14;
+      }
+      plots.set(i, { x, y, z, k: p.kind, i, h: high, body, hit, stamp, scaffold, duration: p.build });
     }
     if (dirty) {
       const wash = ink.ground;
@@ -162,7 +181,9 @@ export class Fields {
       const p = state[q.i];
       if (!p) continue;
       const cooldown = p.wait > 0 && wild(p.kind) && p.kind !== 'pasture';
-      const target = p.build ? 0.38 : cooldown ? 0.743 : 1;
+      const progress = 1 - clamp(p.build / Math.max(q.duration, 0.01));
+      const target = p.build ? 0.16 + 0.84 * progress : cooldown ? 0.743 : 1;
+      if (q.scaffold) q.scaffold.scale.y = 0.3 + 0.7 * clamp(progress * 3);
       const pulse = this.gain.get(q.i);
       const bump = calm || !pulse ? 0 : Math.sin(pulse * Math.PI) * 0.14;
       if (pulse) {
@@ -208,6 +229,10 @@ export class Flock {
   private s: Estate;
   private guide: Model;
   private hand: Model;
+  talking?: string;
+  private scout = new Walker();
+  private destination?: Here;
+  private lastWalk = false;
   private dog: ReturnType<typeof animal>;
   private herd: ReturnType<typeof animal>[] = [];
   private folks: Model[] = [];
@@ -257,7 +282,7 @@ export class Flock {
     model.pose(t, a.walk * (human ? 0.191 : 0.314), clamp(v * 0.031));
     this.shadow(r, size);
   }
-  update(t: number, dt: number, explorationTime = t) {
+  update(t: number, dt: number, explorationTime = t, gathering?: Here | null) {
     const { guide, hand, dog, eyes, herd, s, ink } = this;
     this.n = 0;
     for (let i = herd.length; i < s.sheep.length; i++)
@@ -278,7 +303,44 @@ export class Flock {
         scale * (born === s.year && s.year > 1876 ? 0.718 : 1 + ((i % 5) - 2) * 0.043),
       );
     }
-    this.draw(dog, s.dog, t, dt, scale);
+    // On a walk the farm dog scouts the next bend, pausing for Stana.
+    // Use the shepherd navigation mesh so he crosses by the bridge too.
+    if (eyes.walking) {
+      const scout = this.scout,
+        p = eyes.person;
+      if (!this.lastWalk) {
+        scout.teleport({ x: p.x - 1.15, z: p.z - 1.28 }, eyes.l, eyes.hits);
+        this.destination = undefined;
+      }
+      const goal = p.target ?? p;
+      if (!this.destination || gap(this.destination, goal) > 1.9) {
+        this.destination = { x: goal.x, z: goal.z };
+        scout.go(goal, eyes.hits);
+      }
+      const ahead = gap(scout, p);
+      // Arriving at a shared waypoint can put both walkers on the same
+      // plank. Step aside along the deck before settling by her feet.
+      if (!p.target && ahead < 1.07) {
+        const side = scout.x < p.x ? -1 : 1;
+        scout.stop();
+        this.destination = { x: p.x, z: p.z };
+        scout.step(dt, side * Math.min(0.7, (1.08 - ahead) * 2), 0, false, eyes.l, eyes.hits);
+      } else if (p.target ? ahead < 3.8 || gap(scout, goal) > gap(p, goal) : ahead > 1.55)
+        scout.step(dt, 0, 0, (ahead > 2.7 && !p.target) || p.pace > 0.8, eyes.l, eyes.hits);
+      else scout.pace *= Math.exp(-10 * dt);
+      const m = dog.root;
+      m.position.set(scout.x, scout.y, scout.z);
+      m.rotation.y = rotateTo(
+        m.rotation.y,
+        scout.pace > 0.04 ? scout.yaw : Math.atan2(p.x - scout.x, p.z - scout.z),
+        damp(9, dt),
+      );
+      m.scale.setScalar(0.88);
+      dog.attend(p, dt);
+      dog.pose(explorationTime, scout.distance * 5.13, scout.pace);
+      this.shadow(m, 0.88);
+    } else this.draw(dog, s.dog, t, dt, scale);
+    this.lastWalk = eyes.walking;
     this.draw(hand, s.hand, t, dt, scale * 0.938, true);
     guide.root.visible = !eyes.walking || eyes.scale > 1.075;
     if (eyes.walking) {
@@ -309,6 +371,8 @@ export class Flock {
         this.relatives.delete(id);
       }
     }
+    this.talking = undefined;
+    let closest = 2.72;
     for (const k of family) {
       let member = this.relatives.get(k.id);
       if (!member) {
@@ -325,16 +389,48 @@ export class Flock {
         };
         this.relatives.set(k.id, member);
       }
+      const actorTime = eyes.walking ? explorationTime : t;
       const o = member.model.root,
-        theta = t * 0.46 + k.id * 1.73,
+        theta = actorTime * 0.46 + k.id * 1.73,
         station = 4.35 + (k.id % 4) * 0.679;
       const x = X(center) + station * Math.cos(theta),
         z = Z(center) + 5.15 + Math.sin(theta * 1.3) * 1.67;
       const w = (age(s, k) < 14 ? 0.64 : 0.906) * scale;
-      o.position.set(x, eyes.l.y(x, z), z);
-      o.rotation.y = Math.atan2(-Math.sin(theta) * station, Math.cos(theta * 1.3) * 2.17);
+      const angle = (family.indexOf(k) - (family.length - 1) * 0.5) * 0.91;
+      const dest = gathering
+        ? { x: gathering.x + 1.65 * Math.sin(angle), z: gathering.z - 1.65 * Math.cos(angle) }
+        : { x, z };
+      if (!o.userData.arrived) {
+        o.position.set(dest.x, 0, dest.z);
+        o.userData.arrived = true;
+      }
+      const dx = dest.x - o.position.x,
+        dz = dest.z - o.position.z;
+      const step =
+        Math.min(dt * 1.92, Math.hypot(dx, dz)) *
+        (eyes.walking && !gathering ? clamp((gap(eyes.person, o.position) - 1.8) / 1.22) : 1);
+      const facing = Math.atan2(dx, dz);
+      o.position.x += step * Math.sin(facing);
+      o.position.z += step * Math.cos(facing);
+      o.position.y = eyes.l.y(o.position.x, o.position.z);
+      const greet = eyes.walking && !gathering ? clamp((5.8 - gap(eyes.person, o.position)) / 2.1) : 0;
+      const distance = gap(eyes.person, o.position);
+      if (eyes.walking && distance < closest) {
+        this.talking = k.name;
+        closest = distance;
+      }
+      const focus = gathering ?? eyes.person;
+      const looking = greet > 0.12 || (gathering && step < dt * 0.2);
+      const look = looking ? Math.atan2(focus.x - o.position.x, focus.z - o.position.z) : facing;
+      o.rotation.y = rotateTo(o.rotation.y, look, damp(7, dt));
       o.scale.setScalar(w);
-      member.model.pose(t + k.id, t * 6.31, clamp(0.38 + 0.42 * Math.abs(Math.sin(theta))));
+      member.model.pose(
+        actorTime + k.id,
+        actorTime * 6.31,
+        clamp(step / Math.max(dt * 2, 0.001)),
+        undefined,
+        greet * clamp(0.5 + Math.sin(actorTime * 1.68 + k.id)),
+      );
       this.shadow(o, w);
     }
     const count = Math.min(8, s.families * 2);

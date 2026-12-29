@@ -49,7 +49,9 @@ export const stable = [
     leap: 5.08,
   },
 ] as const;
-export type Horse = (typeof stable)[number];
+export type Horse = {
+  [K in keyof (typeof stable)[number]]: (typeof stable)[number][K] extends number ? number : string;
+};
 
 export type Hurdle = {
   at: number;

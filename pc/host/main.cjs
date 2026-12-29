@@ -141,7 +141,21 @@ function run() {
     const system = session.defaultSession;
     system.setPermissionRequestHandler((_c, _p, cb) => cb(false));
     system.setPermissionCheckHandler(() => false);
-    system.on('will-download', (e) => e.preventDefault());
+    system.on('will-download', (e, item, sender) => {
+      // A local ghost is the only download the racing edition offers.
+      if (
+        __GAME__ === 'galop' &&
+        sender === main?.webContents &&
+        sender.getURL() === home &&
+        item.getURL().startsWith('blob:') &&
+        item.getMimeType() === 'application/json' &&
+        /^Galop-[-\p{L} ]+\.json$/u.test(item.getFilename())
+      ) {
+        item.setSaveDialogOptions({ filters: [{ name: 'Galop', extensions: ['json'] }] });
+        return;
+      }
+      e.preventDefault();
+    });
     system.webRequest.onBeforeRequest(
       { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
       (_data, cb) => cb({ cancel: true }),
@@ -174,6 +188,10 @@ function run() {
     });
     main.webContents.on('will-attach-webview', (e) => e.preventDefault());
     main.webContents.on('before-input-event', (e, input) => {
+      if (__GAME__ === 'galop' && input.type === 'keyDown' && input.code === 'F11' && !input.isAutoRepeat) {
+        e.preventDefault();
+        main.setFullScreen(!main.isFullScreen());
+      }
       if (
         input.type === 'keyDown' &&
         input.control &&

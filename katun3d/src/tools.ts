@@ -29,11 +29,17 @@ export const mobaHelp = () =>
     'Jednom u svako godišnje doba izaberi posao na kartici Moba u meniju Imanje ili priđi mjestu označenom srcem u šetnji. Zajednički rad donosi više zaliha i jača bliskost.',
     'Once a season, choose a job under Family work in Estate or use the heart action on a walk. Working together earns extra supplies and strengthens your bond.',
   )}</p>`;
+const supperHelp = () =>
+  `<p>${t(
+    'U proljeće priđi ukućanima za savjet. Na mostu zabaci udicu i povuci kad plovak potone. Vrati jagnjad, pa kod kuće tri puta promiješaj čorbu za dva hljeba.',
+    'In spring, talk to your family for clues. Cast from the bridge and reel in when the float dips. Bring the lambs back, then stir the soup three times by the house for two loaves.',
+  )}</p>`;
 export function touchHelp() {
   return `<section class="k-help3d">
     <h3>${walkLabel(false)}</h3>
     <p>${t('Dodirni tlo ili pomjeri palicu lijevim palcem. Za trčanje povuci palicu do zlatnog oboda. Desnim palcem okreni pogled ili dodirni Skoči.', 'Tap the ground or move the stick with your left thumb. Push to the gold rim to run. Use your right thumb to look around or tap Jump.')}</p>
     <p>${t('Dodirni strelicu da pratiš zvona. Ponovo je dodirni da staneš. Vrati tri jagnjeta stadu za tri snopa sijena i dvije vune. Priđi zgradi ili šumi za radnju iznad dugmeta Skoči.', 'Tap the compass to follow the bells. Tap again to stop. Bring three lambs back for three bundles of hay and two fleeces. Walk up to a building or forest to use the action above Jump.')}</p>
+    ${supperHelp()}
     <h3>${walkLabel(true)}</h3>
     ${mobaHelp()}
     <p>${t('Dodirni šumu, krš ili livadu za drvo, kamen ili sijeno. Dodirni pašnjak da pozoveš stado. Povuci jednim prstom da okreneš pogled, sa dva da pomjeriš mapu. Raširi prste da približiš pogled. Dodirni procenat da vidiš cijelo imanje.', 'Tap a forest, rocks or meadow for wood, stone or hay. Tap a pasture to call the flock. Drag with one finger to orbit or two to pan. Pinch to zoom. Tap the percentage to fit the whole farm.')}</p>
@@ -54,6 +60,7 @@ export function help() {
   <h3>${walkLabel(false)} ${key('V')}</h3>
   <p>${t('Pritisni tlo za šetnju ili koristi kružnu palicu ili', 'Tap the ground to walk, use the thumbstick or')} ${key('WASD')}. ${key('Shift')} ${t('trčanje', 'run')} · ${key('R')} ${t('radnja', 'interact')} · ${key('J')} ${t('skok', 'jump')} · ${key('Q')} ${key('E')} ${t('okret', 'turn')}.</p>
   <p>${t('Prati zvona, pronađi tri jagnjeta i dovedi ih do stada. Klikni na kompas ili pritisni G za praćenje. Nagrada je tri snopa sijena i dvije vune.', 'Find the three missing lambs and lead them back to the flock. Click the compass or press G to follow the trail. You’ll earn three bundles of hay and two fleeces.')}</p>
+  ${supperHelp()}
   <p>${key('H')} ${t('sakrij trake', 'hide interface')} · ${key('Space')} ${t('zaustavi vrijeme', 'pause time')} · ${key('Esc')} ${t('meni', 'menu')}</p>
  </section>`,
   );

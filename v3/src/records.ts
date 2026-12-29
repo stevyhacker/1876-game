@@ -57,13 +57,15 @@ function clean(storage: string | null): Pages {
 export class Records {
   data = clean(null);
   persistent = true;
-  constructor() {
+  private storageKey: string;
+  constructor(storageKey = key) {
+    this.storageKey = storageKey;
     try {
-      this.data = clean(localStorage.getItem(key));
+      this.data = clean(localStorage.getItem(this.storageKey));
     } catch {
       // Corrupt data can be replaced. A blocked storage API cannot.
       try {
-        localStorage.getItem(key);
+        localStorage.getItem(this.storageKey);
       } catch {
         this.persistent = false;
       }
@@ -71,7 +73,7 @@ export class Records {
   }
   save() {
     try {
-      localStorage.setItem(key, JSON.stringify(this.data));
+      localStorage.setItem(this.storageKey, JSON.stringify(this.data));
       this.persistent = true;
     } catch {
       this.persistent = false;
@@ -90,15 +92,14 @@ export class Records {
   get next() {
     return this.complete ? 0 : this.stage;
   }
-  result(game: Race): Reward {
+  result(game: Race, mount = stable.findIndex((h) => h === game.player.horse)): Reward {
     const s = this.data.scores[game.index],
       p = game.player;
     const previous = s.best?.time || 0;
     const personal = !s.best || p.finish < s.best.time;
     const old = this.stage;
     const newGold = !game.trial && game.rank === 1 && s.place !== 1;
-    if (personal)
-      s.best = { time: p.finish, mount: stable.findIndex((h) => h === p.horse), frames: game.trace.frames };
+    if (personal) s.best = { time: p.finish, mount, frames: game.trace.frames };
     if (!game.trial) s.place = s.place ? Math.min(s.place, game.rank) : game.rank;
     this.save();
     return { personal, unlocked: old < this.stage, previous, newGold };

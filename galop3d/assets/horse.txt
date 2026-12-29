@@ -1,0 +1,9 @@
+Galop 3D · Bay Horse by Grab3D
+https://grab3d.com/models/animals/horse/
+CC0 1.0 Universal · https://grab3d.com/dl/horse/LICENSE.txt
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The mesh and baked vertex colours are the close-up version of the Bay Horse
+prepared for Banners of the Balkans. The source mesh was welded, simplified
+and packed with its sampled coat. Galop adds its own racing colours, rig,
+tack, riders, gallop and jumping motion.

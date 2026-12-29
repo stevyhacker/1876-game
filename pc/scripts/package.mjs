@@ -1,3 +1,4 @@
+import { desktop3D } from './standalone.mjs';
 import { downloadArtifact } from '@electron/get';
 import { createPackage } from '@electron/asar';
 import extract from 'extract-zip';
@@ -6,7 +7,7 @@ import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { all, root, pc, edition, dioramaEdition } from './edition.mjs';
+import { all, root, pc, edition } from './edition.mjs';
 import { host } from './host.mjs';
 import { brand } from './pe.mjs';
 import { settings, stage } from '../steam/depot.mjs';
@@ -32,7 +33,7 @@ async function checksum(file) {
   return h.digest('hex');
 }
 for (const sku of skus) {
-  const info = diorama ? dioramaEdition(sku) : edition(sku),
+  const info = diorama ? desktop3D(sku) : edition(sku),
     ids = steam ? await settings(resolve(steam.slice(8)), sku) : null;
   const art = await downloadArtifact({ version: electron, artifactName: 'electron', platform, arch: 'x64' });
   const label = info.exe + '-' + platformName;
@@ -70,17 +71,21 @@ for (const sku of skus) {
       'Extract the entire folder, then run ' + executable + '. Keep the files together.',
       'Raspakuj cijelu fasciklu i pokreni ' + executable + '. Zadrži sve datoteke na okupu.',
       '',
-      'F1   Field guide / Uputstvo',
+      ...(sku === 'galop'
+        ? ['A / D   Change lane / Promijeni stazu', 'Space   Jump / Skok', 'Shift   Sprint / Galop']
+        : ['F1   Field guide / Uputstvo']),
       'F11   Fullscreen / Cijeli ekran',
       'Esc   Back or pause / Nazad ili pauza',
       '',
       'Save folder / Sačuvane igre',
       (platform === 'win32' ? '%APPDATA%\\Montenegro1876\\' : '~/.config/Montenegro1876/') +
         info.sku +
-        (platform === 'win32' ? '\\Profiles' : '/Profiles'),
+        (sku === 'galop' ? '' : platform === 'win32' ? '\\Profiles' : '/Profiles'),
       '',
       ids ? 'Steam edition' : 'Offline edition · Bez mreže',
-      'Credits and licences in Settings / Zasluge i licence u podešavanjima',
+      sku === 'galop'
+        ? 'Credits and licences in index.html · Grab3D Bay Horse, CC0'
+        : 'Credits and licences in Settings / Zasluge i licence u podešavanjima',
     ].join('\r\n'),
     'utf8',
   );

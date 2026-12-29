@@ -116,8 +116,8 @@ export class Eyes {
     this.walking = walk;
     this.release();
     if (walk) {
-      this.heading = -0.11;
-      this.look = 0.096;
+      this.heading = 0.058;
+      this.look = 0.173;
     }
   }
   update(dt: number, instant = false) {

@@ -300,3 +300,24 @@ test('the lamb search persists with a regional save and rewards only once per se
   assert.ok(travel(creative, 3));
   assert.equal(register(creative).found, 0);
 });
+
+test('bridge catch persists, supper requires a safe flock and awards bread only once', async () => {
+  const { supper } = await import('../src/search.ts');
+  const first = start();
+  const bread = first.stock.bread;
+  assert.ok(supper(first, 'fish'));
+  const s = JSON.parse(JSON.stringify(first));
+  assert.ok(safe(s));
+  assert.equal(register(s).meal, 'trout');
+  assert.ok(!supper(s, 'fish'));
+  assert.ok(!supper(s, 'serve'));
+  for (let i = 0; i < 3; i++) rescue(s, i);
+  deliver(s);
+  assert.ok(supper(s, 'serve'));
+  assert.ok(!supper(s, 'serve'));
+  assert.ok(!supper(s, 'fish'));
+  assert.equal(s.stock.bread, bread + 2);
+  assert.equal(supper(start(0, true), 'fish'), false);
+  s.season = 1;
+  assert.equal(supper(s, 'fish'), false);
+});

@@ -22,7 +22,7 @@ export function human(parent: Object3D, ink: Ink, woman = true, poster = false, 
   const pail = carrying ? barrel.mesh(root, mat) : null;
   const gait = new Travel(),
     shoulder = new Vector3();
-  function pose(t: number, phase: number, pace: number, ground?: Footing) {
+  function pose(t: number, phase: number, pace: number, ground?: Footing, greeting = 0) {
     gait.update(root, t, phase, pace, false, ground);
     const { cycle, bank, stride } = gait;
     const air = ground?.flight ?? 0,
@@ -128,6 +128,13 @@ export function human(parent: Object3D, ink: Ink, woman = true, poster = false, 
           s * (0.269 + 0.049 * walk + 0.066 * air) + side,
           0.821 + 0.037 * bounce + 0.096 * run + 0.185 * air + 0.008 * breath,
           0.097 - 0.264 * s * step + 0.098 * run - 0.072 * s * air,
+        ];
+      }
+      if (greeting && i === 1 && !carrying) {
+        target = [
+          mix(target[0], 0.52 + 0.1 * Math.sin(t * 9), greeting),
+          mix(target[1], 1.65, greeting),
+          mix(target[2], 0.22, greeting),
         ];
       }
       const elbow = joint(socket, target, [0.48 * s, -0.54, -1], 0.286, 0.285);

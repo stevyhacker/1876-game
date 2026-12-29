@@ -4,6 +4,12 @@
 
 Take Stana's flock from the lower village to the summer pasture, trade at the market and get a family through winter. On a first visit, choose **Find the lambs** or press **Enter** to start on foot. Follow the compass to each of the three lambs, then return to the flock for three bundles of hay and two fleeces. Choose **Farm goals** to see what to do next. **Farm** goes straight to the estate. **Continue** restores an unfinished rescue. Select **Walk** at any time to search again in a new season.
 
+## Spring on foot
+
+The dog scouts the trail and each lamb wears a bell with a different pitch. Walk near a family member and use **Talk** or **R** to ask for a clue. After finding two lambs, follow the fishing prompt to stop on the bridge. You can also finish the rescue first and fish later. Cast, watch the float, then tap **Reel in** or press **R** as it dips. If you miss, leave the line in for another bite.
+
+Once the lambs are safe, follow **Family supper** to the cooking fire and stir three times. The family gathers and packs two loaves for the ascent. A caught trout survives a reload. The reward is available once each spring, and fishing is optional. Select **Farm goals** to move on at any time after the rescue.
+
 ## Controls
 
 | Action | Mouse and keyboard | Touch |
@@ -82,6 +88,8 @@ node tests/trail.mjs frozen
 node tests/controls.mjs
 node tests/touch.mjs
 node tests/phone.mjs
+node tests/supper.mjs
+node tests/supper.mjs phone
 BROWSER=webkit LOCALE=sr-Latn-ME node tests/phone.mjs
 node tests/layout.mjs 320x680 393x852 844x390 1280x760 1920x850
 node tests/performance.mjs
@@ -97,3 +105,7 @@ The hosted-event test intercepts the Umami ingest endpoint before any request ca
 For the live site, run `npm run build:web` from `katun3d/` after preparing any portable download. The older `node ../play/katun-3d.mjs` entry point performs the same build. Run `node publish.mjs --dry-run` to compare the Cloudflare CLI output with the local build and check the host, asset types and file hashes. With release authorization, `npm run deploy` repeats the checks and publishes that exact output to `katun-1876-3d`. It has a single custom domain and no routes on the collection host.
 
 Run `node check-live.mjs` to verify the deployed files. On the remote browser runner, use `LIVE=https://katun.bogosavljevic.me/ node tests/live.mjs` to check an anonymous visit, audio download, a lamb rescue, gathering, construction and save recovery. With the same environment variable, `node tests/embed.mjs` also checks a gallery frame with and without storage access.
+
+## Windows and Linux x64
+
+From the repository root, install the [desktop dependencies](../pc/) with `npm --prefix pc ci --ignore-scripts` and build the offline renderer with `npm --prefix katun3d run build`. Run `node pc/scripts/package.mjs --3d katun` and `node pc/scripts/audit.mjs --3d katun` for Windows. Append `--linux` to both commands for Linux. The unsigned archives are in `.artifacts/diorama/releases/`. After packaging both games, use `node pc/tests/standalone.mjs` on a remote runner to test offline play.

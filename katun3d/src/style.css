@@ -927,3 +927,45 @@
   width: 1.17em;
   height: 1.17em;
 }
+
+.pc .k-supper {
+  position: absolute;
+  top: 6.2em;
+  left: 1.2em;
+  display: grid;
+  text-align: left;
+  padding: 0.68em 1em;
+  min-height: 48px;
+  background: linear-gradient(120deg, #14353af7, #184b49f5);
+  color: var(--parchment);
+  box-shadow: 0 3px 12px #15232465;
+  border-radius: 12px;
+  border: 1px solid var(--glow);
+  overflow: hidden;
+  font: 650 14px/1.25 var(--sans);
+}
+.pc .k-supper small {
+  color: var(--glow);
+  font-size: 0.9em;
+}
+.pc .k-supper i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #ffce68;
+  transform-origin: left;
+  transform: scaleX(var(--progress));
+}
+.pc .k-supper[data-action='reel'] {
+  background: #a23719;
+}
+#k-game.k-touch .k-supper {
+  top: calc(var(--top) + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+}
+#k-game:is(.quiet, .k-expanded) .k-supper,
+.pc .k-supper[hidden] {
+  display: none;
+}

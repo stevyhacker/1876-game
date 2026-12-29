@@ -62,7 +62,10 @@ export function portable() {
       </article>`;
     })
     .join('');
-  const html = '<section><h2>Proširena izdanja</h2><div class="row">' + row + '</div></section>';
-  assert.equal(new Set([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).size, games.length + 1);
+  const race = '<article><span class="art"><img width="1200" height="630" src="galop-3d.jpg" alt=""></span>' +
+    '<div class="launches"><h3>Galop</h3><a class="three" href="galop-3d.html"><span class="play">Igraj 3D</span></a>' +
+    '<a href="galop.html"><span class="play">Igraj 2D</span></a></div></article>';
+  const html = '<section><h2>Proširena izdanja</h2><div class="row">' + row + race + '</div></section>';
+  assert.equal(new Set([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).size, games.length + 2);
   return { assets, html };
 }

@@ -106,9 +106,14 @@ async function check({ slug, game, kind }, mode = '') {
         assert.equal(events.length, 1, 'Atlas counts as gameplay');
         await pc('play:0');
       }
-    } else await pc('begin');
+    } else if (game === 'galop') await page.locator('[data-go=race]').click();
+    else await pc('begin');
     const field = await page.locator('script[data-game]').getAttribute('data-field');
-    await page.locator('#' + field).waitFor();
+    if (game === 'galop') {
+      // The race marker tracks the live race independently of the HUD's layout.
+      await page.locator('.hud').waitFor();
+      await page.locator('#' + field + ':not([hidden])').waitFor({ state: 'attached' });
+    } else await page.locator('#' + field).waitFor();
     pending.resolve();
     if (optedOut || mode === 'blocked') {
       await delay(100);

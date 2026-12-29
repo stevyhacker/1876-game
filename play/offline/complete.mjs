@@ -42,6 +42,7 @@ try {
         'odbrana-3d.jpg',
         'posljednji-junak-3d.jpg',
         'katun-3d.jpg',
+        'galop-3d.jpg',
       ].sort(),
     );
     if (win) execFileSync('tar.exe', ['-xf', archive, '-C', tmp]);
@@ -98,7 +99,7 @@ try {
     await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
     await p.evaluate(() => document.fonts.ready);
     const groups = p.locator(live ? '.featured .versions' : 'article .launches');
-    assert.equal(await groups.count(), 3);
+    assert.equal(await groups.count(), 4);
     for (const group of await groups.all()) {
       const buttons = group.locator('.play:visible');
       const labels = live ? ['Play 3D', 'Play 2D'] : ['Igraj 3D', 'Igraj 2D'];
@@ -107,7 +108,7 @@ try {
       assert.ok(Math.abs(a.width - b.width) < 1 && a.height === b.height && a.height >= 44);
       assert.ok(Math.abs(a.y - b.y) < 1 && b.x > a.x + a.width);
       const link = await buttons.nth(1).locator('..').getAttribute('href');
-      assert.ok(link.endsWith((p === touch ? '-mobile' : '-pc') + (live ? '' : '.html')), link);
+      assert.ok(link.endsWith(live ? '/galop' : 'galop.html') || link.endsWith((p === touch ? '-mobile' : '-pc') + (live ? '' : '.html')), link);
     }
     if (!live) await p.screenshot({ path: join(dir, width + '.jpg'), quality: 85, fullPage: true });
   }
@@ -148,6 +149,9 @@ try {
           .locator('#game canvas:visible,#fight canvas:visible,.racing canvas:visible')
           .first()
           .waitFor();
+      } else if (game === 'galop') {
+        await p.locator('[data-go=race]').click();
+        await p.locator('.hud').waitFor();
       } else if (phone) {
         await action('play');
         if (game === 'odbrana') await action('start:story');
@@ -183,7 +187,7 @@ try {
       await p.evaluate(
         () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))),
       );
-      if (kind === '3d' && game !== 'katun') {
+      if (kind === '3d' && !['galop','katun'].includes(game)) {
         const glError = await p
           .locator('.d-stage:visible')
           .first()

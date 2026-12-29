@@ -1,6 +1,12 @@
 import { type Estate } from '../../pc/katun/estate.ts';
 import { give } from '../../mobile/katun/household.ts';
-export type Search = { stamp: number; found: number; returned: boolean; onFoot?: boolean };
+export type Search = {
+  stamp: number;
+  found: number;
+  returned: boolean;
+  onFoot?: boolean;
+  meal?: 'trout' | 'shared';
+};
 export type HighlandEstate = Estate & { strays?: Search };
 export const headcount = (m: number) => Number(!!(m & 1)) + Number(!!(m & 2)) + Number(!!(m & 4));
 export function register(s: HighlandEstate): Search {
@@ -30,6 +36,20 @@ export function deliver(s: HighlandEstate) {
   if (state.returned || state.found !== 7) return false;
   state.returned = true;
   if (!s.creative) give(s, { hay: 3, wool: 2 });
+  s.events.push({ i: -1, good: 'done', value: 0 });
+  return true;
+}
+
+// One shared meal per spring. Keep optional progress in the same seasonal
+// record as the lambs so continuing an older save never resets the rescue.
+export function supper(s: HighlandEstate, action: 'fish' | 'serve') {
+  if (s.creative || s.season !== 0) return false;
+  const state = register(s);
+  if (action === 'fish' && !state.meal) state.meal = 'trout';
+  else if (action === 'serve' && state.returned && state.meal === 'trout') {
+    state.meal = 'shared';
+    give(s, { bread: 2 });
+  } else return false;
   s.events.push({ i: -1, good: 'done', value: 0 });
   return true;
 }

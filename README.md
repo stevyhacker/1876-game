@@ -4,21 +4,22 @@
 
 https://github.com/user-attachments/assets/d403ed88-11bd-4e05-bbee-67a9343c031b
 
-Šest besplatnih igara i 20 izdanja za telefon i računar. Igraj direktno u pregledaču. Izvorne igre su na crnogorskom, a proširene verzije podržavaju i engleski. Crteži i 3D prizori nastaju iz koda. Svaka igra ima svoju [instrumentalnu temu](assets/music/) nadahnutu crnogorskom muzičkom tradicijom. Muzika i dio [zvučnih efekata](assets/foley/) nastali su uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
+Šest besplatnih igara u 21 izdanju za telefon i računar. Igraj direktno u pregledaču. Izvorne igre su na crnogorskom, a proširene verzije podržavaju i engleski. Crteži i predjeli nastaju iz koda. Galop 3D koristi i [model konja autora Grab3D](galop3d/assets/horse.txt). Svaka igra ima svoju [instrumentalnu temu](assets/music/) nadahnutu crnogorskom muzičkom tradicijom. Muzika i dio [zvučnih efekata](assets/foley/) nastali su uz pomoć modela Google Lyria 4. Igre su napravljene uz pomoć OpenAI Codexa.
 
 ## Proširena izdanja
 
 [![Odbrana 3D](play/cards/odbrana-3d.jpg)](https://play.bogosavljevic.me/odbrana-3d) | [![Posljednji junak 3D](play/cards/posljednji-junak-3d.jpg)](https://play.bogosavljevic.me/posljednji-junak-3d) | [![Katun 3D](katun3d/katun-3d.jpg)](https://katun.bogosavljevic.me/)
 :---: | :---: | :---:
-48 mapa i Kartograf | 24 zadatka, samostalno ili u dvoje | Šetnja i život na katunu
+48 mapa i Kartograf | 24 zadatka, samostalno ili u dvoje | Jagnjad, pastrmke i porodična večera
 
 | Igra | 3D | PC 2D | Na dodir | Posebni zadaci |
 | --- | --- | --- | --- | --- |
 | Odbrana | [Igraj](https://play.bogosavljevic.me/odbrana-3d) | [Igraj](https://play.bogosavljevic.me/odbrana-pc) | [Igraj](https://play.bogosavljevic.me/odbrana-mobile) | Tri straže · [2D](https://play.bogosavljevic.me/odbrana-pc-demo) / [3D](https://play.bogosavljevic.me/odbrana-3d-demo) |
 | Posljednji junak | [Igraj](https://play.bogosavljevic.me/posljednji-junak-3d) | [Igraj](https://play.bogosavljevic.me/posljednji-junak-pc) | [Igraj](https://play.bogosavljevic.me/posljednji-junak-mobile) | Glasnik · [2D](https://play.bogosavljevic.me/posljednji-junak-pc-demo) / [3D](https://play.bogosavljevic.me/posljednji-junak-3d-demo) |
 | Katun | [Igraj](https://katun.bogosavljevic.me/) | [Igraj](https://play.bogosavljevic.me/katun-pc) | [Igraj](https://play.bogosavljevic.me/katun-mobile) | Prvo ljeto · [2D](https://play.bogosavljevic.me/katun-pc-demo) |
+| Galop | [Igraj](https://play.bogosavljevic.me/galop-3d) | [Igraj](https://play.bogosavljevic.me/galop) | [Igraj 3D](https://play.bogosavljevic.me/galop-3d) | Kup Crne Gore |
 
-[**Preuzmi svih 20 izdanja**](https://github.com/stevyhacker/1876-game/releases/latest/download/1876-browser-games.zip) · [Windows i Linux x64](https://github.com/stevyhacker/1876-game/releases/latest) · [Android i iOS](mobile/) · [PC](pc/) · [Komande za 3D](diorama/) · [Katun 3D](katun3d/)
+[**Preuzmi zbirku (21 izdanje)**](https://github.com/stevyhacker/1876-game/releases/latest/download/1876-browser-games.zip) · [Windows i Linux x64](https://github.com/stevyhacker/1876-game/releases/latest) · [Android i iOS](mobile/) · [PC](pc/) · [Komande za 3D](diorama/) · [Katun 3D](katun3d/)
 
 Za igranje bez interneta raspakuj ZIP i otvori `index.html`. Svaka igra čuva napredak na uređaju. Preuzimanja za Windows i Linux su nepotpisana. Sve igre rade bez naloga i kupovine.
 
@@ -76,6 +77,8 @@ Igra je na crnogorskom jeziku, latinicom. Radi na uspravnom i vodoravnom ekranu,
 **[Odbrana · Vučji do 1876](https://play.bogosavljevic.me/odbrana)** je zasebna igra u kojoj gradiš odbranu i vodiš Vuka kroz 26 talasa. [Uputstvo za drugu igru](v2/README.md)
 
 **[Galop · Crna Gora 1876](https://play.bogosavljevic.me/galop)** vodi Vuka kroz četiri konjičke trke. Izaberi konja, prestigni pet jahača i izazovi sopstveni rekord. [Uputstvo za treću igru](v3/README.md)
+
+**[Galop 3D](galop3d/README.md)** donosi trke s pogledom iza jahača kroz četiri predjela, Kup Crne Gore, uzgoj konja i trke protiv snimaka prijatelja. Koristi [model konja autora Grab3D](galop3d/assets/horse.txt) pod licencom CC0 iz igre Banners of the Balkans. Izgradi zasebno izdanje komandom `npm run galop3d:verify`.
 
 ## Pokretanje
 

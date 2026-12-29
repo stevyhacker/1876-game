@@ -13,7 +13,7 @@ const loader = 'https://stevan.bogosavljevic.me/site-analytics.js';
 function expandedPage(html, { slug, game, kind }) {
   const fields = kind === 'mobile'
     ? { odbrana: 'arena', junak: 'game', katun: 'game' }
-    : { odbrana: 'o-battle', junak: 'j-field', katun: 'k-game' };
+    : { odbrana: 'o-battle', junak: 'j-field', katun: 'k-game', galop: 'g-race' };
   const field = fields[game];
   assert.ok(field && html.includes('id="' + field + '"'), 'Missing play field for ' + slug);
   if (kind !== 'mobile') {

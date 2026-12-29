@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "three": ["../katun3d/node_modules/@types/three/index.d.ts"] }
+  },
+  "include": ["src", "../katun3d/src/host.d.ts", "../pc/core/types.d.ts", "../src/imports.d.ts"]
+}

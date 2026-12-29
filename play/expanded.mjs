@@ -69,6 +69,12 @@ export const games = series.flatMap(([game, base, name, description, episode, mo
   }
   return entries;
 });
+games.push({
+  slug: 'galop-3d', game: 'galop', kind: '3d', directory: 'galop3d', sku: '',
+  title: 'Galop 3D · Montenegro 1876',
+  description: 'Race five riders through four mountain courses. Breed a champion, clear the fences and race your best ghost in English or Montenegrin.',
+  image: 'galop-3d.jpg',
+});
 export function meta(entry) {
   const { title, description, image, slug } = entry;
   const url = host + '/' + slug;

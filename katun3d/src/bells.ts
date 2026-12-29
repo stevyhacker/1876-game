@@ -1,3 +1,4 @@
+import { callLamb } from './music.ts';
 import { milestone } from './metrics.ts';
 import { t, notify } from '../../pc/core/desk.ts';
 import { register, rescue, deliver, headcount, type Search, type HighlandEstate } from './search.ts';
@@ -33,6 +34,7 @@ export class Bells {
   private direction: SVGSVGElement;
   private text: HTMLElement;
   private distance: HTMLElement;
+  private nextBell = 0;
   private dirty = '';
   constructor(ink: Ink, e: Eyes, s: HighlandEstate, button: HTMLButtonElement) {
     this.eyes = e;
@@ -84,6 +86,10 @@ export class Bells {
     const sheep = this.s.sheep[0];
     return { i: 3, at: { x: X(sheep), z: Z(sheep) } };
   }
+  stop() {
+    this.tracking = -1;
+    this.eyes.person.stop();
+  }
   track() {
     if (this.state.returned) return;
     milestone('first_action', { action: 'follow' });
@@ -122,11 +128,17 @@ export class Bells {
     for (const [i, a] of this.lambs.entries()) {
       const m = a.model.root;
       if (!(state.found & (1 << i)) && gap(p, a.at) < 1.82 && rescue(s, i)) {
+        a.model.root.rotation.y = Math.atan2(p.x - a.at.x, p.z - a.at.z);
         if (headcount(state.found) === 1) milestone('first_lamb');
         notify(
           state.found === 7
             ? strays[i].name + t(' je tu! Vrati ih u stado.', ' is safe! Lead them to your flock.')
-            : strays[i].name + t(' te prati', ' is following you') + ' · ' + headcount(state.found) + '/3',
+            : headcount(state.found) === 2 && !state.meal && !s.creative && s.season === 0
+              ? t(
+                  'Još jedno jagnje! Sa mosta možeš i da pecaš.',
+                  'One lamb left! You can also fish from the bridge.',
+                )
+              : strays[i].name + t(' te prati', ' is following you') + ' · ' + headcount(state.found) + '/3',
         );
         if (this.tracking === i) {
           p.stop();
@@ -194,6 +206,12 @@ export class Bells {
     if (p.target && this.tracking >= 0) {
       const goal = p.target;
       e.heading = rotateTo(e.heading, Math.atan2(p.x - goal.x, p.z - goal.z), damp(4, dt));
+    }
+    const d = gap(p, at);
+    if (i < 3 && d < 16 && clock > this.nextBell) {
+      const bearing = Math.atan2(at.x - p.x, p.z - at.z) + e.heading;
+      callLamb(Math.sin(bearing), 1 - d / 19, i);
+      this.nextBell = clock + 3.4 + d * 0.13;
     }
     const opposite = (p.x - river(p.z)) * (at.x - river(at.z)) < 0;
     const q = opposite && Math.abs(p.z - bridgeZ) > 1.4 ? { x: river(bridgeZ), z: bridgeZ } : at;

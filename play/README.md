@@ -17,7 +17,7 @@ Rezultati se čuvaju u pregledaču za adresu na kojoj je igra pokrenuta. Ako že
 
 ## Sva izdanja
 
-[Proširena izdanja](expanded.mjs) dodaju 13 samostalnih igara i priča. [Katun 3D](../katun3d/) ostaje na zasebnoj adresi kako bi igrači zadržali sačuvane pozicije. Domen kolekcije služi 19 HTML igara. Putanja `/katun-3d` vodi na zasebnu adresu.
+[Proširena izdanja](expanded.mjs) dodaju 14 samostalnih igara i priča. [Katun 3D](../katun3d/) ostaje na zasebnoj adresi kako bi igrači zadržali sačuvane pozicije. Domen kolekcije služi 20 HTML igara. Putanja `/katun-3d` vodi na zasebnu adresu.
 
 Koristi Node.js 24 ili noviji, npm i `zip`. Iz korijena projekta pokreni
 
@@ -30,7 +30,7 @@ npm run play:check-all
 npm run play:complete
 ```
 
-U direktorijumu `play/offline/dist/complete/` naći ćeš zbirku svih 20 izdanja i arhivu `1876-browser-games.zip`. Na udaljenom računaru uz Chrome i `unzip` pokreni `npm run play:test-complete` za provjeru sadržaja i pokretanje svih izdanja bez mreže. Za provjeru objavljenih igara pokreni `npm run play:test-complete -- --live`.
+U direktorijumu `play/offline/dist/complete/` naći ćeš zbirku sa 21 izdanjem i arhivu `1876-browser-games.zip`. Na udaljenom računaru uz Chrome i `unzip` pokreni `npm run play:test-complete` za provjeru sadržaja i pokretanje svih izdanja bez mreže. Za provjeru objavljenih igara pokreni `npm run play:test-complete -- --live`.
 
 ## Priprema
 
@@ -40,11 +40,11 @@ Poslije instalacije zavisnosti za sva izdanja, za provjeru paketa uz Cloudflare 
 
 ## Analitika veb izdanja
 
-Svih 20 izdanja u pregledaču koriste Umami. [Skripta za objavu](web-assets.mjs) dodaje analitiku samo u kopiju za Cloudflare. ZIP za igranje bez interneta, instalacije za računar i aplikacije za Android i iOS ostaju bez Umami skripte.
+Sva izdanja u pregledaču (21) koriste Umami. [Skripta za objavu](web-assets.mjs) dodaje analitiku samo u kopiju za Cloudflare. ZIP za igranje bez interneta, instalacije za računar i aplikacije za Android i iOS ostaju bez Umami skripte.
 
 Umami bilježi otvaranje stranice i prvi početak ili nastavak igre po učitavanju (`game_start`). Oznaka odgovara putanji izdanja, npr. `odbrana-pc` i `odbrana-pc-demo`. Prvobitne adrese zadržavaju oznake izvornih igara. Rezultati i sačuvane pozicije ostaju u pregledaču. Do Not Track i Global Privacy Control isključuju mjerenje.
 
-Sva izdanja koriste [skriptu sa sajta](https://stevan.bogosavljevic.me/site-analytics.js). Za 13 proširenih izdanja oznaka `data-field` određuje polje za igru. Izbor prikaza, pregled misija i uređivanje mape ne računaju se kao početak.
+Sva izdanja koriste [skriptu sa sajta](https://stevan.bogosavljevic.me/site-analytics.js). Za 14 proširenih izdanja oznaka `data-field` određuje polje za igru. Izbor prikaza, pregled misija i uređivanje mape ne računaju se kao početak.
 
 Događaj `game_time` bilježi ukupne aktivne sekunde od prvog početka ili nastavka na toj stranici. Za svaki privremeni ključ `play` uzima se najveća prijavljena vrijednost. Pauza, skrivena kartica, gubitak fokusa i mirovanje duže od 30 sekundi zaustavljaju mjerenje. Bez prijavljenog vremena trajanje ostaje nepoznato.
 

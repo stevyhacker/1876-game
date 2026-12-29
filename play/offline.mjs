@@ -52,7 +52,7 @@ const gallery =
   '</style></head>' +
   '<body><header><canvas aria-hidden="true"></canvas><h1><small>Zbirka igara</small>Crna Gora <b>1876</b></h1></header><main>' +
   (extra
-    ? extra.html + section('Izvorne igre', editions)
+    ? extra.html + section('Izvorne igre', editions.filter(({slug})=>slug!=='galop'))
     : section('Nova izdanja', editions.slice(3)) + section('Prve tri igre', editions.slice(0, 3))) +
   '</main><script>' +
   js +

@@ -10,16 +10,17 @@ test('classic URLs, playable editions and standalone stories stay distinct', () 
   const extra = ['odbrana', 'posljednji-junak', 'katun'].flatMap((base) =>
     ['pc', 'pc-demo', 'mobile', ...(base === 'katun' ? [] : ['3d', '3d-demo'])].map((t) => base + '-' + t),
   );
+  extra.push('galop-3d');
   assert.deepEqual(games.map((g) => g.slug).sort(), extra.sort());
   const all = [...editions, ...games].map((g) => g.slug).concat('katun-3d');
-  assert.equal(new Set(all).size, 20);
+  assert.equal(new Set(all).size, 21);
   assert.equal(all.filter((slug) => slug.endsWith('-demo')).length, 5);
-  assert.equal(files.size, 15);
+  assert.equal(files.size, 17);
   assert.ok(!files.has('katun-3d.html'));
   for (const { slug } of editions) assert.ok(!files.has(slug + '.html'));
 });
 test('each 3D card is a 1200 × 630 JPEG', () => {
-  for (const name of ['odbrana-3d', 'posljednji-junak-3d']) {
+  for (const name of ['odbrana-3d', 'posljednji-junak-3d', 'galop-3d']) {
     const data = files.get(name + '.jpg');
     assert.equal(data.readUInt16BE(0), 0xffd8);
     let pos = 2;

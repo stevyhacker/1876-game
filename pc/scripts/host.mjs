@@ -1,9 +1,10 @@
+import { desktop3D, standalone, desktopIcon, separate } from './standalone.mjs';
 import { build } from 'esbuild';
 import { writeFile, readFile, copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { pc, root, settings, edition, dioramaEdition } from './edition.mjs';
+import { pc, root, settings, edition } from './edition.mjs';
 
 export async function catalog(sku) {
   const js = await build({
@@ -18,23 +19,26 @@ export async function catalog(sku) {
   return awards[edition(sku).game];
 }
 export async function host(sku, ids, out, diorama = false) {
-  const resolveEdition = diorama ? dioramaEdition : edition;
+  const resolveEdition = diorama ? desktop3D : edition;
   const info = resolveEdition(sku);
   const renderer = diorama ? join(root, 'diorama', 'dist', sku) : join(pc, 'dist', sku);
   const { title, game, version, demo } = info;
   const config = settings(sku, resolveEdition),
     html = join(renderer, 'index.html');
-  const data = JSON.parse(await readFile(join(renderer, 'build.json'), 'utf8'));
-  if (
-    data.sku !== info.sku ||
-    data.version !== version ||
-    data.sha256 !==
-      createHash('sha256')
-        .update(await readFile(html))
-        .digest('hex')
-  )
-    throw Error('Renderer missing or changed. Build ' + sku + ' first.');
-  const medals = demo ? [] : (await catalog(sku)).map((m) => m[0]);
+  const solo = diorama && separate(sku) ? await standalone(sku) : null;
+  if (!solo) {
+    const data = JSON.parse(await readFile(join(renderer, 'build.json'), 'utf8'));
+    if (
+      data.sku !== info.sku ||
+      data.version !== version ||
+      data.sha256 !==
+        createHash('sha256')
+          .update(await readFile(html))
+          .digest('hex')
+    )
+      throw Error('Renderer missing or changed. Build ' + sku + ' first.');
+  }
+  const medals = demo || game === 'galop' ? [] : (await catalog(sku)).map((m) => m[0]);
   const options = {
     ...config,
     platform: 'node',
@@ -75,11 +79,8 @@ export async function host(sku, ids, out, diorama = false) {
       }),
     ),
     writeFile(join(out, 'preload.cjs'), bridge.outputFiles[0].contents),
-    copyFile(html, join(out, 'index.html')),
-    copyFile(
-      join(root, 'mobile/ios/' + game + '.xcassets/AppIcon.appiconset/Icon.png'),
-      join(out, 'icon.png'),
-    ),
+    solo ? writeFile(join(out, 'index.html'), solo.html) : copyFile(html, join(out, 'index.html')),
+    copyFile(desktopIcon(info), join(out, 'icon.png')),
   ]);
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
