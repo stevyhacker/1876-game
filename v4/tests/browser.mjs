@@ -34,6 +34,8 @@ await trial('v4', async ({ p, el, btn, tap, advance, check, resize, load, shot, 
   await tap('play');
   await advance(5000);
   assert.equal(await status(), 'Grahovo · 0:00');
+  assert.ok(await visible('.lane-0.suggested'));
+  assert.equal(await btn('card-vuk').locator('em').innerText(), '0');
   assert.equal(await stock(), 7);
   // Missing a top button must not issue the first order on the road below.
   const top = await btn('speed').boundingBox();
@@ -46,6 +48,27 @@ await trial('v4', async ({ p, el, btn, tap, advance, check, resize, load, shot, 
   await advance();
   assert.match(await el('.order').innerText(), /Poklič se puni/);
   assert.equal(await stock(), 4, 'Space must not repeat the clicked order');
+  await advance(3200);
+  assert.match(await el('.order').innerText(), /Pošalji i Vuka/);
+  assert.ok(await visible('.card.vuk.suggested'));
+  await tap('card-vuk');
+  assert.ok(await visible('.lane-1.suggested'));
+  assert.equal(await p.locator('.suggested').count(), 1);
+  const available = await stock();
+  await tap('send-1');
+  assert.equal(await stock(), available, 'Vuk is free');
+  assert.equal(await p.locator('.suggested').count(), 0);
+  await tap('pause');
+  await tap('restart');
+  await tap('again');
+  await tap('card-vuk');
+  await tap('send-1');
+  await advance(3100);
+  assert.ok(await visible('.lane-0.suggested'), 'A Vuk-first opening should suggest the other road');
+  assert.match(await el('.order').innerText(), /Sada pošalji četu/);
+  await p.keyboard.press('ArrowRight');
+  await advance();
+  assert.equal(await p.locator('.suggested').count(), 0, 'Stacking the same road is still a legal order');
   await tap('pause');
   await tap('restart');
   await tap('again');
@@ -212,6 +235,8 @@ await trial('v4', async ({ p, el, btn, tap, advance, check, resize, load, shot, 
     assert.equal(await el('#sheet-title').textContent(), id === 5 ? 'Pohod je završen!' : 'Pobjeda!');
     assert.match(await el('dialog .stats').textContent(), /Poražene čete/);
     assert.ok((await p.locator('dialog .route-stars .lit').count()) > 0);
+    if (id < 5) assert.ok((await el('dialog .next-battle').innerText()).includes(stages[id + 1]));
+    else assert.equal(await p.locator('dialog .next-battle').count(), 0);
     await shot('victory-' + id);
     if (id < 5) await tap('next');
     else await tap('campaign');

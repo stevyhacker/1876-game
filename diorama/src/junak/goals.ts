@@ -15,6 +15,7 @@ import { Ink, path, gold, aqua, danger } from '../world/ink.ts';
 import { burn, brazier, colors, supplyCart, wheel, brass } from '../world/forge.ts';
 import { figure } from '../world/figures.ts';
 import { markers, current, type Marker } from '../../../v5/src/mission.ts';
+import { dist2, type Point } from '../../../v5/src/field.ts';
 import { chapters } from '../../../pc/junak/catalog.ts';
 import type { Party } from '../../../pc/junak/arms.ts';
 
@@ -74,6 +75,20 @@ const radii: Record<Marker['kind'], number> = {
   letter: 59,
   seal: 63,
 };
+// The pin moves below the objective when it would collide with the HUD.
+// Share that decision between drawing and picking, including after a zoom.
+function pinHeight(b: Ink, p: Marker, h: number) {
+  const projected = b.at(p, h);
+  if (projected.y > 38 && !(projected.y < 86 && Math.abs(projected.x - b.v.w / 2) < b.v.w * 0.15)) return h;
+  const floor = b.at(p);
+  if (floor.y > 0 && floor.x > 0 && floor.x < b.v.w) return -36;
+}
+const letterHeight = 74;
+export function onLetter(b: Ink, p: Marker, cursor: Point, floor: Point) {
+  if (dist2(p, floor) <= radii.letter ** 2 || dist2(cursor, b.at(p, 24)) <= 19 ** 2) return true;
+  const h = pinHeight(b, p, letterHeight);
+  return h !== undefined && dist2(cursor, b.at(p, h)) <= 21 ** 2;
+}
 export function objectives(b: Ink, s: Party, low: boolean) {
   const q = s.quest;
   if (!q) return;
@@ -100,7 +115,7 @@ export function objectives(b: Ink, s: Party, low: boolean) {
     const pulse = Math.sin(t * 3.74) * 2.9;
     const stroke = alt ? aqua : done ? '#8cda9e' : kind === 'chief' ? danger : gold;
     const r = radii[kind];
-    let h = 74;
+    let h = letterHeight;
     switch (kind) {
       case 'fire': {
         v.put('signal' + done, pose(x, y, z, 0, 0, 0, 1.48), (g) => brazier(g, done));
@@ -199,12 +214,8 @@ export function objectives(b: Ink, s: Party, low: boolean) {
       if (p.progress > 0 && (kind === 'fire' || kind === 'home'))
         b.circle(p, r - 2.8, gold, 5, clamp(p.progress));
       if (kind !== 'chief') {
-        const projected = b.at(p, h);
-        const floor = b.at(p, 0);
-        if (projected.y > 38 && !(projected.y < 86 && Math.abs(projected.x - v.w / 2) < v.w * 0.15))
-          b.prompt(p, h, stroke, (c) => path(c, symbols[kind], stroke), pulse);
-        else if (floor.y > 0 && floor.x > 0 && floor.x < v.w)
-          b.prompt(p, -36, stroke, (c) => path(c, symbols[kind], stroke), pulse);
+        const height = pinHeight(b, p, h);
+        if (height !== undefined) b.prompt(p, height, stroke, (c) => path(c, symbols[kind], stroke), pulse);
       }
     }
   }

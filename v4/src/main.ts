@@ -185,6 +185,32 @@ function shout() {
 function attribute(node: HTMLElement, key: string, next: string) {
   if (node.getAttribute(key) !== next) node.setAttribute(key, next);
 }
+// Follow the player's actual opening, including a Vuk-first start or a
+// resumed battle. The second road is a suggestion, never a locked order.
+function openingOrder() {
+  if (s.mode !== 'campaign' || s.level || book.stars[0] || s.end || s.deployed > 1) return;
+  if (!s.started) return { lane: s.orders[0]?.[1] ?? 0, hint: 'Dodirni jednu od strelica' };
+  const squad = s.units.find((u) => u.side === 1);
+  if (!squad) return;
+  const lane: Lane = squad.lane ? 0 : 1;
+  if (squad.role !== 'vuk' && selection === squad.role)
+    return { lane: undefined, hint: 'Pošalji i Vuka na put' };
+  if (canSend(s, selection, lane)) return;
+  if (selection === 'vuk')
+    return { lane, hint: leader(s) ? 'Izaberi drugi put za Vuka' : 'Dodirni put za Vuka' };
+  return { lane, hint: selection === 'band' ? 'Sada pošalji četu' : units[selection].name + ' · dodirni put' };
+}
+function orderText(hint?: string) {
+  if (ui.clock < clearAt) return tip;
+  if (s.note && s.now < s.until) return s.note;
+  if (hint) return hint;
+  if (!s.started) return 'Dodirni jednu od strelica';
+  if (s.morale >= 100) return 'Poklič je spreman!';
+  if (s.boost) return 'Poklič · ' + Math.ceil(s.boost) + ' s';
+  if (selection !== 'vuk' && roads.some((n) => full(s, n) && !s.posts[n].support)) return '+ Pojačaj prvi red';
+  if (!leader(s) && !s.recall && s.deployed > 1) return 'Vuk je spreman';
+  return units[selection].name + ' · izaberi put';
+}
 function refresh() {
   const l = levelOf(s);
   text(title, l.name + ' · ' + time(s.now));
@@ -193,25 +219,11 @@ function refresh() {
   const v = s.supply;
   text(count, Math.floor(v + 0.000001));
   fill.style.transform = 'scaleX(' + v / limit + ')';
-  ui.game.classList.toggle('waiting', !s.started);
+  const opening = openingOrder();
+  ui.game.classList.toggle('waiting', !s.started && !opening);
   const active = ui.clock < clearAt;
-  const msg = active
-    ? tip
-    : s.note && s.now < s.until
-      ? s.note
-      : !s.started
-        ? 'Dodirni jednu od strelica'
-        : s.morale >= 100
-          ? 'Poklič je spreman!'
-          : s.boost
-            ? 'Poklič · ' + Math.ceil(s.boost) + ' s'
-            : selection !== 'vuk' && roads.some((n) => full(s, n) && !s.posts[n].support)
-              ? '+ Pojačaj prvi red'
-              : !leader(s) && !s.recall && s.deployed > 1
-                ? 'Vuk je spreman'
-                : units[selection].name + ' · izaberi put';
-  text(order, msg);
-  order.classList.toggle('flash', active || !s.started || s.morale === 100);
+  text(order, orderText(opening?.hint));
+  order.classList.toggle('flash', active || !s.started || !!opening || s.morale === 100);
   for (const [i, k] of kinds.entries()) {
     const card = cards[i];
     const delay = k === 'vuk' ? Math.ceil(s.recall || s.crossing) : 0;
@@ -219,6 +231,7 @@ function refresh() {
     attribute(card, 'aria-pressed', String(focus));
     card.classList.toggle('empty', !!missing(s, k) || !!delay);
     card.classList.toggle('around', k === 'vuk' && !delay && !leader(s) && s.started);
+    card.classList.toggle('suggested', k === 'vuk' && !!opening && opening.lane === undefined);
     text(get('small', card), delay ? delay + ' s' : '');
   }
   cry.style.setProperty('--charged', Math.round((s.boost ? s.boost / 4.5 : s.morale / 100) * 360) + 'deg');
@@ -230,6 +243,7 @@ function refresh() {
     const arrow = arrows[lane];
     arrow.classList.toggle('hot', hot === lane);
     arrow.classList.toggle('locked', !!canSend(s, selection, lane));
+    arrow.classList.toggle('suggested', opening?.lane === lane);
     const extra = selection !== 'vuk' && full(s, lane);
     const duration = Math.ceil(s.posts[lane].support);
     arrow.classList.toggle('support', extra);
@@ -588,6 +602,7 @@ function result() {
       ? 'Novi rekord!'
       : 'Tabor je pao';
   const report = win && main ? stars(starsWon) : '';
+  const next = win && main && !last ? valleys[s.level + 1] : null;
   const note =
     main && win
       ? starsWon === 3
@@ -613,6 +628,7 @@ function result() {
       '<p class="minor">' +
       note +
       '</p>' +
+      (next ? `<p class="next-battle"><b>${roman[s.level + 1]} · ${next.name}</b> <span>${next.brief}</span></p>` : '') +
       primary(
         win ? (last || !main ? 'campaign' : 'next') : 'again',
         win ? (last || !main ? 'Pohod' : 'Dalje') : 'Ponovi',

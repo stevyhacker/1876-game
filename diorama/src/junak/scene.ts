@@ -122,7 +122,7 @@ export class Stage {
     );
     this.b = new Ink(canvas, this.v);
   }
-  pick(x: number, y: number) {
+  foeAt(x: number, y: number) {
     const s = this.game;
     // Snap to a directly visible torso as well as to the terrain under it.
     let best = Infinity,
@@ -136,6 +136,10 @@ export class Stage {
         who = m;
       }
     }
+    return who;
+  }
+  pick(x: number, y: number) {
+    const who = this.foeAt(x, y);
     return who ? { x: who.x, y: who.y } : this.v.pick(x, y);
   }
   begin(s: Party, dt: number, low: boolean) {

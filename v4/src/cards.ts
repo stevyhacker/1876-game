@@ -1,5 +1,4 @@
 import warrior from '../../src/art/warrior.svg?raw';
-import { icon } from '../../shared/stage.ts';
 import { units, type UnitCard } from './valleys.ts';
 
 const hero = warrior
@@ -71,7 +70,7 @@ export function card(kind: UnitCard, i: number) {
     '</span><b>' +
     u.name +
     '</b><em>' +
-    (u.cost || icon('star')) +
+    u.cost +
     '</em><kbd>' +
     (i + 1) +
     '</kbd><small></small></button>'

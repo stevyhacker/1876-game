@@ -215,7 +215,7 @@ export class Controls {
           const cmd = (
             {
               KeyM: 'orders',
-              KeyG: __JUNAK_HOSTED__ ? 'navigate' : '',
+              KeyG: manual && !__PHONE3D__ ? 'navigate' : '',
               Tab: 'orders',
               KeyH: 'hide',
               KeyP: 'pause',

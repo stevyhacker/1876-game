@@ -470,7 +470,7 @@ export function help(n: number) {
         'Lijeva palica za kretanje, desna za nišanjenje. RT udarac, LT pariranje, RB oružje, A juriš, X poklič, Y karta. U meniju A bira, B vraća.',
         'Move with the left stick and aim with the right. RT strikes, LT parries, RB uses your weapon, A dashes, X rallies and Y opens the map. A selects and B goes back in menus.',
       );
-      if (__JUNAK_HOSTED__)
+      if (!__PHONE3D__)
         rows.push([
           keycap('KeyG'),
           t(
@@ -552,6 +552,9 @@ export function result(s: Party, l: Roster, found: string[]) {
   const q = s.quest,
     win = s.end === 'won';
   const following = q && q.id < chapters.length - 1;
+  // Only the first solo victory gets a direct start. Campaign still opens
+  // the map for players who want to train or change equipment first.
+  const quickNext = __JUNAK_HOSTED__ && s.tutorial && q?.id === 0 && win;
   const demoEnd = __DEMO__ && q && !following && win;
   const cap = demoEnd
     ? t('Glasnik je stigao', 'The courier has arrived')
@@ -597,7 +600,8 @@ export function result(s: Party, l: Roster, found: string[]) {
     ${q && win ? `<p class="j-honey">${found.length ? lang.gear + ' · ' + found.join(', ') + '   ' : ''}✦ ${freePoints(l)} · ${lang.learn}</p>` : ''}
     <div class="j-bar">
      ${demoEnd ? wishlist() : ''}
-     ${following && win ? button('continue', pic('next', lang.next), 'primary') : ''}
+     ${quickNext ? button('play:1', pic('next', lang.translate('Zapali vatre')), 'primary') :
+       following && win ? button('continue', pic('next', lang.next), 'primary') : ''}
      ${button('retry', pic('restart', lang.again), win ? '' : 'primary')}
      ${q ? button('campaign', pic('map', lang.camp)) : ''}${button('home', pic('home', t('Meni', 'Menu')))}</div>
   </section>`;

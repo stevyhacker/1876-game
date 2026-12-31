@@ -144,14 +144,17 @@ const skills = (p: Gunner, pl = p.number) =>
   `<div class="j-skills j-skills${pl}">${manual ? combatBar(p) : ''}${[0, 1].map((i) => `<button data-pc="${i ? 'call' : 'dash'}:${pl}" data-action-key="${i}" class="j-ability"><i></i><b>${icon(i ? 'flag' : 'dash')}</b><small></small><strong>${i ? t('Poklič', 'Rally') : t('Juriš', 'Dash')}</strong></button>`).join('')}</div>`;
 export function create(s: Party, touch = touchControls()) {
   const brief = `<button id="j-brief" data-pc="orders"${touch ? '' : tip(t('Karta i zadaci', 'Map and objectives') + ' · M')}><small></small><b></b><i></i></button>`;
+  const shortcut = manual && !__PHONE3D__ && !s.ally && s.quest;
+  const destination = t('Prati cilj', 'Travel to objective');
   const travel =
-    touch && s.quest
-      ? `<button class="d-next" data-pc="navigate" aria-label="${t('Prati cilj', 'Travel to objective')}">
+    (touch || shortcut) && s.quest
+      ? `<button class="d-next" data-pc="navigate" aria-label="${destination}"${touch ? '' : tip(destination)}>
         <svg viewBox="0 0 30 30" aria-hidden="true"><path d="m4 14 22-10-10 22-2-10z" fill="currentColor"/></svg>
+        ${touch ? '' : `<kbd data-legend="G">${label('KeyG')}</kbd>`}
       </button>`
       : '';
   return `<div class="j-sky"></div>${player(s)}${s.ally ? player(s.ally) : ''}
-   ${touch ? `<div class="d-mission">${brief}${travel}</div>` : brief}
+   ${touch || shortcut ? `<div class="d-mission">${brief}${travel}</div>` : brief}
    <button id="j-time" data-pc="orders">${icon('clock')}<span></span> <b></b></button>
    ${tool('pause', 'pause', t('Predah', 'Pause') + (touch ? '' : ' · Esc'), 'j-pause')}
    <div id="j-growth"><b></b><div class="j-meter"><i></i></div><small></small></div>
@@ -407,7 +410,7 @@ export function display(s: Party) {
             : legend(t('WASD ili G', 'WASD or G'));
         const strike = touch ? t('Udarac', 'Strike') : pads ? 'RT' : label('KeyJ');
         const parry = touch ? t('Pariraj', 'Parry') : pads ? 'LT' : label('KeyK');
-        const near = s.enemies.some((m) => dist2(m, s.hero) <= (s.spec.radius + 6) ** 2);
+        const near = s.enemies.some((m) => m.hp > 0 && dist2(m, s.hero) <= (s.spec.radius + 6) ** 2);
         let cue = '';
         if (!near) {
           cue = q.path.length ? '' : 'route';
@@ -426,7 +429,7 @@ export function display(s: Party) {
           msg = strike + t(' · Jedan pritisak, jedan zamah', ' · One tap per swing');
           if (d.attacks && !d.finishers)
             msg = strike + t(' · Ponovi na zlatni znak', ' · Swing again on gold');
-          if (s.hp < s.spec.health && !d.parries) {
+          if (s.hp < s.spec.health && !d.parries && s.enemies.some((m) => imminent(m, s))) {
             cue = 'guard';
             msg = parry + t(' · Na zlatni znak, pa ', ' · On gold, then ') + strike;
           }

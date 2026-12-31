@@ -1,4 +1,8 @@
 import { Controls as Desktop } from '../../../pc/junak/input.ts';
+import type { Stage as Classic } from '../../../pc/junak/scene.ts';
+import type { Stage as Relief } from './scene.ts';
+import type { Party } from '../../../pc/junak/arms.ts';
+import { onLetter } from './goals.ts';
 import { send } from './orders.ts';
 import { markers } from '../../../v5/src/mission.ts';
 import { dist2 } from '../../../v5/src/field.ts';
@@ -35,6 +39,31 @@ function release({ ring }: Contact) {
     ring.classList.remove('held');
     (ring.firstElementChild as HTMLElement).style.transform = '';
   } else ring.remove();
+}
+
+// Only the letters are shortcuts. Keep melee available on a guard, even
+// inside a ring, and on the whole ring once the player has arrived.
+function letterAt(s: Party, stage: Classic | Relief, x: number, y: number) {
+  if (!s.quest) return;
+  const letters = markers(s).filter((p) => p.kind === 'letter' && !p.lit && dist2(s.hero, p) > 59 ** 2);
+  if (!letters.length) return;
+  const cursor = { x, y };
+  if ('foeAt' in stage) {
+    if (stage.foeAt(x, y)) return;
+    const floor = stage.v.pick(x, y);
+    return letters.find((p) => onLetter(stage.b, p, cursor, floor));
+  }
+  // The lightweight renderer draws the floating envelope above its shadow.
+  for (const m of s.enemies) {
+    if (m.hp <= 0) continue;
+    const a = stage.locate(m);
+    if (Math.abs(x - a.x) < m.r * a.s && Math.abs(y - a.y + 24 * a.s) < 27 * a.s) return;
+  }
+  const floor = stage.pick(x, y);
+  return letters.find((p) => {
+    const a = stage.locate(p);
+    return dist2(p, floor) <= 59 ** 2 || dist2(cursor, { x: a.x, y: a.y - 31 * a.s }) < (23 * a.s) ** 2;
+  });
 }
 
 // Touch and mouse share a terrain pick. A drag acts as an analogue stick;
@@ -98,12 +127,24 @@ export class Controls extends Desktop {
       hud.addEventListener(type, lift);
 
     const begin = (e: PointerEvent) => {
-      if (e.pointerType !== 'touch' || !hooks.active()) return;
-      e.stopImmediatePropagation();
-      e.preventDefault();
+      if (!hooks.active()) return;
       const r = canvas.getBoundingClientRect(),
         x = e.clientX - r.left,
         y = e.clientY - r.top;
+      if (e.pointerType !== 'touch') {
+        if (e.button !== 0) return;
+        const s = hooks.party()!;
+        const pin = letterAt(s, hooks.stage()!, x, y);
+        if (!pin) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        s.quest!.selected = pin.index;
+        send(s, pin);
+        canvas.style.cursor = '';
+        return;
+      }
+      e.stopImmediatePropagation();
+      e.preventDefault();
       const pl = hooks.party()?.ally && x > r.width / 2 ? 1 : 0;
       if ([...this.contacts.values()].some((c) => c.pl === pl)) return;
       const dock = hud.querySelector<HTMLElement>('.d-rest');
@@ -140,6 +181,11 @@ export class Controls extends Desktop {
       canvas.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && hooks.active() && !e.buttons) {
+        const r = canvas.getBoundingClientRect();
+        const pin = letterAt(hooks.party()!, hooks.stage()!, e.clientX - r.left, e.clientY - r.top);
+        canvas.style.cursor = pin ? 'pointer' : '';
+      }
       const p = this.contacts.get(e.pointerId);
       if (!p) return;
       e.stopImmediatePropagation();
@@ -158,7 +204,7 @@ export class Controls extends Desktop {
         stage = hooks.stage()!;
       if (!s.quest) return;
       const point = stage.pick(p.x, p.y);
-      const marker = markers(s).find((m) => !m.lit && dist2(m, point) < 77 ** 2);
+      const marker = letterAt(s, stage, p.x, p.y) ?? markers(s).find((m) => !m.lit && dist2(m, point) < 77 ** 2);
       if (marker) s.quest.selected = marker.index;
       send(s, marker ?? point);
     };

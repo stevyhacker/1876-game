@@ -51,7 +51,7 @@ export const actions: Binding[] =
         ];
 const blade = typeof __DIORAMA__ !== 'undefined' && __DIORAMA__ && __GAME__ === 'junak';
 if (blade) {
-  if (__JUNAK_HOSTED__) actions.push(['KeyG', 'Prati cilj', 'Travel to objective']);
+  if (!__PHONE3D__) actions.push(['KeyG', 'Prati cilj', 'Travel to objective']);
   for (const [i, keys] of [
     ['KeyJ', 'KeyK', 'KeyL'],
     ['Comma', 'Period', 'Slash'],
@@ -86,7 +86,7 @@ function loaded() {
   if (blade) {
     // Fill newly introduced actions without discarding existing key swaps.
     const used = new Set(Object.values(old));
-    for (const code of codes.slice(__JUNAK_HOSTED__ ? -7 : -6))
+    for (const code of codes.slice(__PHONE3D__ ? -6 : -7))
       if (!(code in old)) {
         const free = [code, ...'UIOTYGBNZXCV'.split('').map((k) => 'Key' + k)].find((k) => !used.has(k));
         if (free) {

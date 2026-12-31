@@ -149,6 +149,7 @@
   box-shadow: 0 0 0 1px #ebc37b;
 }
 .e4 .waiting .deploy:before,
+.e4 .deploy.suggested:not(.locked):before,
 .e4 .dragging .deploy:before {
   content: '';
   position: absolute;
@@ -298,6 +299,18 @@
 .e4 .order.flash {
   color: #ffda80;
 }
+.e4 .sheet .next-battle {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.2em 0.65em;
+  color: #4d301f;
+  font-size: 0.95em;
+  margin: 0.5em auto;
+}
+.e4 .next-battle b {
+  color: #902714;
+}
 .e4 .cards {
   display: grid;
   grid-template-columns: repeat(4, 1fr) 0.93fr;
@@ -379,10 +392,6 @@
     inset 0 0 0 1px #ffed99;
   pointer-events: none;
 }
-.e4 .card em .icon {
-  width: 82%;
-  height: 82%;
-}
 .e4 .card.empty .print:after {
   content: '';
   position: absolute;
@@ -426,6 +435,17 @@
 .e4 .card.around {
   border-color: #ffdd83;
   box-shadow: 0 0 9px #fbd756b3;
+}
+.e4 .card.suggested {
+  outline: 2px solid #fff3a5;
+  outline-offset: 2px;
+  animation: call-vuk 1.38s ease-in-out infinite alternate;
+}
+@keyframes call-vuk {
+  to {
+    box-shadow: 0 0 15px 3px #ffbd36;
+    outline-color: #f3a632;
+  }
 }
 .e4 .card kbd,
 .e4 .rally kbd {
@@ -638,6 +658,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .e4 .waiting .deploy:before,
+  .e4 .deploy.suggested:not(.locked):before,
+  .e4 .card.suggested,
   .e4 .dragging .deploy:before {
     animation: none;
   }

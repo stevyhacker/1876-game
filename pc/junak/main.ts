@@ -188,7 +188,7 @@ function home() {
         : __DEMO__
           ? t('Igraj demo', 'Play demo')
           : lang.camp,
-    subtitle: prev ? hall.tagline(prev) : undefined,
+    subtitle: prev ? hall.tagline(prev) : quick ? lang.translate('Pokupi pisma') + ' · ✉ × 3' : undefined,
     menu,
   });
   if (hasPractice) {
