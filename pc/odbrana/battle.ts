@@ -29,7 +29,10 @@ import type { Front } from '../../mobile/odbrana/front.ts';
 import type { Order } from '../../v2/src/battle.ts';
 import type { Focus } from '../../v2/src/board.ts';
 import type { Troop } from '../../v2/src/field.ts';
-import { mark, modeName, team, total } from './profile.ts';
+import { mark, modeName, rows, team, total } from './profile.ts';
+import { today } from './company.ts';
+import { dayNumber } from './daily.ts';
+import { credit, dailyName, pennant, rank, saveSortie } from './watchbook.ts';
 import { clamp } from '../../src/math.ts';
 
 export const building = (id: number, level = 1) =>
@@ -88,9 +91,15 @@ export class Battlefield {
   private camera?: Projection;
   private x = 0;
   private y = 0;
-  constructor(root: HTMLElement, b: Front) {
+  private readonly opening: boolean;
+  readonly watchDay?: number;
+  renown = 0;
+  constructor(root: HTMLElement, b: Front, watchDay?: number) {
+    this.watchDay = watchDay;
     this.root = root;
     this.b = b;
+    this.opening = !__DEMO__ && b instanceof ValleyFront && b.config.mode === 'story' &&
+      b.field.id === 0 && !rows[0].stars;
     const h = heroes[b.config.hero];
     const m = b.field;
     const touch = this.touch;
@@ -145,6 +154,7 @@ export class Battlefield {
     this.field = el('.o-stage', root);
     this.map = el('.o-map', root);
     this.pane = el('.o-supply', root);
+    if (!__DEMO__ && b instanceof ValleyFront && m.id < total) this.paintRank();
     if (touch) {
       for (const [id, label] of Object.entries({
         minus: t('Umanji', 'Zoom out'),
@@ -379,8 +389,18 @@ export class Battlefield {
     this.shift();
   }
   save() {
-    if (!this.b.over && this.b.field.id < total) mark(this.b.config.mode, this.b);
+    if (!this.b.over && this.b.field.id < total) {
+      if (this.watchDay !== undefined) saveSortie(this.watchDay, this.b.snapshot());
+      else mark(this.b.config.mode, this.b);
+    }
     this.lastSave = this.b.clock;
+  }
+  private paintRank() {
+    const r = rank();
+    const hero = el('[data-pc="hero"]', this.root);
+    hero.querySelector('.o-pennant')?.remove();
+    if (r.level) hero.insertAdjacentHTML('beforeend', pennant(r.level));
+    return r;
   }
   cancel() {
     const active = this.focus.site !== -1 || !!this.focus.order || this.root.classList.contains('o-scout');
@@ -401,7 +421,9 @@ export class Battlefield {
           ? word(vows[b.vow].detail)
           : b.config.mode === 'weekly'
             ? t('Nedostupno', 'Unavailable') + ' · ' + word(designs[b.limit].title)
-            : t(
+            : this.opening
+              ? t('Odbrani mlin od četiri talasa. Sačuvaj svih 20 srca za tri zvjezdice.', 'Hold the mill for four waves. Keep all 20 hearts for three stars.')
+              : t(
                 'Izvidi prilaze. Odaberi znak + da podigneš građevinu.',
                 'Scout the approaches. Select a + to build beside the road.',
               );
@@ -428,6 +450,7 @@ export class Battlefield {
         .join('')}
       ${b.field.boss ? `<div class="o-advice"><b>${word(leaders[b.field.boss][0])}</b>${word(leaders[b.field.boss][1])}</div>` : ''}
       <p>${b.wave && b.vow === -1 && b.config.mode !== 'weekly' ? (this.touch ? t('Dodirni dugme Junak, pa mjesto na putu. Dodirni kulu da je poboljšaš.', 'Tap Hero, then a spot on the road. Tap a tower to upgrade it.') : t('Desni klik pomjera junaka. Izaberi kulu za poboljšanja.', 'Right-click to move your hero. Select a tower to upgrade it.')) : intro}</p>
+      ${this.watchDay === dayNumber() ? `<p class="p-gold">${dailyName()} · ${today().description}</p>` : ''}
       ${this.touch ? `<p><b>${word(heroes[b.config.hero].ability)}</b> · ${word(heroes[b.config.hero].tip)}</p>` : ''}
       ${team.seal >= 0 && team.seal < 7 ? seal(team.seal) : ''}</div>`;
     this.lastLane = String(b.wave);
@@ -446,7 +469,8 @@ export class Battlefield {
     this.root.classList.add('o-choice');
     let title, body;
     if (!s) {
-      title = t('Gradnja', 'Construction');
+      title = this.opening && !b.wave && !b.bases.some(Boolean)
+        ? t('Počni kulom', 'Start with a tower') : t('Gradnja', 'Construction');
       body = `<div class="o-market">${designs
         .map((d, j) => {
           const cost = b.cost(j);
@@ -610,6 +634,46 @@ export class Battlefield {
     if (b && !b.disabled) b.click();
     return true;
   }
+  // One optional cue at a time. Choosing another pad, aiming or taking
+  // tactical pause must still leave all the usual controls available.
+  private guide(hint: string) {
+    const { b, focus, root } = this;
+    let action = '';
+    if (!focus.order && !this.frozen && !root.classList.contains('o-scout')) {
+      if (!b.wave && !b.bases.some(Boolean)) {
+        if (focus.site < 0) {
+          action = 'pad:0';
+          hint = this.touch ? t('Dodirni + na krivini', 'Tap + at the bend') : t('Izaberi + na krivini', 'Click + at the bend');
+        } else {
+          action = 'build:0';
+          if (!this.touch) hint = t('Podigni kulu', 'Build a tower') + ' · 1';
+        }
+      } else if (!b.wave && focus.site < 0) {
+        action = 'send';
+        if (this.touch) hint = t('Pozovi prvi talas', 'Start the first wave');
+      } else if (b.wave === 1 && focus.site < 0 && b.cleared && b.available && b.reward > 0) {
+        action = 'send';
+        hint = t('Pozovi ranije za zlato', 'Call early for gold');
+      } else if (this.touch && b.wave === 1 && focus.site < 0 && b.time < 5 && this.watchDay === undefined) {
+        hint = t('20 srca za tri zvjezdice', '20 hearts for three stars');
+      } else if (b.wave === 1 && b.time >= 5 && b.cleared === 0 && b.bases[0]?.variant === 0 &&
+                 b.bases[0].level === 1 && b.cash >= b.cost(0, 1)) {
+        if (focus.site < 0) {
+          action = 'pad:0';
+          hint = this.touch ? t('Dodirni kulu za poboljšanje', 'Tap the tower to upgrade') : t('Izaberi kulu za poboljšanje', 'Select the tower to upgrade');
+        } else if (focus.site === 0) {
+          action = 'raise:0';
+          if (!this.touch) hint = t('Poboljšaj kulu', 'Upgrade the tower') + ' · U';
+        }
+      }
+    }
+    const old = root.querySelector<HTMLElement>('.o-guide');
+    if (old?.dataset.pc !== action) {
+      old?.classList.remove('o-guide');
+      if (action) root.querySelector(`[data-pc="${action}"]`)?.classList.add('o-guide');
+    }
+    return hint;
+  }
   private info() {
     const b = this.b,
       h = b.hero,
@@ -641,6 +705,7 @@ export class Battlefield {
               ? t('Klikni + za gradnju', 'Click + to build')
               : t('Pozovi prvi talas', 'Call the first wave') + '  ·  ' + legend('Space')
             : '';
+    if (this.opening && b.wave < 3) hint = this.guide(hint);
     if (
       !hint &&
       !order &&
@@ -656,6 +721,8 @@ export class Battlefield {
             ? t('Raštrkani · koristi kule', 'Spread out · use towers')
             : t('Prodor · pošalji junaka', 'Infiltrators · send hero');
     }
+    if (!hint && this.watchDay === dayNumber() && !order && this.focus.site < 0 &&
+        !this.root.classList.contains('o-scout') && b.wave === 1 && b.time < 5) hint = today().description;
     const message = el('.o-message', this.field);
     message.hidden = !hint;
     message.textContent = hint;
@@ -750,6 +817,10 @@ export class Battlefield {
       };
     }
     this.art.reduced = reduced();
+    if (this.opening && b.wave <= 1) {
+      if (!b.wave) f.guideSite = 0;
+      this.root.classList.toggle('o-still', this.art.reduced);
+    }
     this.art.paint(b, f);
     this.view?.water?.(this.art.ctx, this.art.reduced ? 0 : b.time);
   }
@@ -757,8 +828,19 @@ export class Battlefield {
     const playing =
       !this.frozen && !this.root.classList.contains('o-scout') && (this.focus.site < 0 || !!this.focus.order);
     if (playing) {
+      const previous = this.b.cleared;
       const fraction = this.b.frame(dt * this.speed * (this.focus.order ? 0.35 : 1), this.art.beforeStep);
       if (this.art.beforeStep) this.art.fraction = fraction;
+      if (!__DEMO__ && this.b instanceof ValleyFront && this.b.cleared > previous && this.b.config.mode === 'story') {
+        const { gain, patrol } = credit(this.b, previous);
+        this.renown += gain;
+        if (gain && !this.b.over) {
+          const r = this.paintRank();
+          const title = patrol ? t('Patrola završena', 'Patrol complete') : r.title;
+          notify(title + ' · +' + gain + t(' ugleda', ' renown'));
+        }
+        this.save();
+      }
       if (this.b.clock - this.lastSave > 360) this.save();
     }
     this.draw();

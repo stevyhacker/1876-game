@@ -23,6 +23,7 @@ interface Event extends Point {
   unit?: Friend | Enemy;
 }
 export interface Focus {
+  guideSite?: number;
   site: number;
   order: Order | null;
   aim: Point | null;
@@ -352,7 +353,7 @@ export class Board {
       c.save();
       c.translate(p.x, p.y);
       c.scale(u, u);
-      if (guide && i === 1) {
+      if (guide && i === (f.guideSite ?? 1)) {
         halo(c, 0, -3, 59 + 9 * Math.sin(4 * t), '#ffffa9df');
         const y = -54 + Math.sin(t * 5) * 5;
         path(c, `M-7 ${y}h14v8h9l-16 14-16 -14h9Z`, '#e23917', ivory, 2);

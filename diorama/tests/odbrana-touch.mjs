@@ -206,7 +206,7 @@ async function invalidSave() {
   });
   await at(p, 'resume:story').tap();
   assert.match(await p.locator('#p-notice').textContent(), /could not be restored/);
-  assert.equal(await p.locator('.o-play .primary').getAttribute('data-pc'), 'campaign');
+  assert.equal(await p.locator('.o-play .primary').getAttribute('data-pc'), 'mill');
   await at(p, 'campaign').tap();
   await at(p, 'launch:story').tap();
   await p.locator('.o-stage').waitFor();

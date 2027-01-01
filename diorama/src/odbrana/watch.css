@@ -1,0 +1,176 @@
+.odbrana .o-play .o-watch {
+  position: absolute;
+  bottom: calc(100% + 2vh);
+  width: clamp(266px, 30vw, 440px);
+  display: grid;
+  align-items: center;
+  grid-template-columns: 2.3em 1.15fr 1fr;
+  gap: 0.7em;
+  padding: 0.48em 0.9em;
+  min-height: 46px;
+  background: linear-gradient(145deg, #24373df7, #101e2af5);
+  border: 1px solid #d1a666;
+  box-shadow: inset 0 0 0 2px #0d171e, inset 0 0 0 3px #d9ad643b, 0 4px 14px #0005;
+  border-radius: 7px;
+  color: #ffedc9;
+  text-align: left;
+  font: 750 clamp(13px, 1.28vw, 19px)/1.1 var(--serif);
+  cursor: pointer;
+}
+.odbrana .o-play .o-watch:is(:hover, :focus-visible) {
+  border-color: #ffde8e;
+  background: linear-gradient(145deg, #38565f, #172e3c);
+}
+.o-watch span + span {
+  padding-left: 0.85em;
+  border-left: 1px solid #e7b67a55;
+}
+.o-watch span small {
+  display: block;
+  margin-top: 0.25em;
+  font: 600 0.82em/1.15 var(--sans);
+  color: #e5bf84;
+}
+.o-pennant {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 1px #130c09a8);
+}
+.o-power .o-pennant {
+  position: absolute;
+  width: 16px;
+  top: -3px;
+  right: 1px;
+}
+.o-journal {
+  display: grid;
+  gap: 0.8em;
+  line-height: 1.35;
+  color: var(--cream);
+}
+.odbrana .p-inside .o-result:has([data-pc='watch']) > p {
+  margin: 0;
+}
+.o-journal .o-rank {
+  display: grid;
+  grid-template-columns: 3.6em 1fr;
+  align-items: center;
+  gap: 1em;
+}
+.o-rank b, .o-journal strong {
+  font: 700 1.23em/1.15 var(--serif);
+}
+.o-rank progress {
+  display: block;
+  width: 100%;
+  height: 0.6em;
+  margin: 0.38em 0 0.18em;
+  accent-color: #edba6a;
+}
+.o-journal small {
+  display: block;
+  color: #d8c6a4;
+  font-size: 0.88em;
+}
+.o-journal section {
+  display: grid;
+  gap: 0.35em;
+  padding: 0.8em 0.95em;
+  background: linear-gradient(150deg, #b6884719, #110f0e50);
+  border: 1px solid #c89b5959;
+  border-radius: 6px;
+}
+.o-journal strong {
+  display: flex;
+  justify-content: space-between;
+  color: #ffdb97;
+}
+.o-journal em {
+  font: 750 0.9em var(--sans);
+}
+.o-journal section > small, .o-journal > small:last-child {
+  text-align: center;
+}
+.o-insignia {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-block: 0.4em;
+}
+.o-insignia i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border: 1px solid #bba582;
+  border-radius: 50%;
+  font: 750 0.88em var(--serif);
+  color: #bba582;
+}
+.o-insignia .earned {
+  background: radial-gradient(#ffe1a3, #be8540);
+  box-shadow: inset 0 0 0 2px #73491a;
+  color: #492316;
+}
+#o-battle .o-theatre .o-guide:enabled {
+  outline: 2px solid #ffdf85;
+  outline-offset: 1px;
+  box-shadow: 0 0 10px #ffad33b0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #o-battle:not(.o-still) .o-pad.o-guide {
+    animation: o-beacon 1.65s ease-out infinite;
+  }
+}
+@keyframes o-beacon {
+  from { box-shadow: 0 0 10px #ffad33b0, 0 0 0 2px #fff1a0; }
+  to { box-shadow: 0 0 10px #ffad33b0, 0 0 0 14px #fff1a000; }
+}
+@media (max-aspect-ratio: 11/10) {
+  .odbrana .o-play .o-watch {
+    width: min(88vw, 420px);
+    font-size: clamp(13px, 3.85vw, 19px);
+  }
+  .odbrana.diorama.pc .o-play .primary[data-pc='mill'] {
+    width: min(79vw, 408px);
+  }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .pc .p-pane:has(.o-journal) .p-inside {
+    padding: 0.85em;
+  }
+  .o-journal {
+    gap: 0.55em;
+    font-size: 0.94em;
+  }
+  .o-journal section {
+    padding: 0.65em;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .odbrana .o-play .o-watch {
+    bottom: auto;
+    left: calc(50% + 29vw);
+    top: 16vh;
+    width: min(39vw, 330px);
+    font-size: clamp(11px, 1.7vw, 15px);
+    gap: 0.4em;
+    padding: 0.5em;
+  }
+  .pc .p-pane.compact:has(.o-journal) {
+    width: min(94vw, 54em);
+  }
+  .o-journal {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5em 1em;
+    font-size: max(12px, 0.9em);
+  }
+  .o-journal section:last-of-type {
+    grid-area: 1 / 2 / span 3;
+  }
+  .o-journal > small:last-child {
+    grid-column: 1 / -1;
+  }
+}

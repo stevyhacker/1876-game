@@ -31,6 +31,7 @@ import {
 import { vows, vowOf, seal } from '../../mobile/odbrana/vows.ts';
 import { iconsWithin, portrait, postcard } from '../../mobile/odbrana/art.ts';
 import { today } from './company.ts';
+import { ribbon as watchRibbon } from './watchbook.ts';
 import { weeklySky } from './highlands.ts';
 import { building } from './battle.ts';
 import { touchControls } from './touch.ts';
@@ -59,12 +60,13 @@ export const gear =
   '<svg viewBox="0 0 32 32" class="icon" stroke="currentColor" fill="none" stroke-width="2.5"><circle cx="16" cy="16" r="5"/><circle cx="16" cy="16" r="11"/><path d="M16 1V6M16 26V31M1 16H6M26 16H31M5 5L9 9M23 23L27 27M5 27L9 23M23 9L27 5" stroke-width="4"/></svg>';
 export function home() {
   const slot = sessions()[0];
+  const quick = valley && !__DEMO__ && !slot && !victories();
   const primary = slot
     ? t('Nastavi', 'Continue')
     : __DEMO__
       ? t('Igraj demo', 'Play demo')
-      : t('Pohod', 'Campaign');
-  const act = slot ? 'resume:' + slot.save.config.mode : 'campaign';
+      : quick ? t('Odbrani mlin', 'Defend the mill') : t('Pohod', 'Campaign');
+  const act = slot ? 'resume:' + slot.save.config.mode : quick ? 'mill' : 'campaign';
   return `<div class="o-cover-shade"></div><div class="o-print">
     <div class="o-arms">${eagle}</div><h1 aria-label="Odbrana">${logo}</h1>
     <div class="o-year">${t('Crna Gora', 'Montenegro')}  <em>✦</em> 1876</div>
@@ -73,7 +75,7 @@ export function home() {
     <nav class="o-play">
     <button class="primary" data-pc="${act}">${brush()}<span>${icon('play')} ${primary}</span></button>
     ${slot ? `<small>${modeName(slot.save.config.mode)} · ${name(slot.save.config.id)}</small>` : ''}
-    <div class="o-paths">${slot ? button('campaign', pic('map', t('Pohod', 'Campaign')), 'p-text') : ''}
+    <div class="o-paths">${slot || quick ? button('campaign', pic('map', t('Pohod', 'Campaign')), 'p-text') : ''}
     ${button('company', pic('flag', t('Družina', 'Company')), 'p-text')}
     ${
       __DEMO__
@@ -85,6 +87,7 @@ export function home() {
           ) + button('editor', pic('map', t('Kartograf', 'Map editor')), 'p-text')
     }
     </div>
+    ${valley && !__DEMO__ ? watchRibbon() : ''}
     </nav>
     <div class="o-tools">${locale()}${tool('screen', 'fullscreen', t('Cijeli ekran', 'Fullscreen') + ' · F11')}
     <button class="p-tool" data-pc="settings" aria-label="${t('Podešavanja', 'Settings')}"${tip(t('Podešavanja', 'Settings'))}>${gear}</button></div>

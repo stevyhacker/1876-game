@@ -104,7 +104,7 @@ export const modeName = (m: Mode) =>
     valor: t('Zavjet', 'Vow'),
     endless: t('Straža', 'Endless watch'),
   })[m];
-export function settle(b: Front) {
+export function settle(b: Front, keepStory = false) {
   const id = b.field.id;
   if (id >= total) return [];
   const before = victories(),
@@ -112,7 +112,7 @@ export function settle(b: Front) {
     r = rows[id],
     rewards: string[] = [];
   const mode = b.config.mode;
-  mark(mode, null);
+  if (!keepStory) mark(mode, null);
   if (b.endless) {
     if (b.cleared > r.watch) rewards.push(t('Novi rekord', 'New record'));
     r.watch = Math.max(r.watch, b.cleared);

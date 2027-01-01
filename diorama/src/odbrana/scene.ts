@@ -156,7 +156,7 @@ export class Diorama extends FieldArt {
         c.scale(k, k * 0.87);
         if (f.order) c.globalAlpha = 0.44;
         if (a.u < 1.56) path(c, 'M-12 -3H-3V-12H3V-3H12V3H3V12H-3V3H-12Z', '#ffe0a0', '#351f15', 1.5);
-        if (guide && idx === 1) {
+        if (guide && idx === (f.guideSite ?? 1)) {
           c.translate(0, -58 + Math.cos(t * 4) * 6);
           path(c, 'M-6 -4V-12H6V-4H12L0 9L-12 -4Z', '#d54824', '#fff4c3', 2);
         }

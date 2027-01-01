@@ -1,4 +1,5 @@
 @import './touch.css';
+@import './watch.css';
 
 .diorama.accelerated #cover .motes {
   display: none;

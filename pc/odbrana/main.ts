@@ -1,6 +1,9 @@
 import { remember, standings } from './exchange.ts';
 import { ValleyFront, modern } from './highlands.ts';
 import { armory, loadCompany, awardService, medal, today } from './company.ts';
+import { dayNumber } from './daily.ts';
+import { watchBonus } from './watch.ts';
+import { dailyName, journal, rank, ribbon as watchRibbon, saveSortie, sortie, watchLink } from './watchbook.ts';
 import { board, stone } from '../../src/game/clips.ts';
 import { keepCover } from '../core/cover.ts';
 import { logical } from '../core/keys.ts';
@@ -155,8 +158,14 @@ function chooseChapter(c: number) {
   const missing = rows.findIndex((a, i) => i >= p.start && i <= p.end && !a.stars);
   choose(missing === -1 ? p.start : missing);
 }
-function launch(mode: Mode, old?: Tape | Position, special?: Stage) {
-  const id = special ? total : old ? old.config.id : mode === 'weekly' ? trial(weekAt()).id : chosen;
+function launch(mode: Mode, old?: Tape | Position, special?: Stage, watchDay?: number) {
+  if (watchDay !== undefined && dayNumber() !== watchDay) {
+    show('home');
+    return modal(dailyName(), journal(), true);
+  }
+  const id = watchDay !== undefined
+    ? today().map
+    : special ? total : old ? old.config.id : mode === 'weekly' ? trial(weekAt()).id : chosen;
   if (!special && !allowed(id, mode)) return;
   let b: Front;
   try {
@@ -165,20 +174,21 @@ function launch(mode: Mode, old?: Tape | Position, special?: Stage) {
     b = old ? Engine.resume(old, signal) : new Engine(threeD ? loadCompany(config) : config, signal);
     if (b.over) throw Error('completed');
   } catch {
-    if (old) mark(mode, null);
+    if (watchDay !== undefined) saveSortie(watchDay, null);
+    else if (old) mark(mode, null);
     closeDesk();
     // Rebuild Resume now that its unreadable slot has been retired.
     if (old && view === 'home') show('home');
     return notify(t('Snimak se ne može otvoriti.', 'That save could not be restored.'));
   }
-  if (!special) {
+  if (!special && watchDay === undefined) {
     chosen = id;
     ch = maps[id].chapter;
   }
   battle = null;
   show('battle');
   field.className = '';
-  battle = new Battlefield(field, b);
+  battle = new Battlefield(field, b, watchDay);
   battle.save();
   music.set('run');
   stamp = performance.now();
@@ -226,6 +236,7 @@ function pause() {
   pauseMenu(
     t('Pauza', 'Paused'),
     `<div class="o-column"><p>${terrainName(battle.b.field.id)} · ${time(battle.b.time)}</p>
+  ${battle.watchDay === dayNumber() ? `<p class="p-gold">${dailyName()} · ${today().description}</p>` : ''}
   ${button('closeDesk', pic('play', t('Nastavi', 'Resume')), 'primary')}
   ${button('retry', pic('restart', t('Ponovi', 'Restart')))}
   ${button('help', pic('book', t('Priručnik', 'Field guide')))}
@@ -241,13 +252,21 @@ function finish() {
   const b = battle!.b,
     won = b.mode === 'won',
     id = b.field.id;
-  const rewards = settle(b);
+  const watchDay = battle!.watchDay;
+  const rewards = settle(b, watchDay !== undefined);
+  if (watchDay !== undefined) saveSortie(watchDay, null);
   if (b instanceof ValleyFront && !custom()) {
     if (!__DEMO__ && b.config.mode === 'weekly') remember(b);
     const item = awardService(b);
     if (item) rewards.push(item);
-    const watch = !__DEMO__ && medal(b);
+    const watch = !__DEMO__ && (watchDay === undefined || watchDay === dayNumber()) && medal(b);
     if (watch) rewards.push(watch);
+    const earned = battle!.renown + (watch ? watchBonus : 0);
+    if (earned) rewards.push(rank().title + ' · +' + earned + t(' ugleda', ' renown'));
+    if (watchDay !== undefined && watchDay !== dayNumber())
+      rewards.push(t('Dnevna straža je istekla.', 'The daily watch expired.'));
+    else if (watchDay !== undefined && !today().done)
+      rewards.push(dailyName() + ' · ' + today().description);
     if (b.report.blocks) rewards.push(t('Prepreke', 'Roadblocks') + ' × ' + b.report.blocks);
     if (b.report.interrupts)
       rewards.push(t('Prekinute naredbe', 'Orders interrupted') + ' × ' + b.report.interrupts);
@@ -255,7 +274,7 @@ function finish() {
   if (custom() && won) maker?.won();
   music.finish(won);
   const screen = custom() ? 'editor' : 'campaign';
-  const dest = b.config.mode === 'weekly' ? 'home' : screen;
+  const dest = b.config.mode === 'weekly' || watchDay !== undefined ? 'home' : screen;
   const last = __DEMO__ && id === 2 && won;
   modal(
     last
@@ -269,10 +288,11 @@ function finish() {
     <h3>${terrainName(id)}</h3>
     <div class="o-resultstats"><div>${t('Bodovi', 'Score')}<b>${b.score}</b></div><div>${t('Talasi', 'Waves')}<b>${b.cleared}</b></div><div>${t('Vrijeme', 'Time')}<b>${time(b.time)}</b></div></div>
     ${rewards.map((r) => `<p class="p-gold">${r}</p>`).join('')}
-    ${won && !custom() && b.config.mode === 'story' ? sheets.afterWin(id) : ''}
+    ${won && !custom() && watchDay === undefined && b.config.mode === 'story' ? sheets.afterWin(id) : ''}
     ${!__DEMO__ && b instanceof ValleyFront && b.config.mode === 'weekly' ? button('scores', pic('star', t('Poredak', 'Standings')), 'small') : ''}
     <div class="p-strip">${button('retry', pic('restart', t('Ponovi', 'Retry')), won ? '' : 'primary')}
-    ${button(dest, pic(dest === 'home' ? 'home' : 'map', custom() ? t('Kartograf', 'Map editor') : dest === 'home' ? t('Meni', 'Menu') : t('Karta', 'Atlas')))}</div></div>`,
+    ${button(dest, pic(dest === 'home' ? 'home' : 'map', custom() ? t('Kartograf', 'Map editor') : dest === 'home' ? t('Meni', 'Menu') : t('Karta', 'Atlas')))}</div>
+    ${!__DEMO__ && won && !custom() && b instanceof ValleyFront && b.config.mode === 'story' ? watchLink() : ''}</div>`,
     true,
     () => {
       if (view === 'battle' && battle?.b.over)
@@ -305,6 +325,21 @@ function command(cmd: string, b: HTMLButtonElement) {
     case 'home':
       if (view === 'editor') maker?.save();
       show('home');
+      break;
+    case 'mill':
+      if (threeD && !__DEMO__) {
+        chosen = 0;
+        request('story');
+      }
+      break;
+    case 'watch':
+      if (threeD && !__DEMO__) {
+        if (battle?.b.over) show('home');
+        modal(dailyName(), journal(), true);
+      }
+      break;
+    case 'sortie':
+      if (threeD && !__DEMO__) launch('story', sortie(n), undefined, n);
       break;
     case 'campaign':
       if (chosen >= total || !unlocked(chosen)) chosen = next();
@@ -394,7 +429,7 @@ function command(cmd: string, b: HTMLButtonElement) {
       pause();
       break;
     case 'retry':
-      if (battle) launch(battle.b.config.mode, undefined, custom() ? battle.b.field : undefined);
+      if (battle) launch(battle.b.config.mode, undefined, custom() ? battle.b.field : undefined, battle.watchDay);
       break;
     default:
       battle?.command(id, n);
@@ -426,7 +461,7 @@ setup(music, {
     suspend();
     const target =
       battle && !battle.b.over && !custom()
-        ? battle.b.config.mode
+        ? battle.watchDay !== undefined ? 'watch:' + battle.watchDay : battle.b.config.mode
         : view === 'campaign'
           ? String(chosen)
           : 'menu';
@@ -502,8 +537,28 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 show('home');
+if (threeD && !__DEMO__) {
+  // Update the open journal on a new UTC day, including after backgrounding.
+  const refreshDay = () => {
+    if (view !== 'home' || document.hidden) return;
+    const day = String(dayNumber());
+    if (openDesk()) {
+      const panel = document.querySelector<HTMLElement>('.o-journal');
+      if (panel && panel.dataset.day !== day) modal(dailyName(), journal(), true);
+    }
+    const ribbon = pages.querySelector<HTMLElement>('.o-watch');
+    if (ribbon && ribbon.dataset.day !== day) ribbon.outerHTML = watchRibbon();
+  };
+  window.setInterval(refreshDay, 30000);
+  document.addEventListener('visibilitychange', refreshDay);
+}
 const restore = takeReturnAddress();
-if (restore && modes.includes(restore as Mode)) {
+const day = dayNumber();
+const savedWatch = threeD && !__DEMO__ && restore === 'watch:' + day ? sortie(day) : undefined;
+if (savedWatch) {
+  launch('story', savedWatch, undefined, day);
+  pause();
+} else if (restore && modes.includes(restore as Mode)) {
   resume(restore as Mode);
   pause();
 } else if (restore && /^\d+$/.test(restore)) choose(+restore);
